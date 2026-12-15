@@ -190,9 +190,11 @@ class ShopeeDriver implements ChannelDriver, SupportsReturns
         return 15;
     }
 
-    public function fetchReturns(ChannelAccount $account, CarbonInterface $from, CarbonInterface $to, int $page = 0): array
+    public function fetchReturns(ChannelAccount $account, CarbonInterface $from, CarbonInterface $to, ?string $cursor = null): array
     {
-        return (new ShopeeReturns($this))->page($account, $from, $to, $page);
+        $result = (new ShopeeReturns($this))->page($account, $from, $to, $pageNo = max(0, (int) $cursor));
+
+        return ['returns' => $result['returns'], 'next' => $result['more'] ? (string) ($pageNo + 1) : null];
     }
 
     public function fetchReturn(ChannelAccount $account, string $returnId): ?ChannelReturnData

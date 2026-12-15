@@ -4,6 +4,8 @@ namespace App\Jobs\Channels;
 
 use App\Channels\ChannelOrderIngestor;
 use App\Channels\ChannelRegistry;
+use App\Channels\ChannelReturnLinker;
+use App\Channels\Contracts\SupportsReturns;
 use App\Channels\ChannelThrottle;
 use App\Channels\Data\WebhookMessage;
 use App\Channels\Exceptions\ChannelAuthExpired;
@@ -22,7 +24,9 @@ use Throwable;
 
 /**
  * Proses satu webhook yang sudah tersimpan: untuk perubahan pesanan, ambil
- * pesanan itu saja (satu panggilan API) lalu simpan. Gagal = diulang
+ * pesanan itu saja (satu panggilan API) lalu simpan; untuk perubahan retur
+ * (bila driver mendukung retur), ambil retur itu saja lalu siapkan dokumen
+ * retur gudangnya. Gagal = diulang
  * dengan jeda bertahap; polling tetap menutup yang terlewat.
  */
 class ProcessChannelWebhook implements ShouldQueue
@@ -43,7 +47,7 @@ class ProcessChannelWebhook implements ShouldQueue
         return [30, 120, 600, 1800];
     }
 
-    public function process(ChannelRegistry $registry, ChannelOrderIngestor $ingestor, ChannelThrottle $throttle): void
+    public function process(ChannelRegistry $registry, ChannelOrderIngestor $ingestor, ChannelThrottle $throttle, ChannelReturnLinker $linker): void
     {
         $event = ChannelWebhookEvent::query()->find($this->eventId);
 
@@ -65,14 +69,23 @@ class ProcessChannelWebhook implements ShouldQueue
             return;
         }
 
-        if ($account === null || ! $account->isUsable() || $event->external_order_id === null || $event->event_type !== 'order') {
+        $driver = $account !== null && $registry->has($account->channel) ? $registry->for($account->channel) : null;
+        $returnId = $event->event_type === WebhookMessage::TYPE_RETURN && filled($event->payload['return_id'] ?? null)
+            ? (string) $event->payload['return_id']
+            : null;
+        $isOrder = $event->event_type === WebhookMessage::TYPE_ORDER && $event->external_order_id !== null;
+        $isReturn = $returnId !== null && $driver instanceof SupportsReturns;
+
+        if ($account === null || $driver === null || ! $account->isUsable() || (! $isOrder && ! $isReturn)) {
             $event->forceFill(['status' => 'ignored', 'processed_at' => now()])->save();
 
             return;
         }
 
-        if (! $throttle->acquire($account, 'orders')) {
-            $this->release($throttle->availableIn($account, 'orders'));
+        $budget = $isOrder ? 'orders' : 'returns';
+
+        if (! $throttle->acquire($account, $budget)) {
+            $this->release($throttle->availableIn($account, $budget));
 
             return;
         }
@@ -80,14 +93,22 @@ class ProcessChannelWebhook implements ShouldQueue
         $event->increment('attempts');
 
         try {
-            $order = $registry->for($account->channel)->fetchOrder($account, $event->external_order_id);
+            if ($isOrder) {
+                $found = $driver->fetchOrder($account, $event->external_order_id);
 
-            if ($order !== null) {
-                $ingestor->ingest($account, $order);
+                if ($found !== null) {
+                    $ingestor->ingest($account, $found);
+                }
+            } else {
+                $found = $driver->fetchReturn($account, $returnId);
+
+                if ($found !== null) {
+                    $linker->record($account, $found);
+                }
             }
 
             $throttle->recordSuccess($account);
-            $event->forceFill(['status' => $order ? 'processed' : 'ignored', 'error' => null, 'processed_at' => now()])->save();
+            $event->forceFill(['status' => $found ? 'processed' : 'ignored', 'error' => null, 'processed_at' => now()])->save();
         } catch (ChannelBudgetExhausted $e) {
             $this->release($e->retryAfterSeconds ?? 60);
         } catch (ChannelRateLimited $e) {

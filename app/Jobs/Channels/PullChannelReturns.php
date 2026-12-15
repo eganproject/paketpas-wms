@@ -59,18 +59,20 @@ class PullChannelReturns extends ChannelAccountJob implements ShouldBeUnique
             for ($window = 0; $window < self::MAX_WINDOWS && $from->lt(now()); $window++) {
                 $to = $from->copy()->addDays($driver->returnWindowDays())->min(now());
                 $page = 0;
+                $cursor = null;
 
                 do {
-                    $result = $driver->fetchReturns($account, $from, $to, $page);
+                    $result = $driver->fetchReturns($account, $from, $to, $cursor);
+                    $cursor = $result['next'];
 
                     foreach ($result['returns'] as $data) {
                         $linker->record($account, $data);
                         $seen[] = $data->returnSn;
                         $count++;
                     }
-                } while ($result['more'] && ++$page < self::MAX_PAGES);
+                } while ($cursor !== null && ++$page < self::MAX_PAGES);
 
-                if ($result['more']) {
+                if ($cursor !== null) {
                     // Jendela belum habis dibaca: ulangi dari jendela ini nanti.
                     $complete = false;
                     break;

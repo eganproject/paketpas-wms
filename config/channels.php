@@ -1,6 +1,7 @@
 <?php
 
 use App\Channels\Shopee\ShopeeDriver;
+use App\Channels\TiktokShop\TiktokShopDriver;
 
 /*
  * Lapisan channel bersama (marketplace). Lihat docs/CHANNELS.md.
@@ -15,7 +16,7 @@ return [
     // dijawab 404.
     'drivers' => [
         'shopee' => ShopeeDriver::class,
-        // 'tiktok_shop' => App\Channels\TiktokShop\TiktokShopDriver::class,
+        'tiktok_shop' => TiktokShopDriver::class,
     ],
 
     // Sakelar utama penjadwal sinkron (channels:dispatch tiap menit,

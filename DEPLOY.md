@@ -298,15 +298,19 @@ Perintah itu membuat tenant, tiga role bawaan, dan admin pertamanya. Bila
 - **Berkas unggahan baru** disimpan di `tenants/{id}/...`. Berkas lama tetap
   di tempatnya dan tidak perlu dipindah.
 
-## 11. Marketplace (Shopee)
+## 11. Marketplace (Shopee, TikTok Shop)
 
-Detail lengkap di `docs/SHOPEE.md`. Ringkasnya:
+Detail lengkap di `docs/SHOPEE.md` dan `docs/TIKTOK_SHOP.md`. Ringkasnya:
 
 1. Isi `.env`: `SHOPEE_ENVIRONMENT`, `SHOPEE_PARTNER_ID`,
    `SHOPEE_PARTNER_KEY`, `SHOPEE_PUSH_KEY`. Jangan pernah di-commit.
 2. Di console Shopee, daftarkan redirect URL
    `https://<domain>/admin/channels/shopee/callback` dan push URL
    `https://<domain>/api/webhooks/channels/shopee`.
+   TikTok Shop: isi `TIKTOK_SHOP_APP_KEY`, `TIKTOK_SHOP_APP_SECRET`,
+   `TIKTOK_SHOP_SERVICE_ID`; di Partner Center daftarkan redirect URL
+   `https://<domain>/admin/channels/tiktok-shop/callback` dan webhook URL
+   `https://<domain>/api/webhooks/channels/tiktok_shop`.
 3. `php artisan db:seed --class=RolePermissionSeeder` untuk izin
    `channels.view`, `channels.connect`, `channels.update`, `channels.map`
    (lihat catatan seeder di bagian 8). Role Admin mendapatkannya; Staff
@@ -314,5 +318,6 @@ Detail lengkap di `docs/SHOPEE.md`. Ringkasnya:
 4. Jalankan queue worker, dan pakai cache yang mendukung lock.
 5. Sinkron terjadwal mati sampai `CHANNEL_SYNC_ENABLED=true`, lalu
    `php artisan config:cache`. Pastikan cron `schedule:run` sudah ada.
-6. Jangan biarkan Optima dan Paketpas melayani toko yang sama bersamaan.
+6. Jangan biarkan Optima dan Paketpas melayani toko yang sama bersamaan
+   (Shopee maupun TikTok).
 7. Jangan ganti `APP_KEY`: token toko terenkripsi dengannya.
