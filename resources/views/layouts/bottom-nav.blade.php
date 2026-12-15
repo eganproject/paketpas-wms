@@ -15,7 +15,7 @@
             'icon' => 'home',
             'href' => route('admin.dashboard'),
             'active' => request()->routeIs('admin.dashboard'),
-            'can' => null,
+            'can' => 'dashboard.view',
         ],
         [
             'label' => 'QC Kemas',

@@ -33,8 +33,8 @@
                       subtitle="Berapa unit tiap barang yang dibutuhkan untuk tanggal batas kirim yang dipilih, dan berapa yang harus diproduksi karena stok tidak cukup.">
         @if ($dates->isNotEmpty())
             <x-slot name="actions">
-                <x-ui.button :href="route('admin.orders.deadlines.production.excel', $exportQuery)" variant="secondary" icon="document" data-no-ajax>Export Excel</x-ui.button>
-                <x-ui.button :href="route('admin.orders.deadlines.production.pdf', $exportQuery)" variant="secondary" icon="printer" data-no-ajax>Export PDF</x-ui.button>
+                <x-ui.button :href="route('admin.orders.deadlines.production.excel', $exportQuery)" variant="secondary" icon="document" data-no-ajax>Unduh Excel</x-ui.button>
+                <x-ui.button :href="route('admin.orders.deadlines.production.pdf', $exportQuery)" variant="secondary" icon="printer" data-no-ajax>Unduh PDF</x-ui.button>
             </x-slot>
         @endif
     </x-ui.page-header>

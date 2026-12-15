@@ -57,7 +57,7 @@
         @unless ($syncEnabled)
             <div class="mb-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" data-sync-disabled>
                 <p class="font-semibold">Sinkron otomatis belum dinyalakan di server</p>
-                <p class="mt-1 text-xs leading-5 text-amber-800">Harga tersimpan dan pratinjau di bawah tetap benar, tetapi tidak ada harga yang dikirim sampai CHANNEL_SYNC_ENABLED diaktifkan.</p>
+                <p class="mt-1 text-xs leading-5 text-amber-800">Harga tersimpan dan pratinjau di bawah tetap benar, tetapi tidak ada harga yang dikirim sampai sinkron dinyalakan oleh admin Paketpas.@if (auth()->user()->is_platform_admin) (Server: CHANNEL_SYNC_ENABLED.)@endif</p>
             </div>
         @endunless
 
@@ -100,7 +100,7 @@
                             <x-input-error :messages="$errors->get('confirm_price_push')" />
                             <x-input-error :messages="$errors->get('price_push_enabled')" />
                             <div class="flex justify-end">
-                                <x-ui.button type="submit" variant="secondary" size="sm" icon="check">Simpan</x-ui.button>
+                                <x-ui.button type="submit" variant="secondary" size="sm" icon="check">Simpan Aturan</x-ui.button>
                             </div>
                         </form>
                     @endcan
@@ -148,11 +148,14 @@
                                               placeholder="kosong = ikut tingkat di atas" class="mt-0.5" />
                             </label>
                             <div class="col-span-2 flex justify-end gap-1">
-                                <x-ui.button type="submit" variant="secondary" size="sm" icon="check">Simpan</x-ui.button>
+                                <x-ui.button type="submit" variant="secondary" size="sm" icon="check">Simpan Aturan</x-ui.button>
                             </div>
                         </form>
                         @if ($rule)
-                            <form method="POST" action="{{ route('admin.channels.prices.rules.destroy') }}" class="mt-1 flex justify-end">
+                            <form method="POST" action="{{ route('admin.channels.prices.rules.destroy') }}" class="mt-1 flex justify-end"
+                                  data-confirm="Hapus aturan harga ini?"
+                                  data-confirm-text="Harga untuk tingkat ini kembali mengikuti aturan di atasnya."
+                                  data-confirm-button="Ya, hapus" data-confirm-variant="danger">
                                 @csrf
                                 @method('DELETE')
                                 <input type="hidden" name="scope" value="{{ $scope['scope'] }}">

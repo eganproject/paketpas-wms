@@ -1,9 +1,9 @@
-<x-app-layout title="Role">
-    <x-ui.page-header title="Role" icon="shield"
-                      subtitle="Kelompokkan hak akses pengguna ke dalam role yang jelas.">
+<x-app-layout title="Peran">
+    <x-ui.page-header title="Peran" icon="shield"
+                      subtitle="Kelompokkan hak akses pengguna ke dalam peran yang jelas.">
         <x-slot name="actions">
             @can('roles.create')
-                <x-ui.button :href="route('admin.roles.create')" icon="plus">Tambah Role</x-ui.button>
+                <x-ui.button :href="route('admin.roles.create')" icon="plus">Tambah Peran</x-ui.button>
             @endcan
         </x-slot>
     </x-ui.page-header>
@@ -16,7 +16,7 @@
                 <x-icon name="search" class="h-4 w-4" />
             </span>
             <x-text-input type="search" name="search" :value="request('search')"
-                          placeholder="Cari nama role atau slug..." class="pl-8" />
+                          placeholder="Cari nama peran atau slug..." class="pl-8" />
         </div>
         <div class="flex items-center gap-2">
             <x-ui.button type="submit" variant="secondary" icon="search" class="flex-1 sm:flex-none">Cari</x-ui.button>
@@ -30,11 +30,11 @@
 
     @if ($roles->isEmpty())
         <div class="rounded-2xl border border-ink-100 bg-white">
-            <x-ui.empty-state icon="shield" title="Role tidak ditemukan"
-                              description="Buat role baru untuk mengelompokkan hak akses pengguna.">
+            <x-ui.empty-state icon="shield" title="Peran tidak ditemukan"
+                              description="Buat peran baru untuk mengelompokkan hak akses pengguna.">
                 @can('roles.create')
                     <x-slot name="action">
-                        <x-ui.button :href="route('admin.roles.create')" icon="plus">Tambah Role</x-ui.button>
+                        <x-ui.button :href="route('admin.roles.create')" icon="plus">Tambah Peran</x-ui.button>
                     </x-slot>
                 @endcan
             </x-ui.empty-state>
@@ -79,8 +79,8 @@
                         @can('roles.delete')
                             @unless ($role->is_super_admin)
                                 <x-ui.confirm-delete :action="route('admin.roles.destroy', $role)"
-                                                     title="Hapus role ini?"
-                                                     :description="'Role '.$role->name.' akan dihapus permanen.'" />
+                                                     title="Hapus peran ini?"
+                                                     :description="'Peran '.$role->name.' akan dihapus permanen.'" />
                             @endunless
                         @endcan
                     </div>

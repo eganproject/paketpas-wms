@@ -22,8 +22,11 @@
                 @can('opnames.post')
                     <form method="POST" action="{{ route('admin.opnames.submit', $opname) }}">
                         @csrf
-                        <x-ui.button type="submit" :icon="auth()->user()->can('opnames.approve') ? 'check' : 'clock'">
-                            {{ auth()->user()->can('opnames.approve') ? 'Terapkan Hasil' : 'Ajukan Persetujuan' }}
+                        <x-ui.button type="submit" :icon="auth()->user()->can('opnames.approve') ? 'check' : 'clock'"
+                                     :data-confirm="auth()->user()->can('opnames.approve') ? 'Terapkan hasil hitung ini?' : null"
+                                     data-confirm-text="Saldo stok langsung disamakan dengan hasil hitung dan tidak bisa dibatalkan."
+                                     data-confirm-button="Ya, terapkan">
+                            {{ auth()->user()->can('opnames.approve') ? 'Setujui & Ubah Stok' : 'Ajukan Persetujuan' }}
                         </x-ui.button>
                     </form>
                 @endcan
@@ -32,7 +35,7 @@
                     {{-- data-no-ajax: unduhan berkas tidak boleh lewat navigasi AJAX. --}}
                     <x-ui.button :href="route('admin.opnames.export', $opname)"
                                  variant="secondary" icon="document" data-no-ajax>
-                        Export Excel
+                        Unduh Excel
                     </x-ui.button>
                 @endcan
 

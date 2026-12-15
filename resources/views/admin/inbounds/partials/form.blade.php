@@ -77,8 +77,10 @@
             <div class="space-y-3">
                 @can('inbounds.post')
                     <x-ui.button type="submit" name="submit" value="1"
+                                 :data-confirm="auth()->user()->can('inbounds.approve') ? 'Simpan dan setujui sekarang?' : null"
+                                 data-confirm-text="Stok bertambah sekarang dan dokumen tidak bisa dibatalkan." data-confirm-button="Ya, simpan"
                                  :icon="auth()->user()->can('inbounds.approve') ? 'check' : 'clock'" class="w-full">
-                        {{ auth()->user()->can('inbounds.approve') ? 'Simpan & Setujui' : 'Simpan & Ajukan' }}
+                        {{ auth()->user()->can('inbounds.approve') ? 'Simpan & Tambah Stok' : 'Simpan & Ajukan' }}
                     </x-ui.button>
                 @endcan
 

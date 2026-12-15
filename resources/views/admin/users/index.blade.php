@@ -1,6 +1,6 @@
 <x-app-layout title="Pengguna">
     <x-ui.page-header title="Pengguna" icon="users"
-                      subtitle="Kelola akun, role, dan status akses pengguna sistem.">
+                      subtitle="Kelola akun, peran, dan status akses pengguna sistem.">
         <x-slot name="actions">
             @can('users.create')
                 <x-ui.button :href="route('admin.users.create')" icon="user-plus">Tambah Pengguna</x-ui.button>
@@ -22,7 +22,7 @@
 
         <div class="grid grid-cols-2 gap-3 sm:flex sm:items-center">
             <x-ui.select name="role" class="sm:w-44">
-                <option value="">Semua role</option>
+                <option value="">Semua peran</option>
                 @foreach ($roles as $role)
                     <option value="{{ $role->id }}" @selected(request('role') == $role->id)>{{ $role->name }}</option>
                 @endforeach
@@ -63,7 +63,7 @@
                     <thead>
                         <tr>
                             <th scope="col"><x-ui.sort key="name">Pengguna</x-ui.sort></th>
-                            <th scope="col"><span class="inline-flex items-center gap-1"><x-ui.sort key="role">Role</x-ui.sort> <x-ui.hint text="Peran yang menentukan menu dan aksi apa saja yang boleh dibuka pengguna." /></span></th>
+                            <th scope="col"><span class="inline-flex items-center gap-1"><x-ui.sort key="role">Peran</x-ui.sort> <x-ui.hint text="Peran yang menentukan menu dan aksi apa saja yang boleh dibuka pengguna." /></span></th>
                             <th scope="col"><x-ui.sort key="phone">Kontak</x-ui.sort></th>
                             <th scope="col"><span class="inline-flex items-center gap-1"><x-ui.sort key="status" first="desc">Status</x-ui.sort> <x-ui.hint text="Nonaktif = pengguna tidak bisa masuk ke aplikasi." /></span></th>
                             <th scope="col"><x-ui.sort key="last_login" first="desc">Terakhir Masuk</x-ui.sort></th>

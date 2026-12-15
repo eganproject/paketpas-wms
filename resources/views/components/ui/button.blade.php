@@ -26,6 +26,11 @@
     ];
 
     $classes = trim('btn '.($variants[$variant] ?? $variants['primary']).' '.($sizes[$size] ?? ''));
+
+    // Tombol ikon saja: pembaca layar membaca judul tombolnya.
+    if ($size === 'icon' && $attributes->has('title') && ! $attributes->has('aria-label')) {
+        $attributes = $attributes->merge(['aria-label' => $attributes->get('title')]);
+    }
     $iconSize = $size === 'lg' ? 'h-4 w-4' : 'h-3.5 w-3.5';
 @endphp
 

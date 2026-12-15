@@ -149,8 +149,10 @@
                 <template x-if="type === 'regular' && ! tracking.trim()">
                     <div class="space-y-3">
                         @can('returns.post')
-                            <x-ui.button type="submit" name="submit" value="1" icon="check" class="w-full">
-                                {{ auth()->user()->can('returns.approve') ? 'Simpan & Setujui' : 'Simpan & Ajukan' }}
+                            <x-ui.button type="submit" name="submit" value="1"
+                                 :data-confirm="auth()->user()->can('returns.approve') ? 'Simpan dan setujui sekarang?' : null"
+                                 data-confirm-text="Stok bertambah sekarang dan dokumen tidak bisa dibatalkan." data-confirm-button="Ya, simpan" icon="check" class="w-full">
+                                {{ auth()->user()->can('returns.approve') ? 'Simpan & Tambah Stok' : 'Simpan & Ajukan' }}
                             </x-ui.button>
                         @endcan
 

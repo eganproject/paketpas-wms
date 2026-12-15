@@ -19,7 +19,7 @@
          x-on:camera-scan.window="code = $event.detail.code; submit()"
          class="w-full">
 
-        <x-ui.page-header title="Retur Marketplace"
+        <x-ui.page-header title="Stasiun Retur"
                           subtitle="Scan resi paket retur, periksa kondisi tiap barang, lalu terima. Barang layak kembali ke stok.">
             <x-slot name="indicator">
                 <ol class="ml-1 hidden items-center gap-1.5 md:flex" aria-label="Langkah">

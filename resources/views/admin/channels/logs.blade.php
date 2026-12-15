@@ -25,14 +25,14 @@
         <x-ui.select name="operation" class="sm:w-48">
             <option value="">Semua pekerjaan</option>
             @foreach ($operations as $operation)
-                <option value="{{ $operation }}" @selected(request('operation') === $operation)>{{ $operation }}</option>
+                <option value="{{ $operation }}" @selected(request('operation') === $operation)>{{ \App\Support\ChannelLabels::operation($operation) }}</option>
             @endforeach
         </x-ui.select>
         <x-ui.select name="status" class="sm:w-44">
             <option value="">Semua status</option>
             <option value="problem" @selected(request('status') === 'problem')>Bermasalah</option>
             @foreach (\App\Http\Controllers\Admin\Channels\ChannelSyncLogController::STATUSES as $status)
-                <option value="{{ $status }}" @selected(request('status') === $status)>{{ $status }}</option>
+                <option value="{{ $status }}" @selected(request('status') === $status)>{{ \App\Support\ChannelLabels::status($status) }}</option>
             @endforeach
         </x-ui.select>
         <x-ui.button type="submit" variant="secondary" icon="filter">Terapkan</x-ui.button>
@@ -59,9 +59,9 @@
                             <tr class="align-top" data-run="{{ $run->id }}">
                                 <td class="whitespace-nowrap text-sm">{{ $run->started_at?->format('d M H:i:s') }}</td>
                                 <td class="text-sm">{{ $run->account?->name }}</td>
-                                <td class="text-sm">{{ $run->operation }} <span class="text-xs text-ink-400">{{ $run->trigger }}</span></td>
+                                <td class="text-sm">{{ \App\Support\ChannelLabels::operation($run->operation) }} <span class="text-xs text-ink-400">{{ \App\Support\ChannelLabels::trigger($run->trigger) }}</span></td>
                                 <td>
-                                    <x-ui.badge :variant="match ($run->status) { 'success' => 'success', 'failed' => 'danger', 'throttled', 'partial' => 'warning', default => 'neutral' }">{{ $run->status }}</x-ui.badge>
+                                    <x-ui.badge :variant="match ($run->status) { 'success' => 'success', 'failed' => 'danger', 'throttled', 'partial' => 'warning', default => 'neutral' }">{{ \App\Support\ChannelLabels::status($run->status) }}</x-ui.badge>
                                 </td>
                                 <td class="text-right text-sm tabular-nums">{{ $run->items_count }}</td>
                                 <td class="max-w-md text-xs">

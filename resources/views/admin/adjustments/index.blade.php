@@ -5,7 +5,7 @@
             <x-ui.button :href="route('admin.adjustments.export', request()->query())"
                          variant="secondary" icon="document" data-no-ajax
                          title="Unduh dokumen penyesuaian dan selisih per barang sesuai saringan yang aktif">
-                Export Excel
+                Unduh Excel
             </x-ui.button>
             @can('adjustments.create')
                 <x-ui.button :href="route('admin.adjustments.create')" icon="plus">Buat Penyesuaian</x-ui.button>

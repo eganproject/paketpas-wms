@@ -108,7 +108,7 @@
                             @csrf
                             @if (in_array('reference', $gatewayFields, true))
                                 <x-ui.field label="No. referensi transfer" for="reference" :error="$errors->get('reference')" required>
-                                    <x-text-input id="reference" name="reference" :value="old('reference')" maxlength="120" />
+                                    <x-text-input id="reference" name="reference" :value="old('reference')" maxlength="120" required />
                                 </x-ui.field>
                             @endif
                             @if (in_array('note', $gatewayFields, true))

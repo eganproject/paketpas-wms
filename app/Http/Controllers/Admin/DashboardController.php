@@ -9,10 +9,11 @@ use App\Models\Product;
 use App\Models\ShipmentOrder;
 use App\Models\StockMovement;
 use App\Support\DateRange;
+use App\Support\Navigation;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Support\Carbon;
-use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\View\View;
 
 class DashboardController extends Controller implements HasMiddleware
@@ -21,16 +22,25 @@ class DashboardController extends Controller implements HasMiddleware
      * Izinnya sudah lama ada di matriks hak akses tetapi tidak pernah benar-
      * benar diperiksa, sehingga siapa pun yang bisa masuk melihat saldo stok,
      * barang menipis, dan mutasi terakhir — angka yang justru paling sensitif.
+     *
+     * Beranda juga tujuan setelah masuk. Pengguna tanpa izin dashboard (mis.
+     * staf packing) diarahkan ke halaman pertama yang boleh dibukanya, bukan
+     * disambut halaman galat 403.
      */
     public static function middleware(): array
     {
-        return [
-            new Middleware('can:dashboard.view'),
-        ];
+        return [];
     }
 
-    public function __invoke(Request $request): View
+    public function __invoke(Request $request): View|RedirectResponse
     {
+        if (! $request->user()->can('dashboard.view')) {
+            $home = Navigation::firstPage();
+            abort_if($home === null, 403);
+
+            return redirect()->to($home);
+        }
+
         // Angka aktivitas mengikuti periode yang dipilih, bawaannya hari ini.
         // Angka posisi stok (unit, rusak, menipis) selalu keadaan saat ini.
         $range = DateRange::fromRequest($request);

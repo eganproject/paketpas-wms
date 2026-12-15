@@ -39,7 +39,7 @@
 
                 <x-ui.field label="Alasan Penyesuaian" info="Penyebab stok perlu dikoreksi, mis. salah hitung atau barang hilang." for="reason" :error="$errors->get('reason')" required
                             class="sm:col-span-2">
-                    <x-ui.select id="reason" name="reason">
+                    <x-ui.select id="reason" name="reason" required>
                         <option value="">Pilih alasan…</option>
                         @foreach ($reasons as $reason)
                             <option value="{{ $reason }}" @selected(old('reason', $adjustment?->reason) === $reason)>{{ $reason }}</option>
@@ -58,8 +58,10 @@
             <div class="space-y-3">
                 @can('adjustments.post')
                     <x-ui.button type="submit" name="submit" value="1"
+                                 :data-confirm="auth()->user()->can('adjustments.approve') ? 'Simpan dan terapkan sekarang?' : null"
+                                 data-confirm-text="Saldo stok langsung diubah dan dokumen tidak bisa dibatalkan." data-confirm-button="Ya, simpan"
                                  :icon="auth()->user()->can('adjustments.approve') ? 'check' : 'clock'" class="w-full">
-                        {{ auth()->user()->can('adjustments.approve') ? 'Simpan & Terapkan' : 'Simpan & Ajukan' }}
+                        {{ auth()->user()->can('adjustments.approve') ? 'Simpan & Ubah Stok' : 'Simpan & Ajukan' }}
                     </x-ui.button>
                 @endcan
 

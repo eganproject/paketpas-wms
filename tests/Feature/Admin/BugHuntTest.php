@@ -44,7 +44,11 @@ class BugHuntTest extends TestCase
     {
         $viewer = $this->userWithout('dashboard.view');
 
-        $this->actingAs($viewer)->get(route('admin.dashboard'))->assertForbidden();
+        // Tanpa izin dashboard, isinya tidak pernah tampil: pengguna diarahkan
+        // ke halaman pertama yang boleh dibukanya.
+        $this->actingAs($viewer)->get(route('admin.dashboard'))
+            ->assertRedirect()
+            ->assertDontSee('Stok Menipis');
         $this->actingAs($this->admin)->get(route('admin.dashboard'))->assertOk();
     }
 

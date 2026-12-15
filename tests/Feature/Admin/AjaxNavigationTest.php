@@ -52,7 +52,7 @@ class AjaxNavigationTest extends TestCase
             ->withHeader('X-Page-Fragment', '1')
             ->get(route('admin.roles.index'));
 
-        $response->assertOk()->assertSee('data-title="Role — '.config('app.name').'"', false);
+        $response->assertOk()->assertSee('data-title="Peran — '.config('app.name').'"', false);
     }
 
     public function test_fragment_carries_the_flash_message_after_a_redirect(): void

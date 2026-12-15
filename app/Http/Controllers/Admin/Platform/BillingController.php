@@ -84,7 +84,7 @@ class BillingController extends Controller implements HasMiddleware
         $subscription = $this->subscriptionOf($tenant);
 
         if ($data['mode'] === 'now' && ! $request->boolean('confirm')) {
-            return back()->withErrors(['confirm' => 'Centang konfirmasi untuk menghentikan sekarang.']);
+            return back()->withErrors(['confirm' => 'Konfirmasi dulu sebelum menghentikan sekarang.']);
         }
 
         return $this->attempt(fn () => match ($data['mode']) {

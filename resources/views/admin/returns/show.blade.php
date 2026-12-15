@@ -11,8 +11,11 @@
                 @elseif (auth()->user()->can('returns.post'))
                     <form method="POST" action="{{ route('admin.returns.submit', $return) }}">
                         @csrf
-                        <x-ui.button type="submit" :icon="auth()->user()->can('returns.approve') ? 'check' : 'clock'">
-                            {{ auth()->user()->can('returns.approve') ? 'Setujui & Terima' : 'Ajukan Persetujuan' }}
+                        <x-ui.button type="submit" :icon="auth()->user()->can('returns.approve') ? 'check' : 'clock'"
+                                     :data-confirm="auth()->user()->can('returns.approve') ? 'Setujui penerimaan retur ini?' : null"
+                                     data-confirm-text="Stok bertambah sekarang dan dokumen tidak bisa dibatalkan."
+                                     data-confirm-button="Ya, setujui">
+                            {{ auth()->user()->can('returns.approve') ? 'Setujui & Tambah Stok' : 'Ajukan Persetujuan' }}
                         </x-ui.button>
                     </form>
                 @endif

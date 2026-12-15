@@ -38,7 +38,7 @@ class ProductImportTest extends TestCase
         $this->actingAs($this->admin)->get(route('admin.products.index'))
             ->assertOk()
             ->assertSee(route('admin.products.import'), false)
-            ->assertSee('Import Excel');
+            ->assertSee('Impor dari Excel');
 
         $this->actingAs($this->admin)->get(route('admin.products.import'))
             ->assertOk()

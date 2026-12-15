@@ -275,7 +275,10 @@
             </a>
 
             @if ($outbound->isEditable())
-                <form method="POST" action="{{ route('admin.outbounds.scan.reset', $outbound) }}">
+                <form method="POST" action="{{ route('admin.outbounds.scan.reset', $outbound) }}"
+                      data-confirm="Ulangi scan dari awal?"
+                      data-confirm-text="Semua hasil scan dokumen ini dihapus dan harus discan ulang."
+                      data-confirm-button="Ya, ulangi" data-confirm-variant="danger">
                     @csrf
                     <button type="submit" class="text-ink-700 underline-offset-4 hover:text-ink-950 hover:underline">
                         Ulangi scan dari awal

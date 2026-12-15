@@ -2,7 +2,7 @@
     <x-ui.page-header title="Rekap Absensi" icon="calendar-days"
                       subtitle="Ringkasan kehadiran per karyawan dalam satu bulan. Bulan berjalan dihitung sampai hari ini.">
         <x-slot name="actions">
-            <x-ui.button :href="route('admin.attendance.report.export', request()->query())" variant="secondary" icon="excel">Export Excel</x-ui.button>
+            <x-ui.button :href="route('admin.attendance.report.export', request()->query())" variant="secondary" icon="excel">Unduh Excel</x-ui.button>
         </x-slot>
     </x-ui.page-header>
 

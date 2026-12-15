@@ -1,9 +1,9 @@
 <x-app-layout title="Import Resi">
     <x-ui.page-header title="Import Resi" icon="document"
-                      subtitle="Data resi hasil eksport TikTok Shop dan Shopee yang dipakai saat QC Kemas dan retur.">
+                      subtitle="Data resi hasil ekspor TikTok Shop dan Shopee yang dipakai saat QC Kemas dan retur.">
         <x-slot name="actions">
             @can('imports.create')
-                <x-ui.button :href="route('admin.imports.create')" icon="plus">Import Excel</x-ui.button>
+                <x-ui.button :href="route('admin.imports.create')" icon="plus">Unggah Berkas Resi</x-ui.button>
             @endcan
         </x-slot>
     </x-ui.page-header>
@@ -108,10 +108,10 @@
 
         @if ($orders->isEmpty())
             <x-ui.empty-state icon="document" title="Belum ada data resi"
-                              description="Import berkas eksport pesanan TikTok Shop atau Shopee agar resi bisa dipakai saat scan.">
+                              description="Import berkas ekspor pesanan TikTok Shop atau Shopee agar resi bisa dipakai saat scan.">
                 @can('imports.create')
                     <x-slot name="action">
-                        <x-ui.button :href="route('admin.imports.create')" icon="plus">Import Excel</x-ui.button>
+                        <x-ui.button :href="route('admin.imports.create')" icon="plus">Unggah Berkas Resi</x-ui.button>
                     </x-slot>
                 @endcan
             </x-ui.empty-state>

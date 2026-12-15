@@ -37,23 +37,76 @@ class NavigationTest extends TestCase
         $sidebar = $this->sidebar();
 
         // Kelompok menu mengikuti pekerjaan, seperti sidebar workspace ERPNext.
-        foreach (['Penjualan Marketplace', 'Transaksi Stok', 'Master Data', 'Laporan', 'Pengaturan'] as $group) {
+        foreach (['Penjualan Marketplace', 'Transaksi Stok', 'Master Data', 'Laporan', 'Pengaturan', 'Admin Platform'] as $group) {
             $this->assertStringContainsString($group, $sidebar);
         }
 
         // Menu samping dibuat pendek: halaman berkaitan menjadi tab.
         foreach (['Beranda', 'Persetujuan', 'Pesanan', 'Pre Order', 'Stasiun Gudang', 'Penerimaan',
-            'Penjualan Manual', 'Koreksi Stok', 'Barang', 'Pemasok', 'Absensi', 'Karyawan',
-            'Laporan Stok', 'Laporan Penjualan', 'Pengguna &amp; Akses', 'Aplikasi &amp; Integrasi'] as $entry) {
+            'Penjualan Manual', 'Koreksi Stok', 'Barang', 'Pemasok', 'Kehadiran', 'Karyawan',
+            'Laporan Stok', 'Laporan Penjualan', 'Pengguna &amp; Akses', 'Akses API Stok', 'Langganan',
+            'Klien', 'Tagihan Klien', 'Paket Langganan', 'Aplikasi Android'] as $entry) {
             $this->assertStringContainsString('>'.$entry, preg_replace('/>\s+/', '>', $sidebar));
         }
 
         // Halaman yang sudah menjadi tab tidak lagi punya menu sendiri.
         foreach (['Packing List', 'Import Resi', 'QC Kemas', 'Serah Terima Paket', 'Lama PO', 'Stok Opname',
             'Barang Rusak', 'Mutasi Stok', 'Kebutuhan Restock', 'Resi per Ekspedisi', 'Hak Akses',
-            'Akses API Stok', 'Jam Kerja', 'Rekap'] as $entry) {
+            'Jam Kerja', 'Rekap'] as $entry) {
             $this->assertStringNotContainsString($entry, $sidebar);
         }
+    }
+
+    public function test_platform_pages_have_their_own_group_hidden_from_client_admins(): void
+    {
+        $platform = collect($this->sectionsFor($this->admin))->firstWhere('key', 'platform');
+        $settings = collect($this->sectionsFor($this->admin))->firstWhere('key', 'settings');
+
+        $this->assertSame(['Klien', 'Tagihan Klien', 'Paket Langganan', 'Aplikasi Android'],
+            collect($platform['items'])->pluck('label')->all());
+        // Pengaturan klien tidak lagi bercampur dengan halaman platform.
+        $this->assertNotContains('Klien', collect($settings['items'])->pluck('label')->all());
+
+        $clientAdmin = User::factory()->create(['role_id' => $this->admin->role_id, 'is_platform_admin' => false]);
+        $this->assertNull(collect($this->sectionsFor($clientAdmin))->firstWhere('key', 'platform'));
+    }
+
+    public function test_profit_per_order_sits_with_the_sales_reports(): void
+    {
+        $sections = collect($this->sectionsFor($this->admin));
+        $reports = collect($sections->firstWhere('key', 'report')['items'])->firstWhere('label', 'Laporan Penjualan');
+        $stores = collect($sections->firstWhere('key', 'marketplace')['items'])->firstWhere('label', 'Toko Marketplace');
+
+        $this->assertContains('Laba per Pesanan', collect($reports['tabs'])->pluck('label')->all());
+        $this->assertNotContains('Laba per Pesanan', collect($stores['tabs'])->pluck('label')->all());
+    }
+
+    public function test_users_without_the_dashboard_land_on_their_first_page_instead_of_an_error(): void
+    {
+        $role = Role::create(['name' => 'Mutasi Saja', 'slug' => 'mutasi-saja']);
+        $role->permissions()->sync(Permission::whereIn('slug', ['movements.view'])->pluck('id'));
+        $user = User::factory()->create(['role_id' => $role->id]);
+
+        $this->actingAs($user)->get(route('admin.dashboard'))->assertRedirect(route('admin.movements.index'));
+
+        $sidebar = $this->sidebar($user);
+        $this->assertStringNotContainsString('>Beranda', preg_replace('/>\s+/', '>', $sidebar));
+
+        // Tanpa satu halaman pun, tetap ditolak.
+        $nothing = Role::create(['name' => 'Kosong', 'slug' => 'kosong']);
+        $this->actingAs(User::factory()->create(['role_id' => $nothing->id]))
+            ->get(route('admin.dashboard'))->assertForbidden();
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    protected function sectionsFor(User $user): array
+    {
+        $this->actingAs($user);
+        request()->attributes->remove('navigation.sections');
+
+        return \App\Support\Navigation::sections();
     }
 
     public function test_the_sidebar_hides_pages_the_user_may_not_open(): void
@@ -133,7 +186,7 @@ class NavigationTest extends TestCase
             'opnames.index', 'adjustments.index', 'disposals.index', 'attendance.index', 'attendance-leaves.index',
             'attendance.report', 'employees.index', 'work-shifts.index', 'attendance-settings.index',
             'reports.stock', 'movements.index', 'reports.restock', 'reports.owner', 'imports.daily', 'imports.couriers',
-            'users.index', 'roles.index', 'permissions.index', 'mobile-app.index', 'stock-api-access.index'] as $route) {
+            'users.index', 'roles.index', 'permissions.index'] as $route) {
             $html = $this->actingAs($this->admin)->get(route('admin.'.$route))->assertOk()->getContent();
 
             $this->assertStringContainsString('data-page-tabs', $html, $route);
@@ -193,6 +246,7 @@ class NavigationTest extends TestCase
     protected function sidebar(?User $user = null): string
     {
         $html = $this->actingAs($user ?? $this->admin)
+            ->followingRedirects()
             ->get(route('admin.dashboard'))
             ->assertOk()
             ->getContent();

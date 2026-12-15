@@ -60,7 +60,7 @@ class JobPositionTest extends AttendanceTestCase
         $packer = JobPosition::create(['name' => 'Packer', 'role_id' => $this->staffRole()->id, 'is_active' => true]);
         $account = $this->account('rina@paketpas.test');
 
-        $this->get(route('admin.employees.create'))->assertOk()->assertSee('Packer · role Staff Gudang');
+        $this->get(route('admin.employees.create'))->assertOk()->assertSee('Packer · peran Staff Gudang');
 
         // Tanpa centang: role akun tidak diubah.
         $this->post(route('admin.employees.store'), [

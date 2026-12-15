@@ -14,7 +14,10 @@
             <p class="font-semibold">Sinkron otomatis belum dinyalakan di server</p>
             <p class="mt-1 text-xs leading-5 text-amber-800">
                 Pengaturan di bawah tersimpan, tetapi pesanan, stok, dan retur baru berjalan setelah
-                CHANNEL_SYNC_ENABLED diaktifkan (lihat DEPLOY.md bagian 11).
+                sinkron dinyalakan oleh admin Paketpas.
+                @if (auth()->user()->is_platform_admin)
+                    (Server: CHANNEL_SYNC_ENABLED, lihat DEPLOY.md bagian 11.)
+                @endif
             </p>
         </div>
     @endunless
@@ -41,7 +44,7 @@
                             <p class="mt-1 text-xs text-ink-500">
                                 ID toko <span class="font-mono">{{ $account->external_shop_id }}</span>
                                 @if ($account->region) · {{ $account->region }} @endif
-                                @if ($account->environment !== 'live') · <span class="text-amber-700">{{ $account->environment }}</span> @endif
+                                @if ($account->environment !== 'live') · <span class="text-amber-700">{{ \App\Support\ChannelLabels::environment($account->environment) }}</span> @endif
                             </p>
                         </div>
                         @php
@@ -82,7 +85,7 @@
                         <p>Stok terakhir dikirim: {{ $account->last_stock_push_at?->diffForHumans() ?? 'belum pernah' }}</p>
                         @foreach (['orders_pull' => 'Pesanan', 'stock_push' => 'Stok', 'listings_pull' => 'Katalog', 'returns_pull' => 'Retur'] as $operation => $name)
                             @if ($run = $runs->get($operation))
-                                <p>{{ $name }}: <span @class(['text-rose-700' => $run->status === 'failed', 'text-amber-700' => in_array($run->status, ['throttled', 'partial'], true)])>{{ $run->status }}</span>
+                                <p>{{ $name }}: <span @class(['text-rose-700' => $run->status === 'failed', 'text-amber-700' => in_array($run->status, ['throttled', 'partial'], true)])>{{ \App\Support\ChannelLabels::status($run->status) }}</span>
                                     {{ $run->started_at?->diffForHumans() }}</p>
                             @endif
                         @endforeach
@@ -99,7 +102,7 @@
                             <x-ui.toggle name="is_active" :checked="$account->is_active" label="Toko aktif"
                                          description="Matikan untuk menghentikan semua sinkron toko ini sementara." />
                             <x-ui.toggle name="order_sync_enabled" :checked="$account->order_sync_enabled" label="Tarik pesanan & retur"
-                                         description="Pesanan baru dan retur dari toko masuk ke Paketpas." />
+                                         description="Pesanan baru dipakai untuk menahan stok dan menghitung laba; retur dibuatkan dokumen draf. Daftar Pesanan dan packing masih dari Import Resi." />
                             <x-ui.toggle name="stock_push_enabled" :checked="$account->stock_push_enabled" label="Kirim stok ke toko"
                                          description="Stok listing yang sudah dipetakan dikirim ke toko. Hanya satu aplikasi yang boleh mengirim stok ke satu toko." />
                             @unless ($account->stock_push_enabled)

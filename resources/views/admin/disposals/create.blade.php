@@ -238,7 +238,7 @@
                                    : 'Menentukan ke mana barangnya pergi.'">
                         <div class="space-y-4">
                             <div>
-                                <x-input-label for="date" value="Tanggal" />
+                                <x-input-label for="date" value="Tanggal" required />
                                 <x-text-input id="date" name="date" type="date" class="mt-1.5 w-full"
                                               :value="old('date', now()->toDateString())" required />
                                 <x-input-error :messages="$errors->get('date')" class="mt-1.5" />

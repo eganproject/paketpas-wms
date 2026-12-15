@@ -17,7 +17,7 @@
             <x-ui.button :href="route('admin.disposals.export', array_merge(request()->query(), ['tab' => $tab]))"
                          variant="secondary" icon="document" data-no-ajax
                          title="Unduh isi tab yang sedang terbuka sesuai saringan">
-                Export Excel
+                Unduh Excel
             </x-ui.button>
             @can('disposals.create')
                 {{--

@@ -33,7 +33,7 @@
             <x-ui.button :href="route('admin.orders.export', request()->query())"
                          variant="secondary" icon="document" data-no-ajax
                          title="Unduh pesanan dan isi barangnya sesuai tab dan saringan yang aktif">
-                Export Excel
+                Unduh Excel
             </x-ui.button>
             <x-ui.button :href="route('admin.orders.priority')" variant="secondary" icon="clock"
                          title="Unggah pesanan yang di TikTok harus dikirim hari ini">Harus Dikirim TikTok</x-ui.button>
@@ -506,10 +506,13 @@
                                                         <input id="ship-by-{{ $order->id }}" type="datetime-local" name="ship_by" class="form-control w-full" required
                                                                value="{{ ($order->ship_by ?? now()->endOfDay())->format('Y-m-d\TH:i') }}">
                                                         <p class="text-[11px] text-ink-500">Hitungan sistem: {{ $order->computed_ship_by?->format('d/m/Y H:i') ?? 'belum ada' }}</p>
-                                                        <x-ui.button type="submit" size="sm" class="w-full">Simpan</x-ui.button>
+                                                        <x-ui.button type="submit" size="sm" class="w-full">Simpan Batas Kirim</x-ui.button>
                                                     </form>
                                                     @if ($order->isShipByLocked())
-                                                        <form method="POST" action="{{ route('admin.orders.deadline.reset', $order) }}" class="mt-2">
+                                                        <form method="POST" action="{{ route('admin.orders.deadline.reset', $order) }}" class="mt-2"
+                                                              data-confirm="Kembalikan batas kirim ke hitungan sistem?"
+                                                              data-confirm-text="Batas kirim yang diisi manual untuk resi ini akan dihapus."
+                                                              data-confirm-button="Ya, kembalikan">
                                                             @csrf
                                                             @method('DELETE')
                                                             <x-ui.button type="submit" size="sm" variant="ghost" class="w-full">Kembalikan ke hitungan sistem</x-ui.button>

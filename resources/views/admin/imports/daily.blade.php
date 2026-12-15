@@ -33,7 +33,7 @@
         <x-slot name="actions">
             <x-ui.button :href="route('admin.imports.daily.export', request()->query())"
                          variant="secondary" icon="document" data-no-ajax>
-                Export Excel
+                Unduh Excel
             </x-ui.button>
         </x-slot>
     </x-ui.page-header>

@@ -5,11 +5,11 @@
             <x-ui.button :href="route('admin.returns.export', request()->query())"
                          variant="secondary" icon="document" data-no-ajax
                          title="Unduh dokumen retur dan detail barang sesuai saringan yang aktif">
-                Export Excel
+                Unduh Excel
             </x-ui.button>
             @can('returns.create')
                 <x-ui.button :href="route('admin.returns.marketplace')" variant="secondary" icon="search">
-                    Scan Retur Marketplace
+                    Buka Stasiun Retur
                 </x-ui.button>
                 <x-ui.button :href="route('admin.returns.create')" icon="plus">Buat Dokumen</x-ui.button>
             @endcan

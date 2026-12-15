@@ -1,4 +1,5 @@
 import './bootstrap';
+import './confirm';
 import './navigation';
 import './enhance';
 import './listing';

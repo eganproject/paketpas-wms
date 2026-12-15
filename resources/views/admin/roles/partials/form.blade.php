@@ -14,16 +14,16 @@
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {{-- Identity --}}
         <div class="space-y-6 lg:col-span-1">
-            <x-ui.card title="Informasi Role" subtitle="Nama dan identitas role.">
+            <x-ui.card title="Informasi Peran" subtitle="Nama dan identitas peran.">
                 <div class="space-y-5">
-                    <x-ui.field label="Nama Role" for="name" :error="$errors->get('name')" required>
+                    <x-ui.field label="Nama Peran" for="name" :error="$errors->get('name')" required>
                         <x-text-input id="name" name="name" type="text" :value="old('name', $role?->name)"
                                       required autofocus placeholder="Contoh: Supervisor Gudang"
                                       x-on:input="if (! slugLocked) $refs.slug.value = $event.target.value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')" />
                     </x-ui.field>
 
-                    <x-ui.field label="Slug" info="Kode unik role tanpa spasi, dipakai sistem. Biasanya cukup dibiarkan terisi otomatis dari nama." for="slug" :error="$errors->get('slug')"
-                                hint="Dipakai sebagai identitas unik role di sistem." required>
+                    <x-ui.field label="Slug" info="Kode unik peran tanpa spasi, dipakai sistem. Biasanya cukup dibiarkan terisi otomatis dari nama." for="slug" :error="$errors->get('slug')"
+                                hint="Dipakai sebagai identitas unik peran di sistem." required>
                         <x-text-input id="slug" name="slug" type="text" :value="old('slug', $role?->slug)"
                                       x-ref="slug" x-on:input="slugLocked = true"
                                       class="font-mono" placeholder="supervisor-gudang" />
@@ -32,7 +32,7 @@
                     <x-ui.field label="Deskripsi" for="description" :error="$errors->get('description')">
                         <x-text-input id="description" name="description" type="text"
                                       :value="old('description', $role?->description)"
-                                      placeholder="Ringkasan tugas role ini" />
+                                      placeholder="Ringkasan tugas peran ini" />
                     </x-ui.field>
                 </div>
             </x-ui.card>
@@ -41,9 +41,9 @@
                 <div class="flex items-start gap-3 rounded-lg bg-blue-50 p-3.5 text-blue-900">
                     <x-icon name="sparkles" class="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
                     <div>
-                        <p class="text-sm font-semibold">Role super admin</p>
+                        <p class="text-sm font-semibold">Peran super admin</p>
                         <p class="mt-0.5 text-sm text-blue-800/80">
-                            Role ini selalu memiliki seluruh hak akses, apa pun pilihan di samping.
+                            Peran ini selalu memiliki seluruh hak akses, apa pun pilihan di samping.
                         </p>
                     </div>
                 </div>
@@ -51,7 +51,7 @@
 
             <div class="hidden flex-col gap-2 sm:flex-row lg:flex">
                 <x-ui.button type="submit" icon="check" class="flex-1">
-                    {{ $isEdit ? 'Simpan Perubahan' : 'Simpan Role' }}
+                    {{ $isEdit ? 'Simpan Perubahan' : 'Simpan Peran' }}
                 </x-ui.button>
                 <x-ui.button :href="route('admin.roles.index')" variant="secondary" class="flex-1">Batal</x-ui.button>
             </div>
@@ -59,7 +59,7 @@
 
         {{-- Permissions --}}
         <div class="lg:col-span-2">
-            <x-ui.card title="Hak Akses" subtitle="Centang permission yang boleh diakses role ini." padding="p-0">
+            <x-ui.card title="Hak Akses" subtitle="Centang hak akses yang boleh diakses peran ini." padding="p-0">
                 <x-slot name="actions">
                     <x-ui.button type="button" variant="ghost" size="sm"
                                  x-on:click="$root.querySelectorAll('.permission-check').forEach(el => el.checked = true)">
@@ -104,7 +104,7 @@
 
             <div class="mt-6 flex flex-col gap-2 sm:flex-row lg:hidden">
                 <x-ui.button type="submit" icon="check" class="flex-1">
-                    {{ $isEdit ? 'Simpan Perubahan' : 'Simpan Role' }}
+                    {{ $isEdit ? 'Simpan Perubahan' : 'Simpan Peran' }}
                 </x-ui.button>
                 <x-ui.button :href="route('admin.roles.index')" variant="secondary" class="flex-1">Batal</x-ui.button>
             </div>

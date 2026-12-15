@@ -64,7 +64,7 @@
                 <form method="POST" action="{{ route('admin.orders.priority.store') }}" enctype="multipart/form-data" data-no-ajax
                       x-data="{ name: '' }">
                     @csrf
-                    <x-ui.card title="Berkas dari TikTok" subtitle="Eksport pesanan yang dicentang (.xlsx / .csv). Maksimal 20 MB.">
+                    <x-ui.card title="Berkas dari TikTok" subtitle="Ekspor pesanan yang dicentang (.xlsx / .csv). Maksimal 20 MB.">
                         <label class="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-ink-200 px-6 py-10 text-center transition hover:border-ink-300 hover:bg-ink-50/50">
                             <input type="file" name="file" accept=".xlsx,.xls,.csv,.txt" class="sr-only" required
                                    @change="name = $event.target.files[0]?.name ?? ''">
@@ -86,7 +86,7 @@
                 <p class="flex items-center gap-2 text-xs text-ink-400"><x-icon name="info" class="h-3.5 w-3.5" /> Cara pakai</p>
                 <ol class="mt-3 space-y-2 text-xs leading-relaxed text-ink-600">
                     <li><span class="font-semibold text-ink-950">1.</span> Di TikTok, buka Pesanan → Untuk Dikirim, urutkan "prioritas pengiriman".</li>
-                    <li><span class="font-semibold text-ink-950">2.</span> Centang pesanan teratas yang harus dikirim hari ini, lalu eksport yang dipilih.</li>
+                    <li><span class="font-semibold text-ink-950">2.</span> Centang pesanan teratas yang harus dikirim hari ini, lalu ekspor yang dipilih.</li>
                     <li><span class="font-semibold text-ink-950">3.</span> Unggah di sini. Resi yang belum ada ikut diimport; resi yang sudah ada tidak diubah selain batas kirimnya.</li>
                     <li><span class="font-semibold text-ink-950">4.</span> Resi itu tampil paling atas di Pesanan dan Packing List Harian, ditandai Prioritas.</li>
                 </ol>

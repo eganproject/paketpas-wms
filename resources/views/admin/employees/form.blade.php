@@ -45,14 +45,14 @@
                         <x-ui.select id="job_position_id" name="job_position_id" x-model="position">
                             <option value="">Belum diatur</option>
                             @foreach ($positions as $position)
-                                <option value="{{ $position->id }}">{{ $position->name }}{{ $position->role ? ' · role '.$position->role->name : '' }}</option>
+                                <option value="{{ $position->id }}">{{ $position->name }}{{ $position->role ? ' · peran '.$position->role->name : '' }}</option>
                             @endforeach
                         </x-ui.select>
                         <p class="form-help">
                             @if ($positions->isEmpty())
                                 Belum ada jabatan. Tambahkan dulu di tab Jabatan.
                             @else
-                                Pilihan jabatan dan role bawaannya diatur di tab Jabatan.
+                                Pilihan jabatan dan peran bawaannya diatur di tab Jabatan.
                             @endif
                         </p>
                     </x-ui.field>
@@ -103,8 +103,8 @@
                            class="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/60 p-3.5">
                         <input type="checkbox" name="sync_role" value="1" checked class="mt-0.5 rounded border-ink-300 text-ink-950 focus:ring-ink-300">
                         <span class="text-sm text-ink-700">
-                            Samakan role akun dengan jabatan: jadikan <strong x-text="targetRole?.name"></strong>.
-                            <span class="block text-xs text-ink-500">Hilangkan centang kalau akun ini memang diberi role lain.</span>
+                            Samakan peran akun dengan jabatan: jadikan <strong x-text="targetRole?.name"></strong>.
+                            <span class="block text-xs text-ink-500">Hilangkan centang kalau akun ini memang diberi peran lain.</span>
                         </span>
                     </label>
                 @endcan

@@ -18,7 +18,9 @@ use Illuminate\Support\Collection;
  *  - Master Data: barang dan pemasok.
  *  - Absensi: kehadiran, karyawan, dan jam kerja.
  *  - Laporan: semua yang hanya dibaca.
- *  - Pengaturan: pengguna dan akses.
+ *  - Pengaturan: pengguna, akses, dan langganan perusahaan sendiri.
+ *  - Admin Platform: hanya untuk pengelola Paketpas (klien, tagihan, paket,
+ *    rilis aplikasi Android).
  *
  * Supaya menu samping tetap pendek, halaman yang saling berkaitan digabung
  * di bawah satu menu dan dibuka lewat tab di atas halaman ('tabs'). Setiap
@@ -38,7 +40,7 @@ class Navigation
                 'label' => null,
                 'items' => [
                     ['label' => 'Beranda', 'icon' => 'home', 'route' => 'admin.dashboard',
-                        'match' => 'admin.dashboard', 'can' => null,
+                        'match' => 'admin.dashboard', 'can' => 'dashboard.view',
                         'keywords' => 'dashboard ringkasan workspace'],
                     ['label' => 'Persetujuan', 'icon' => 'approval', 'route' => 'admin.approvals.index',
                         'match' => 'admin.approvals.*', 'can' => 'approvals.view',
@@ -83,7 +85,7 @@ class Navigation
                             'match' => 'admin.outbounds.handover', 'can' => 'outbounds.view',
                             'badge' => fn () => HandoverQueueCounter::count() ?: null,
                             'keywords' => 'serah terima paket handover kurir kirim siap kirim antrean'],
-                        ['label' => 'Retur Marketplace', 'icon' => 'scan', 'route' => 'admin.returns.marketplace',
+                        ['label' => 'Stasiun Retur', 'icon' => 'scan', 'route' => 'admin.returns.marketplace',
                             'match' => ['admin.returns.marketplace', 'admin.returns.scan'], 'can' => 'returns.scan',
                             'keywords' => 'retur scan stasiun pengembalian'],
                     ]],
@@ -100,9 +102,6 @@ class Navigation
                         ['label' => 'Alokasi Stok', 'icon' => 'layers', 'route' => 'admin.channels.allocations.index',
                             'match' => 'admin.channels.allocations.*', 'can' => 'channels.view',
                             'keywords' => 'alokasi stok jatah toko persen bagi stok marketplace oversell'],
-                        ['label' => 'Laba per Pesanan', 'icon' => 'chart', 'route' => 'admin.channels.profit.index',
-                            'match' => 'admin.channels.profit.*', 'can' => 'channels.view',
-                            'keywords' => 'laba untung pesanan potongan komisi ongkir hpp margin marketplace'],
                         ['label' => 'Retur Toko', 'icon' => 'return', 'route' => 'admin.channels.returns.index',
                             'match' => 'admin.channels.returns.*', 'can' => 'channels.view',
                             'keywords' => 'retur toko shopee pengembalian refund dokumen retur otomatis'],
@@ -172,7 +171,7 @@ class Navigation
                 'label' => 'Absensi',
                 'icon' => 'clock',
                 'items' => [
-                    ['label' => 'Absensi', 'icon' => 'clock', 'tabs' => [
+                    ['label' => 'Kehadiran', 'icon' => 'clock', 'tabs' => [
                         ['label' => 'Harian', 'icon' => 'clock', 'route' => 'admin.attendance.index',
                             'match' => ['admin.attendance.index', 'admin.attendance.employee'], 'can' => 'attendance.view',
                             'search' => 'Absensi Harian',
@@ -187,13 +186,13 @@ class Navigation
                             'keywords' => 'rekap absensi bulanan kehadiran persen telat tidak hadir'],
                     ]],
                     ['label' => 'Karyawan', 'icon' => 'users', 'tabs' => [
-                        ['label' => 'Karyawan', 'icon' => 'users', 'route' => 'admin.employees.index',
+                        ['label' => 'Data Karyawan', 'icon' => 'users', 'route' => 'admin.employees.index',
                             'match' => 'admin.employees.*', 'can' => 'employees.view',
                             'create' => ['route' => 'admin.employees.create', 'can' => 'employees.create'],
                             'keywords' => 'karyawan pegawai staf pin mesin metode absen'],
-                        ['label' => 'Jabatan', 'icon' => 'shield', 'route' => 'admin.job-positions.index',
+                        ['label' => 'Jabatan', 'icon' => 'clipboard', 'route' => 'admin.job-positions.index',
                             'match' => 'admin.job-positions.*', 'can' => 'employees.view',
-                            'keywords' => 'jabatan posisi role bawaan hak akses karyawan'],
+                            'keywords' => 'jabatan posisi peran bawaan karyawan'],
                         ['label' => 'Jam Kerja', 'icon' => 'clock', 'route' => 'admin.work-shifts.index',
                             'match' => 'admin.work-shifts.*', 'can' => 'work-shifts.view',
                             'keywords' => 'jam kerja shift toleransi telat hari libur nasional cuti bersama'],
@@ -209,9 +208,9 @@ class Navigation
                 'icon' => 'report',
                 'items' => [
                     ['label' => 'Laporan Stok', 'icon' => 'chart', 'tabs' => [
-                        ['label' => 'Saldo Stok', 'icon' => 'chart', 'route' => 'admin.reports.stock',
+                        ['label' => 'Saldo & Perputaran', 'icon' => 'chart', 'route' => 'admin.reports.stock',
                             'match' => 'admin.reports.stock', 'can' => 'reports.view',
-                            'keywords' => 'stock balance saldo laporan stok'],
+                            'keywords' => 'stock balance saldo laporan stok perputaran cepat lambat laku fast slow moving'],
                         ['label' => 'Mutasi Stok', 'icon' => 'move', 'route' => 'admin.movements.index',
                             'match' => 'admin.movements.*', 'can' => 'movements.view',
                             'keywords' => 'stock ledger pergerakan riwayat'],
@@ -224,6 +223,9 @@ class Navigation
                         ['label' => 'Ringkasan Bisnis', 'icon' => 'trending-up', 'route' => 'admin.reports.owner',
                             'match' => 'admin.reports.owner*', 'can' => 'owner-reports.view',
                             'keywords' => 'ringkasan bisnis laporan owner pemilik omzet laba hpp penjualan pendapatan terlaris tidak laku retur ketepatan kirim telat penalti umur stok kinerja tim produktivitas'],
+                        ['label' => 'Laba per Pesanan', 'icon' => 'chart', 'route' => 'admin.channels.profit.index',
+                            'match' => 'admin.channels.profit.*', 'can' => 'channels.view',
+                            'keywords' => 'laba untung pesanan potongan komisi ongkir hpp margin marketplace'],
                         ['label' => 'Resi per Hari', 'icon' => 'calendar-days', 'route' => 'admin.imports.daily',
                             'match' => 'admin.imports.daily*', 'can' => 'imports.view',
                             'keywords' => 'resi harian rekap'],
@@ -243,36 +245,42 @@ class Navigation
                             'match' => 'admin.users.*', 'can' => 'users.view',
                             'create' => ['route' => 'admin.users.create', 'can' => 'users.create'],
                             'keywords' => 'user akun karyawan'],
-                        ['label' => 'Role', 'icon' => 'shield', 'route' => 'admin.roles.index',
+                        ['label' => 'Peran', 'icon' => 'shield', 'route' => 'admin.roles.index',
                             'match' => 'admin.roles.*', 'can' => 'roles.view',
                             'create' => ['route' => 'admin.roles.create', 'can' => 'roles.create'],
-                            'keywords' => 'peran jabatan'],
+                            'keywords' => 'role peran hak akses'],
                         ['label' => 'Hak Akses', 'icon' => 'key', 'route' => 'admin.permissions.index',
                             'match' => 'admin.permissions.*', 'can' => 'permissions.view',
                             'keywords' => 'permission izin matriks'],
                     ]],
-                    ['label' => 'Aplikasi & Integrasi', 'icon' => 'phone', 'tabs' => [
-                        ['label' => 'Aplikasi Android', 'icon' => 'phone', 'route' => 'admin.mobile-app.index',
-                            'match' => 'admin.mobile-app.*', 'can' => 'mobile-app.view',
-                            'keywords' => 'apk android hp update pembaruan versi scan'],
-                        ['label' => 'Akses API Stok', 'icon' => 'api', 'route' => 'admin.stock-api-access.index',
-                            'match' => 'admin.stock-api-access.*', 'can' => 'stock-api-access.view',
-                            'keywords' => 'api ip whitelist integrasi'],
-                        ['label' => 'Klien (Tenant)', 'icon' => 'users', 'route' => 'admin.platform.tenants.index',
-                            'match' => 'admin.platform.tenants.*', 'can' => 'platform.tenants',
-                            'keywords' => 'tenant klien perusahaan platform'],
-                    ]],
-                    ['label' => 'Langganan', 'icon' => 'calendar', 'tabs' => [
-                        ['label' => 'Langganan Saya', 'icon' => 'calendar', 'route' => 'admin.billing.index',
-                            'match' => 'admin.billing.*', 'can' => 'billing.view',
-                            'keywords' => 'langganan paket tagihan invoice bayar pemakaian batas'],
-                        ['label' => 'Tagihan Klien', 'icon' => 'report', 'route' => 'admin.platform.billing.index',
-                            'match' => 'admin.platform.billing.*', 'can' => 'platform.billing',
-                            'keywords' => 'tagihan klien invoice pembayaran transfer konfirmasi langganan platform'],
-                        ['label' => 'Paket', 'icon' => 'layers', 'route' => 'admin.platform.plans.index',
-                            'match' => 'admin.platform.plans.*', 'can' => 'platform.billing',
-                            'keywords' => 'paket harga plan batas platform'],
-                    ]],
+                    ['label' => 'Akses API Stok', 'icon' => 'api', 'route' => 'admin.stock-api-access.index',
+                        'match' => 'admin.stock-api-access.*', 'can' => 'stock-api-access.view',
+                        'keywords' => 'api ip whitelist integrasi'],
+                    ['label' => 'Langganan', 'icon' => 'calendar', 'route' => 'admin.billing.index',
+                        'match' => 'admin.billing.*', 'can' => 'billing.view',
+                        'keywords' => 'langganan paket tagihan invoice bayar pemakaian batas'],
+                ],
+            ],
+            [
+                // Khusus admin platform (pengelola Paketpas). Klien tidak
+                // pernah melihat kelompok ini, jadi tidak tercampur dengan
+                // pengaturan perusahaannya sendiri.
+                'key' => 'platform',
+                'label' => 'Admin Platform',
+                'icon' => 'settings',
+                'items' => [
+                    ['label' => 'Klien', 'icon' => 'users', 'route' => 'admin.platform.tenants.index',
+                        'match' => 'admin.platform.tenants.*', 'can' => 'platform.tenants',
+                        'keywords' => 'tenant klien perusahaan platform'],
+                    ['label' => 'Tagihan Klien', 'icon' => 'report', 'route' => 'admin.platform.billing.index',
+                        'match' => 'admin.platform.billing.*', 'can' => 'platform.billing',
+                        'keywords' => 'tagihan klien invoice pembayaran transfer konfirmasi langganan platform'],
+                    ['label' => 'Paket Langganan', 'icon' => 'layers', 'route' => 'admin.platform.plans.index',
+                        'match' => 'admin.platform.plans.*', 'can' => 'platform.billing',
+                        'keywords' => 'paket harga plan batas platform'],
+                    ['label' => 'Aplikasi Android', 'icon' => 'phone', 'route' => 'admin.mobile-app.index',
+                        'match' => 'admin.mobile-app.*', 'can' => 'mobile-app.view',
+                        'keywords' => 'apk android hp update pembaruan versi scan'],
                 ],
             ],
         ];
@@ -371,6 +379,24 @@ class Navigation
                 ? route($page['create']['route'])
                 : null,
         ];
+    }
+
+    /**
+     * Alamat halaman pertama di menu yang boleh dibuka pengguna, selain
+     * Beranda. Dipakai sebagai tujuan setelah masuk bagi pengguna yang tidak
+     * boleh melihat dashboard.
+     */
+    public static function firstPage(): ?string
+    {
+        foreach (static::sections() as $section) {
+            foreach ($section['items'] as $item) {
+                if ($item['route'] !== 'admin.dashboard') {
+                    return $item['href'];
+                }
+            }
+        }
+
+        return null;
     }
 
     /**

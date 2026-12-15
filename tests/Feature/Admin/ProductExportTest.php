@@ -33,7 +33,7 @@ class ProductExportTest extends TestCase
         $this->actingAs($this->admin)->get(route('admin.products.index'))
             ->assertOk()
             ->assertSee(route('admin.products.export'), false)
-            ->assertSee('Export Excel');
+            ->assertSee('Unduh Excel');
     }
 
     public function test_the_export_returns_a_spreadsheet(): void

@@ -34,7 +34,7 @@
             <x-ui.button :href="route('admin.imports.couriers.export', request()->query())"
                          variant="secondary" icon="document" data-no-ajax
                          title="Unduh angka per ekspedisi sesuai rentang yang aktif">
-                Export Excel
+                Unduh Excel
             </x-ui.button>
         </x-slot>
     </x-ui.page-header>

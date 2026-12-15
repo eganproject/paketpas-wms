@@ -18,7 +18,7 @@
             <x-ui.button :href="route('admin.outbounds.handover.export', request()->query())"
                          variant="secondary" icon="document" data-no-ajax
                          title="Unduh antrean paket sebagai manifest untuk dicocokkan dengan kurir">
-                Export Excel
+                Unduh Excel
             </x-ui.button>
         </x-slot>
     </x-ui.page-header>
@@ -216,6 +216,11 @@
 
                     @can('outbounds.post')
                         <button type="submit" :disabled="! selected.length"
+                                @if (auth()->user()->can('outbounds.approve'))
+                                    data-confirm="Proses dan kirim paket yang dipilih?"
+                                    data-confirm-text="Stok berkurang untuk setiap paket yang dipilih dan tidak bisa dibatalkan."
+                                    data-confirm-button="Ya, proses"
+                                @endif
                                 class="btn btn-primary disabled:cursor-not-allowed disabled:opacity-40">
                             <x-icon :name="auth()->user()->can('outbounds.approve') ? 'check' : 'clock'" class="h-4 w-4" />
                             {{ auth()->user()->can('outbounds.approve') ? 'Proses & Kirim' : 'Ajukan Persetujuan' }}

@@ -1,6 +1,6 @@
 <x-app-layout title="Jabatan">
     <x-ui.page-header title="Jabatan" icon="shield"
-                      subtitle="Daftar jabatan karyawan dan role bawaannya. Akun login karyawan otomatis memakai role sesuai jabatannya.">
+                      subtitle="Daftar jabatan karyawan dan peran bawaannya. Akun login karyawan otomatis memakai peran sesuai jabatannya.">
         <x-slot name="actions">
             @can('employees.update')
                 <x-ui.button :href="route('admin.job-positions.create')" icon="plus">Tambah Jabatan</x-ui.button>
@@ -11,7 +11,7 @@
     <div class="overflow-hidden rounded-2xl border border-ink-100 bg-white">
         @if ($positions->isEmpty())
             <x-ui.empty-state icon="shield" title="Belum ada jabatan"
-                              description="Buat jabatan seperti Packer, Admin Gudang, atau Supervisor, lalu pilih role bawaannya.">
+                              description="Buat jabatan seperti Packer, Admin Gudang, atau Supervisor, lalu pilih peran bawaannya.">
                 @can('employees.update')
                     <x-slot name="action">
                         <x-ui.button :href="route('admin.job-positions.create')" icon="plus">Tambah Jabatan</x-ui.button>
@@ -24,7 +24,7 @@
                     <thead>
                         <tr>
                             <th><x-ui.sort key="name">Jabatan</x-ui.sort></th>
-                            <th><span class="inline-flex items-center gap-1"><x-ui.sort key="role">Role bawaan</x-ui.sort> <x-ui.hint text="Role yang diberikan ke akun login karyawan dengan jabatan ini. Hak akses tiap role diatur di Pengguna & Akses." /></span></th>
+                            <th><span class="inline-flex items-center gap-1"><x-ui.sort key="role">Peran bawaan</x-ui.sort> <x-ui.hint text="Peran yang diberikan ke akun login karyawan dengan jabatan ini. Hak akses tiap peran diatur di Pengguna & Akses." /></span></th>
                             <th class="text-right"><x-ui.sort key="employees" first="desc">Karyawan aktif</x-ui.sort></th>
                             <th><x-ui.sort key="status" first="desc">Status</x-ui.sort></th>
                             <th class="text-right">Aksi</th>
@@ -43,7 +43,7 @@
                                     @if ($position->role)
                                         <x-ui.badge variant="info">{{ $position->role->name }}</x-ui.badge>
                                         @if ($position->mismatched_count)
-                                            <p class="mt-1 text-[11px] text-amber-700">{{ $position->mismatched_count }} akun memakai role lain</p>
+                                            <p class="mt-1 text-[11px] text-amber-700">{{ $position->mismatched_count }} akun memakai peran lain</p>
                                         @endif
                                     @else
                                         <span class="text-ink-400">Belum diatur</span>
