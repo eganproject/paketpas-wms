@@ -12,7 +12,8 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
  *
  * Halaman HTML dan berkas navigasi (.txt) disimpan di luar folder publik
  * (storage/frontend) sehingga hanya pengguna yang sudah masuk yang bisa
- * membukanya. Aset statis (/app/_next/...) disalin ke public/app dan
+ * membukanya. Aset statis (/frontend-assets/_next/...) disalin ke
+ * public/frontend-assets dan
  * langsung dilayani web server; bila belum ada di sana, controller ini
  * juga bisa mengirimnya.
  */
