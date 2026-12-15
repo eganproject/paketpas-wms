@@ -119,7 +119,10 @@ class RolePermissionSeeder extends Seeder
             'permissions.update' => 'Mengatur hak akses role',
         ],
         'Marketplace' => [
+            'channels.view' => 'Melihat toko marketplace, pemetaan SKU, retur toko & riwayat sinkron',
             'channels.connect' => 'Menghubungkan toko marketplace (Shopee, TikTok Shop)',
+            'channels.update' => 'Mengatur toko marketplace (kirim stok, sinkron pesanan, aktif/nonaktif)',
+            'channels.map' => 'Memetakan listing marketplace ke SKU internal',
         ],
         'API Stok' => [
             'stock-api-access.view' => 'Melihat daftar IP API stok',

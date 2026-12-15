@@ -3,14 +3,18 @@
 namespace App\Console\Commands;
 
 use App\Channels\ChannelRegistry;
+use App\Channels\Contracts\SupportsReturns;
 use App\Jobs\Channels\PullChannelListings;
 use App\Jobs\Channels\PullChannelOrders;
+use App\Jobs\Channels\PullChannelReturns;
 use App\Jobs\Channels\PushChannelStock;
 use App\Jobs\Channels\RefreshChannelCredentials;
 use App\Models\ChannelAccount;
 use App\Models\ChannelSyncRun;
 use App\Tenancy\TenantContext;
+use DateTimeInterface;
 use Illuminate\Console\Command;
+use Illuminate\Support\Carbon;
 
 /**
  * Pengatur jadwal sinkron semua toko (semua tenant). Dijalankan penjadwal
@@ -23,6 +27,7 @@ use Illuminate\Console\Command;
  *  - perbarui token toko yang hampir kedaluwarsa
  *  - tarik ulang katalog: sekali per channels.listings.pull_hours, atau
  *    lanjutan tarikan yang terhenti batas laju
+ *  - tarik retur (bila sinkron pesanan aktif): sekali per channels.returns.pull_minutes
  *
  * Setiap pekerjaan membawa tenant_id tokonya.
  */
@@ -53,7 +58,7 @@ class DispatchChannelSync extends Command
         foreach ($accounts as $account) {
             $tenantId = (int) $account->tenant_id;
 
-            $queued += $context->run($tenantId, function () use ($account, $tenantId) {
+            $queued += $context->run($tenantId, function () use ($account, $tenantId, $registry) {
                 $jobs = [];
 
                 $expiresAt = $account->access_token_expires_at;
@@ -67,6 +72,11 @@ class DispatchChannelSync extends Command
 
                 if ($account->order_sync_enabled && $account->orderPollDue()) {
                     $jobs[] = new PullChannelOrders($tenantId, $account->id);
+                }
+
+                if ($account->order_sync_enabled && $registry->for($account->channel) instanceof SupportsReturns
+                    && $this->due($account, 'returns_pull', now()->subMinutes((int) config('channels.returns.pull_minutes', 60)))) {
+                    $jobs[] = new PullChannelReturns($tenantId, $account->id);
                 }
 
                 if ($account->stock_push_enabled) {
@@ -100,12 +110,18 @@ class DispatchChannelSync extends Command
             return true;
         }
 
+        return $this->due($account, 'listings_pull', now()->subHours((int) config('channels.listings.pull_hours', 24)));
+    }
+
+    /** Belum ada jalan (berhasil/sebagian/sedang jalan) sejak $since. */
+    private function due(ChannelAccount $account, string $operation, DateTimeInterface $since): bool
+    {
         $last = ChannelSyncRun::query()
             ->where('channel_account_id', $account->id)
-            ->where('operation', 'listings_pull')
+            ->where('operation', $operation)
             ->whereIn('status', ['success', 'partial', 'running'])
             ->max('started_at');
 
-        return $last === null || now()->subHours((int) config('channels.listings.pull_hours', 24))->gte($last);
+        return $last === null || $since >= Carbon::parse($last);
     }
 }

@@ -308,7 +308,9 @@ Detail lengkap di `docs/SHOPEE.md`. Ringkasnya:
    `https://<domain>/admin/channels/shopee/callback` dan push URL
    `https://<domain>/api/webhooks/channels/shopee`.
 3. `php artisan db:seed --class=RolePermissionSeeder` untuk izin
-   `channels.connect` (lihat catatan seeder di bagian 8).
+   `channels.view`, `channels.connect`, `channels.update`, `channels.map`
+   (lihat catatan seeder di bagian 8). Role Admin mendapatkannya; Staff
+   Gudang tidak.
 4. Jalankan queue worker, dan pakai cache yang mendukung lock.
 5. Sinkron terjadwal mati sampai `CHANNEL_SYNC_ENABLED=true`, lalu
    `php artisan config:cache`. Pastikan cron `schedule:run` sudah ada.

@@ -54,6 +54,7 @@ class ChannelAccount extends Model
             'access_token_expires_at' => 'datetime',
             'refresh_token_expires_at' => 'datetime',
             'orders_synced_until' => 'datetime',
+            'returns_synced_until' => 'datetime',
             'last_order_poll_at' => 'datetime',
             'last_webhook_at' => 'datetime',
             'last_stock_push_at' => 'datetime',
@@ -71,6 +72,11 @@ class ChannelAccount extends Model
     public function orders(): HasMany
     {
         return $this->hasMany(ChannelOrder::class);
+    }
+
+    public function returns(): HasMany
+    {
+        return $this->hasMany(ChannelReturn::class);
     }
 
     public function syncRuns(): HasMany

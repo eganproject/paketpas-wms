@@ -65,7 +65,7 @@ class ShopeeConnectTest extends TestCase
 
         $this->actingAs($this->adminB)
             ->get(route('admin.channels.shopee.callback', ['state' => $state, 'code' => 'kode-sekali', 'shop_id' => '700002']))
-            ->assertRedirect(route('admin.dashboard'))
+            ->assertRedirect(route('admin.channels.index'))
             ->assertSessionHas('success');
 
         $row = DB::table('channel_accounts')->where('external_shop_id', '700002')->first();

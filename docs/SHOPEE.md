@@ -13,6 +13,7 @@ tenant.
 | `app/Channels/Shopee/ShopeeConnector.php` + `Admin/Channels/ShopeeConnectController.php` | Hubungkan toko (OAuth) |
 | `app/Channels/Shopee/ShopeeLogistics.php` | Atur kirim, label resi berkelompok |
 | `app/Channels/Shopee/ShopeeReturns.php` | Daftar & detail retur |
+| `app/Channels/ChannelReturnLinker.php`, `app/Jobs/Channels/PullChannelReturns.php` | Retur toko → dokumen retur gudang |
 | `config/shopee.php` | Semua angka & kunci (dari `.env`) |
 
 ## Yang perlu disiapkan di server
@@ -101,11 +102,46 @@ Perkiraan kasar: 900–2.500+ panggilan per jam per toko.
 - Galat Shopee disensor (`SecretRedactor`) sebelum disimpan; galat koneksi
   tidak membawa URL (yang memuat access token).
 
+## Halaman admin (menu Penjualan Marketplace → Toko Marketplace)
+
+Semua halaman hanya menampilkan dan mengubah data klien yang sedang login.
+
+| Halaman | Izin | Isi |
+|---|---|---|
+| Toko | `channels.view`, ubah: `channels.update` | Status koneksi, jumlah listing belum dipetakan, sinkron terakhir, galat terakhir, saklar toko aktif / tarik pesanan & retur / kirim stok. |
+| Pemetaan SKU | `channels.view`, ubah: `channels.map` | Listing per toko; pasangkan manual dengan mengetik SKU internal, kembali ke otomatis, atau cocokkan ulang semua lewat kode SKU. |
+| Retur Toko | `channels.view`, siapkan ulang: `channels.map` + `returns.create` | Retur Shopee dan dokumen retur gudang yang disiapkan untuknya. |
+| Riwayat Sinkron | `channels.view` | Setiap jalannya sinkron (galat sudah disensor) dan push yang gagal diproses. |
+
+Menyalakan kirim stok wajib mencentang konfirmasi bahwa aplikasi lain
+(mis. Optima) sudah berhenti mengirim stok ke toko itu. Kiriman pertama
+sesudahnya selalu rekonsiliasi penuh. Hanya listing yang terpasang yang
+dikirim stoknya.
+
+## Retur Shopee → dokumen retur gudang
+
+`PullChannelReturns` (tiap `CHANNEL_RETURNS_PULL_MINUTES`, bawaan 60 menit,
+hanya toko yang "tarik pesanan & retur"-nya aktif) membaca retur baru per
+jendela 15 hari, lalu `ChannelReturnLinker`:
+
+- retur tanpa barang kembali (refund saja/dibatalkan): dicatat, tanpa dokumen;
+- barang belum dikirim balik (belum ada resi retur): menunggu; dicek ulang
+  lewat detail retur, maks. 10 per jalan;
+- ada barang yang belum dipetakan: menunggu pemetaan SKU; begitu dipetakan
+  di halaman Pemetaan SKU, dokumen dibuat (tanpa panggilan ke Shopee);
+- selain itu: dokumen **Penerimaan Retur** draf (tipe marketplace, resi =
+  resi retur, referensi = nomor pesanan, paket dipecah ke barang isinya);
+- bila gudang sudah punya dokumen untuk resi/pesanan itu, dokumen itu yang
+  ditautkan; dokumen yang dihapus gudang tidak dibuat ulang.
+
+Alur gudang tidak berubah: scan resi retur di Stasiun Retur Marketplace
+(dokumen yang disiapkan langsung terbuka dan resinya terverifikasi),
+periksa kondisi, ajukan, setujui. Stok baru berubah saat disetujui.
+Data pembeli tidak disimpan.
+
 ## Belum dikerjakan
 
-- Halaman untuk melihat toko, memetakan listing, dan menyalakan kirim stok
-  (sekarang lewat tinker/basis data).
-- `ShopeeLogistics` dan `ShopeeReturns` belum dihubungkan ke dokumen keluar
-  dan retur gudang; keduanya sudah teruji dan siap dipakai.
+- `ShopeeLogistics` (atur pengiriman, cetak label) belum dihubungkan ke
+  dokumen keluar gudang; sudah teruji dan siap dipakai.
 - Push kode 12 (otorisasi hampir habis) hanya dicatat.
 - TikTok Shop (langkah terpisah).

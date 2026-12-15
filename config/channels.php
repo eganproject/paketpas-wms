@@ -35,6 +35,18 @@ return [
         'pull_hours' => (int) env('CHANNEL_LISTINGS_PULL_HOURS', 24),
     ],
 
+    // Retur marketplace: dibaca untuk menyiapkan dokumen retur gudang.
+    'returns' => [
+        // Tarik daftar retur sekali per sekian menit (hanya toko yang sinkron pesanannya aktif).
+        'pull_minutes' => (int) env('CHANNEL_RETURNS_PULL_MINUTES', 60),
+        // Tarikan pertama mundur sejauh ini.
+        'initial_days' => 15,
+        // Retur yang masih menunggu resi/pemetaan dicek ulang satu per satu,
+        // paling banyak sekian per jalan, selama sekian hari sejak diajukan.
+        'refresh_per_run' => 10,
+        'refresh_days' => 30,
+    ],
+
     // Webhook dulu, polling hanya jaring pengaman. Optima menarik pesanan
     // tiap 5 menit dan mengirim SEMUA stok tiap 30 menit; Shopee lalu
     // menandai "abnormal API behavior" (14 Des 2026). Di sini:

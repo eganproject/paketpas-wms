@@ -2,14 +2,15 @@
 
 namespace App\Channels\Shopee;
 
+use App\Channels\Data\ChannelReturnData;
 use App\Models\ChannelAccount;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 
 /**
  * Retur Shopee (/returns/get_return_list, /returns/get_return_detail),
- * diporting dari Optima. Hanya menerjemahkan; menyimpan retur ke dokumen
- * retur gudang Paketpas dikerjakan langkah berikutnya.
+ * diporting dari Optima. Hanya menerjemahkan; dokumen retur gudang
+ * disiapkan App\Channels\ChannelReturnLinker.
  *
  * Alasan Shopee dipetakan ke alasan Paketpas: failed_delivery, wrong_item,
  * damaged, not_as_described, changed_mind, missing, wrong_size, other.
@@ -42,7 +43,7 @@ class ShopeeReturns
      * batas Shopee). get_return_list memfilter waktu pengajuan saja, jadi
      * perubahan retur lama diambil lewat detail().
      *
-     * @return array{returns: list<ShopeeReturnData>, more: bool}
+     * @return array{returns: list<ChannelReturnData>, more: bool}
      */
     public function page(ChannelAccount $account, CarbonInterface $from, CarbonInterface $to, int $pageNo = 0): array
     {
@@ -66,7 +67,7 @@ class ShopeeReturns
         return ['returns' => $returns, 'more' => ! empty($response['more'])];
     }
 
-    public function detail(ChannelAccount $account, string $returnSn): ?ShopeeReturnData
+    public function detail(ChannelAccount $account, string $returnSn): ?ChannelReturnData
     {
         $row = $this->driver->get($account, '/api/v2/returns/get_return_detail', ['return_sn' => $returnSn])['response'] ?? [];
 
@@ -74,7 +75,7 @@ class ShopeeReturns
     }
 
     /** @param  array<string, mixed>  $row */
-    public static function toReturn(array $row): ShopeeReturnData
+    public static function toReturn(array $row): ChannelReturnData
     {
         $items = [];
 
@@ -92,15 +93,19 @@ class ShopeeReturns
             ];
         }
 
+        $status = mb_substr((string) ($row['status'] ?? ''), 0, 40);
+        $needsLogistics = ($row['needs_logistics'] ?? true) !== false;
         $time = fn ($t) => is_numeric($t) && (int) $t > 0 ? CarbonImmutable::createFromTimestamp((int) $t, date_default_timezone_get()) : null;
 
-        return new ShopeeReturnData(
+        return new ChannelReturnData(
             returnSn: (string) $row['return_sn'],
             orderSn: (string) ($row['order_sn'] ?? ''),
-            status: mb_substr((string) ($row['status'] ?? ''), 0, 40),
+            status: $status,
             reason: self::REASONS[(string) ($row['reason'] ?? '')] ?? 'other',
             items: $items,
-            needsLogistics: ($row['needs_logistics'] ?? true) !== false,
+            needsLogistics: $needsLogistics,
+            final: in_array($status, self::FINAL_STATUSES, true),
+            goodsBack: $needsLogistics && ! in_array($status, ['CANCELLED', 'CLOSED'], true),
             trackingNumber: filled($row['tracking_number'] ?? null) ? mb_substr((string) $row['tracking_number'], 0, 100) : null,
             refundAmount: is_numeric($row['refund_amount'] ?? null) ? number_format((float) $row['refund_amount'], 2, '.', '') : null,
             createdAt: $time($row['create_time'] ?? null),

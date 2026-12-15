@@ -1,11 +1,17 @@
 <?php
 
-namespace App\Channels\Shopee;
+namespace App\Channels\Data;
 
 use Carbon\CarbonImmutable;
 
-/** Satu retur Shopee dalam bentuk yang dipakai Paketpas. */
-final class ShopeeReturnData
+/**
+ * Satu retur/pengembalian marketplace dalam bentuk seragam.
+ *
+ * Alasan sudah diterjemahkan driver ke kunci Paketpas: failed_delivery,
+ * wrong_item, damaged, not_as_described, changed_mind, missing, wrong_size,
+ * other. Data pembeli sengaja tidak dibawa.
+ */
+final class ChannelReturnData
 {
     /**
      * @param  list<array{external_product_id: string, external_variant_id: string, external_sku: ?string, quantity: int}>  $items
@@ -17,6 +23,8 @@ final class ShopeeReturnData
         public readonly string $reason,
         public readonly array $items,
         public readonly bool $needsLogistics,
+        public readonly bool $final = false,
+        public readonly bool $goodsBack = false,
         public readonly ?string $trackingNumber = null,
         public readonly ?string $refundAmount = null,
         public readonly ?CarbonImmutable $createdAt = null,
@@ -26,12 +34,12 @@ final class ShopeeReturnData
     /** Retur yang tidak akan berubah lagi. */
     public function isFinal(): bool
     {
-        return in_array($this->status, ShopeeReturns::FINAL_STATUSES, true);
+        return $this->final;
     }
 
     /** Barang benar-benar dikirim balik ke gudang. */
     public function expectsGoodsBack(): bool
     {
-        return $this->needsLogistics && ! in_array($this->status, ['CANCELLED', 'CLOSED'], true);
+        return $this->goodsBack;
     }
 }

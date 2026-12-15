@@ -4,7 +4,9 @@ namespace App\Channels\Shopee;
 
 use App\Channels\ChannelCredentialRefresher;
 use App\Channels\Contracts\ChannelDriver;
+use App\Channels\Contracts\SupportsReturns;
 use App\Channels\Data\ChannelOrderData;
+use App\Channels\Data\ChannelReturnData;
 use App\Channels\Data\CredentialSet;
 use App\Channels\Data\ListingData;
 use App\Channels\Data\ListingPage;
@@ -26,7 +28,7 @@ use Carbon\CarbonInterface;
  * Diporting dari Optima (repo wmsxshopee), dengan pola panggilan yang
  * lebih hemat; lihat docs/SHOPEE.md.
  */
-class ShopeeDriver implements ChannelDriver
+class ShopeeDriver implements ChannelDriver, SupportsReturns
 {
     /** get_order_detail menerima maks 50 nomor pesanan per panggilan. */
     public const ORDER_PAGE_SIZE = 50;
@@ -179,6 +181,23 @@ class ShopeeDriver implements ChannelDriver
         }
 
         return $details;
+    }
+
+    // ------------------------------------------------------------------ retur
+
+    public function returnWindowDays(): int
+    {
+        return 15;
+    }
+
+    public function fetchReturns(ChannelAccount $account, CarbonInterface $from, CarbonInterface $to, int $page = 0): array
+    {
+        return (new ShopeeReturns($this))->page($account, $from, $to, $page);
+    }
+
+    public function fetchReturn(ChannelAccount $account, string $returnId): ?ChannelReturnData
+    {
+        return (new ShopeeReturns($this))->detail($account, $returnId);
     }
 
     // ----------------------------------------------------------------- produk

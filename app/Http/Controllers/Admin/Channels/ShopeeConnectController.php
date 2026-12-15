@@ -83,6 +83,7 @@ class ShopeeConnectController extends Controller implements HasMiddleware
             $message .= ' Toko '.implode(', ', $result['rejected']).' sudah terhubung ke akun Paketpas lain dan dilewati.';
         }
 
-        return redirect()->route('admin.dashboard')->with($result['connected'] === [] ? 'error' : 'success', $message);
+        return redirect()->route($request->user()->can('channels.view') ? 'admin.channels.index' : 'admin.dashboard')
+            ->with($result['connected'] === [] ? 'error' : 'success', $message);
     }
 }
