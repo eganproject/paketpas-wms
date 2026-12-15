@@ -225,6 +225,23 @@ class Outbound extends Model
     }
 
     /**
+     * Dokumen yang dikemas lewat QC Kemas lalu Serah Terima: semua paket
+     * marketplace, dan Penjualan Manual yang nomor dokumennya sudah discan
+     * di QC Kemas (resi_verified_at terisi). Penjualan Manual yang belum
+     * pernah discan tetap bisa diajukan langsung dari dokumennya.
+     */
+    public function usesPackingFlow(): bool
+    {
+        return $this->isMarketplace() || $this->isResiVerified();
+    }
+
+    /** Yang tertulis di label: nomor resi, atau nomor dokumen Penjualan Manual. */
+    public function packingCode(): string
+    {
+        return (string) ($this->tracking_number ?: $this->code);
+    }
+
+    /**
      * Nama jenis dokumen untuk pesan dan judul halaman.
      */
     public function documentLabel(): string
@@ -297,7 +314,7 @@ class Outbound extends Model
             $blockers[] = 'Dokumen belum memiliki baris barang.';
         }
 
-        if ($this->isMarketplace()) {
+        if ($this->usesPackingFlow()) {
             if (! $this->isResiVerified()) {
                 $blockers[] = 'Resi belum discan dan diverifikasi.';
             }
@@ -342,7 +359,7 @@ class Outbound extends Model
             $this->isPending() => self::STATUS_PENDING,
             $this->isRejected() => self::STATUS_REJECTED,
             $this->isCancelledAfterHandover() => self::STAGE_CANCELLED,
-            ! $this->isMarketplace() => self::STATUS_DRAFT,
+            ! $this->usesPackingFlow() => self::STATUS_DRAFT,
             ! $this->isResiVerified() => self::STAGE_NEED_RESI,
             $this->totalQuantity() < 1 => self::STAGE_NEED_ITEMS,
             $this->totalScanned() < $this->totalQuantity() => self::STAGE_SCANNING,
@@ -371,15 +388,17 @@ class Outbound extends Model
     }
 
     /**
-     * Tahap yang bisa dialami penjualan manual. Scan resi, serah terima, dan
-     * batal setelah dikirim hanya terjadi pada pesanan marketplace.
+     * Tahap yang bisa dialami penjualan manual. Scan barang dan serah terima
+     * terjadi bila nomor dokumennya discan di QC Kemas; scan resi dan batal
+     * setelah dikirim hanya terjadi pada pesanan marketplace.
      *
      * @return array<string, array{label: string, variant: string, icon: string}>
      */
     public static function manualStages(): array
     {
         return array_intersect_key(self::stages(), array_flip([
-            self::STATUS_DRAFT, self::STATUS_PENDING, self::STATUS_REJECTED, self::STATUS_POSTED,
+            self::STATUS_DRAFT, self::STAGE_SCANNING, self::STAGE_HANDOVER,
+            self::STATUS_PENDING, self::STATUS_REJECTED, self::STATUS_POSTED,
         ]));
     }
 
@@ -411,7 +430,8 @@ class Outbound extends Model
 
         return match ($stage) {
             self::STATUS_DRAFT => $query->where('status', self::STATUS_DRAFT)
-                ->where('type', self::TYPE_REGULAR),
+                ->where('type', self::TYPE_REGULAR)
+                ->whereNull('resi_verified_at'),
             self::STAGE_NEED_RESI => $query->stillScanning()->whereNull('resi_verified_at'),
             self::STAGE_NEED_ITEMS => $query->stillScanning()
                 ->whereNotNull('resi_verified_at')
@@ -444,8 +464,9 @@ class Outbound extends Model
      */
     public function scopeAwaitingHandover(Builder $query): Builder
     {
-        return $query->where('type', self::TYPE_MARKETPLACE)
-            ->where('status', self::STATUS_DRAFT)
+        // Paket marketplace maupun Penjualan Manual yang sudah lewat QC Kemas
+        // (keduanya pasti punya resi_verified_at, disaring di bawah).
+        return $query->where('status', self::STATUS_DRAFT)
             // Paket yang batal setelah dikirim sudah selesai urusannya: stoknya
             // kembali dan dokumennya tidak bisa dihapus. Tanpa ini ia menetap
             // di antrean selamanya dengan perintah "hapus dokumen ini".
@@ -462,7 +483,9 @@ class Outbound extends Model
      */
     public function scopeStillScanning(Builder $query): Builder
     {
-        return $query->where('type', self::TYPE_MARKETPLACE)
+        return $query->where(fn (Builder $query) => $query
+            ->where('type', self::TYPE_MARKETPLACE)
+            ->orWhereNotNull('resi_verified_at'))
             ->where('status', self::STATUS_DRAFT)
             ->where(fn (Builder $query) => $query
                 ->whereDoesntHave('items')

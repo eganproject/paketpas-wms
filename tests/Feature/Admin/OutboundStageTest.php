@@ -134,11 +134,13 @@ class OutboundStageTest extends TestCase
             ->assertOk()
             ->getContent();
 
-        foreach (['Draft', 'Menunggu persetujuan', 'Ditolak', 'Terkirim'] as $label) {
+        // Penjualan manual kini bisa dikemas di QC Kemas, jadi tahap scan
+        // barang dan serah terima ikut ditawarkan.
+        foreach (['Draft', 'Scan barang', 'Menunggu serah terima', 'Menunggu persetujuan', 'Ditolak', 'Terkirim'] as $label) {
             $this->assertStringContainsString($label, $html, "Saringan kehilangan pilihan {$label}.");
         }
 
-        foreach (['Perlu scan resi', 'Menunggu serah terima', 'Batal setelah dikirim'] as $label) {
+        foreach (['Perlu scan resi', 'Batal setelah dikirim'] as $label) {
             $this->assertStringNotContainsString($label, $html, "Tahap marketplace {$label} tidak relevan untuk penjualan manual.");
         }
     }

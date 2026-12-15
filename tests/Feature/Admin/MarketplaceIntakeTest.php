@@ -113,7 +113,7 @@ class MarketplaceIntakeTest extends TestCase
         $this->actingAs($this->admin)
             ->postJson(route('admin.outbounds.marketplace.store'), ['code' => 'TIDAKADA'])
             ->assertStatus(422)
-            ->assertJsonPath('errors.code.0', 'Resi tidak ditemukan di data import. Import dulu berkas pesanan dari TikTok Shop atau Shopee, atau buat dokumen manual.');
+            ->assertJsonPath('errors.code.0', 'Resi tidak ditemukan. Pesanan Shopee/TikTok muncul setelah resinya terbit dan SKU-nya dipetakan; untuk Penjualan Manual scan nomor dokumennya (OUT-...).');
 
         $this->assertDatabaseCount('outbounds', 0);
     }

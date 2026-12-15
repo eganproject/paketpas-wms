@@ -2,13 +2,17 @@
 
 namespace App\Http\Controllers\Admin\Channels;
 
+use App\Channels\ChannelShipping;
 use App\Http\Controllers\Controller;
 use App\Models\ChannelAccount;
 use App\Models\ChannelOrder;
 use App\Models\ShipmentOrder;
 use App\Support\Listing;
 use App\Tenancy\TenantRule;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\View\View;
@@ -16,9 +20,10 @@ use Illuminate\View\View;
 /**
  * Pesanan yang ditarik langsung dari toko Shopee/TikTok yang terhubung.
  *
- * Tampil sebagai tab di menu Pesanan supaya semua pesanan terlihat di satu
- * tempat. Packing dan QC Kemas masih memakai data Import Resi, jadi setiap
- * pesanan diberi tanda apakah resinya sudah ada di data resi gudang.
+ * Tampil sebagai tab di menu Pesanan. Begitu resinya terbit dan SKU-nya
+ * terpetakan, pesanan otomatis menjadi pesanan gudang dan bisa dikemas di
+ * QC Kemas (docs/FULFILLMENT.md). Atur kirim & label resi lewat API hanya
+ * tampil bila CHANNEL_SHIPPING_ENABLED menyala.
  * Nominal uang tidak ditampilkan di sini (laba ada di Laporan Penjualan).
  */
 class ChannelOrderController extends Controller implements HasMiddleware
@@ -27,6 +32,7 @@ class ChannelOrderController extends Controller implements HasMiddleware
     {
         return [
             new Middleware('can:imports.view'),
+            new Middleware('can:imports.create', only: ['ship', 'shipMany']),
         ];
     }
 
@@ -53,20 +59,73 @@ class ChannelOrderController extends Controller implements HasMiddleware
             ->paginate(Listing::perPage($request, 50))
             ->withQueryString();
 
-        // Resi yang sudah ada di data Import Resi: pesanan itu sudah bisa
-        // dipacking lewat QC Kemas.
-        $tracking = $orders->getCollection()->pluck('tracking_number')->filter()->unique()->values();
-        $inWarehouse = $tracking->isEmpty()
-            ? collect()
-            : ShipmentOrder::query()->whereIn('tracking_number', $tracking)->pluck('id', 'tracking_number');
+        // Pesanan gudangnya (bila sudah ada) untuk tahap QC Kemas / kirim.
+        $shipments = ShipmentOrder::query()
+            ->with(['outbound' => fn ($q) => $q->withSum('items', 'quantity')->withSum('items', 'scanned_quantity')])
+            ->whereKey($orders->getCollection()->pluck('shipment_order_id')->filter()->unique()->values())
+            ->get()
+            ->keyBy('id');
 
         return view('admin.channels.orders', [
             'orders' => $orders,
-            'inWarehouse' => $inWarehouse,
+            'shipments' => $shipments,
+            'shipping' => app(ChannelShipping::class),
             'accounts' => ChannelAccount::query()->orderBy('name')->get(['id', 'name', 'channel']),
             'counts' => ChannelOrder::query()->selectRaw('status, COUNT(*) as total')
                 ->groupBy('status')->pluck('total', 'status'),
         ]);
+    }
+
+    /** Atur kirim satu pesanan lewat API marketplace (di balik saklar). */
+    public function ship(ChannelOrder $channelOrder, ChannelShipping $shipping): RedirectResponse
+    {
+        abort_unless(ChannelShipping::enabled(), 404);
+
+        $error = $shipping->arrange($channelOrder);
+
+        return $error === null
+            ? back()->with('success', "Pesanan {$channelOrder->external_order_id} sudah diatur kirim"
+                .($channelOrder->tracking_number ? " · resi {$channelOrder->tracking_number}." : '. Resinya menyusul saat sinkron berikutnya.'))
+            : back()->with('error', $error);
+    }
+
+    /** Atur kirim beberapa pesanan sekaligus. */
+    public function shipMany(Request $request, ChannelShipping $shipping): RedirectResponse
+    {
+        abort_unless(ChannelShipping::enabled(), 404);
+
+        $max = (int) config('channels.fulfillment.max_batch', 50);
+        $ids = $request->validate([
+            'ids' => ['required', 'array', 'max:'.$max],
+            'ids.*' => ['integer', TenantRule::exists('channel_orders')],
+        ])['ids'];
+
+        $done = 0;
+        $errors = [];
+
+        foreach (ChannelOrder::query()->with('account')->whereKey($ids)->get() as $order) {
+            $error = $shipping->arrange($order);
+            $error === null ? $done++ : $errors[] = $error;
+        }
+
+        $message = "{$done} pesanan diatur kirim.";
+
+        return $errors === []
+            ? back()->with('success', $message)
+            : back()->with('error', $message.' Gagal: '.implode(' ', array_slice(array_unique($errors), 0, 3)));
+    }
+
+    /** Label resi PDF dari marketplace, diunduh sekali lalu disimpan. */
+    public function label(ChannelOrder $channelOrder, ChannelShipping $shipping): StreamedResponse|RedirectResponse
+    {
+        $result = $shipping->label($channelOrder);
+
+        if ($result['path'] === null) {
+            return back()->with('error', $result['error']);
+        }
+
+        return Storage::disk((string) config('channels.fulfillment.label_disk', 'local'))
+            ->response($result['path'], "label-{$channelOrder->external_order_id}.pdf", ['Content-Type' => 'application/pdf'], 'inline');
     }
 
     /**

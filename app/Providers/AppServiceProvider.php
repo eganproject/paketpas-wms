@@ -5,6 +5,8 @@ namespace App\Providers;
 use App\Channels\ChannelRegistry;
 use App\Channels\ChannelStockNotifier;
 use App\Models\MobileToken;
+use App\Models\Outbound;
+use App\Models\OutboundItem;
 use App\Models\Product;
 use App\Models\ProductBundleItem;
 use App\Models\User;
@@ -60,6 +62,25 @@ class AppServiceProvider extends ServiceProvider
         // Isi paket berubah: jumlah paket di marketplace ikut berubah.
         ProductBundleItem::saved(fn (ProductBundleItem $item) => app(ChannelStockNotifier::class)->productsChanged([(int) $item->bundle_id]));
         ProductBundleItem::deleted(fn (ProductBundleItem $item) => app(ChannelStockNotifier::class)->productsChanged([(int) $item->bundle_id]));
+        // Dokumen keluar yang belum diproses menahan stok (Penjualan Manual
+        // maupun paket marketplace): toko lain perlu angka barunya juga,
+        // bukan baru saat stok rak berkurang di Serah Terima.
+        OutboundItem::saved(function (OutboundItem $item) {
+            if ($item->wasRecentlyCreated || $item->wasChanged(['quantity', 'product_id'])) {
+                app(ChannelStockNotifier::class)->productsChanged(array_values(array_filter([
+                    (int) $item->product_id, (int) $item->getOriginal('product_id'),
+                ])));
+            }
+        });
+        OutboundItem::deleted(fn (OutboundItem $item) => app(ChannelStockNotifier::class)->productsChanged(array_filter([(int) $item->product_id])));
+        Outbound::saved(function (Outbound $outbound) {
+            if ($outbound->wasChanged('status')) {
+                app(ChannelStockNotifier::class)->productsChanged($outbound->items()->pluck('product_id')->filter()->map(fn ($id) => (int) $id)->all());
+            }
+        });
+        Outbound::deleting(fn (Outbound $outbound) => app(ChannelStockNotifier::class)->productsChanged(
+            $outbound->items()->pluck('product_id')->filter()->map(fn ($id) => (int) $id)->all(),
+        ));
         Product::deleting(fn (Product $product) => StockApiSyncService::markDeleted($product));
     }
 

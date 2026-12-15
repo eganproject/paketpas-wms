@@ -5,6 +5,7 @@ namespace App\Channels;
 use App\Models\ChannelAccount;
 use App\Models\ChannelListing;
 use App\Models\ChannelOrder;
+use App\Models\Outbound;
 use App\Models\Product;
 use App\Models\ProductBundleItem;
 use App\Tenancy\TenantDB;
@@ -14,8 +15,9 @@ use Illuminate\Support\Collection;
  * Berapa yang boleh dijanjikan di marketplace untuk tiap listing.
  *
  *   barang biasa = saldo rak − unit di dokumen keluar yang belum diproses
- *                  − unit pesanan marketplace terbuka yang belum punya
- *                    dokumen gudang (belum bayar / siap kirim)
+ *                  − unit pesanan toko terbuka yang belum punya dokumen
+ *                    kirim (lihat reservedUnits: tiap pesanan dihitung
+ *                    tepat sekali di tahapnya)
  *   lalu dibagi per toko bila ada jatah alokasi (StockAllocator)
  *   paket        = jumlah paket utuh yang bisa dibentuk dari sisa komponennya
  *                  (jatah komponen di toko itu)
@@ -131,16 +133,29 @@ class ChannelStockCalculator
     }
 
     /**
-     * Unit barang biasa yang dipegang pesanan marketplace terbuka tanpa
-     * dokumen gudang. Pesanan paket dipecah ke komponennya.
+     * Unit barang biasa yang ditahan pesanan toko, dihitung tepat sekali
+     * per pesanan menurut tahapnya (docs/FULFILLMENT.md):
+     *
+     *  1. pesanan toko belum bayar / perlu dikirim yang belum jadi pesanan
+     *     gudang (belum ada resi atau SKU belum dipetakan): dari barang
+     *     pesanan toko;
+     *  2. sudah jadi pesanan gudang tetapi dokumen kirimnya belum dibuat
+     *     (atau ditolak): dari barang pesanan gudang;
+     *  3. dokumen kirim draf/menunggu: sudah dihitung committedUnits, di sini 0;
+     *  4. dokumen kirim diproses: stok rak sudah berkurang, di sini 0;
+     *  5. batal (di marketplace atau di gudang): 0.
+     *
+     * Pesanan paket dipecah ke komponennya.
      *
      * @return array<int, int>
      */
     private function reservedUnits(Collection $singleIds): array
     {
-        $rows = TenantDB::table('channel_order_items as coi')
+        $tenant = TenantDB::id();
+
+        $waiting = TenantDB::table('channel_order_items as coi')
             ->join('channel_orders as co', 'co.id', '=', 'coi.channel_order_id')
-            ->where('co.tenant_id', TenantDB::id())
+            ->where('co.tenant_id', $tenant)
             ->whereIn('co.status', ChannelOrder::RESERVING_STATUSES)
             ->whereNull('co.shipment_order_id')
             ->whereNotNull('coi.product_id')
@@ -148,12 +163,30 @@ class ChannelStockCalculator
             ->selectRaw('coi.product_id, SUM(coi.quantity) as qty')
             ->get();
 
+        $inWarehouse = TenantDB::table('shipment_order_items as soi')
+            ->join('shipment_orders as so', 'so.id', '=', 'soi.shipment_order_id')
+            ->join('channel_orders as co', 'co.shipment_order_id', '=', 'so.id')
+            ->where('co.tenant_id', $tenant)
+            ->where('so.tenant_id', $tenant)
+            ->whereIn('co.status', [ChannelOrder::STATUS_TO_SHIP, ChannelOrder::STATUS_SHIPPED])
+            ->whereNull('so.cancelled_at')
+            ->whereNotNull('soi.product_id')
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')
+                ->from('outbounds as o')
+                ->whereColumn('o.shipment_order_id', 'so.id')
+                ->whereIn('o.status', [Outbound::STATUS_DRAFT, Outbound::STATUS_PENDING, Outbound::STATUS_POSTED]))
+            ->groupBy('soi.product_id')
+            ->selectRaw('soi.product_id, SUM(soi.quantity) as qty')
+            ->get();
+
+        $rows = $waiting->concat($inWarehouse);
+
         if ($rows->isEmpty()) {
             return [];
         }
 
         $recipes = ProductBundleItem::query()
-            ->whereIn('bundle_id', $rows->pluck('product_id'))
+            ->whereIn('bundle_id', $rows->pluck('product_id')->unique()->values())
             ->get()
             ->groupBy('bundle_id');
 

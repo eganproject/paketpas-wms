@@ -94,7 +94,7 @@
             ['label' => 'QC Kemas', 'icon' => 'packing', 'route' => 'admin.outbounds.marketplace', 'can' => 'outbounds.scan'],
             ['label' => 'Serah Terima Paket', 'icon' => 'outbound', 'route' => 'admin.outbounds.handover', 'can' => 'outbounds.view'],
             ['label' => 'Stasiun Retur', 'icon' => 'scan', 'route' => 'admin.returns.marketplace', 'can' => 'returns.scan'],
-            ['label' => 'Import Resi', 'icon' => 'import', 'route' => 'admin.imports.create', 'can' => 'imports.create'],
+            ...(config('channels.import_enabled') ? [['label' => 'Import Resi', 'icon' => 'import', 'route' => 'admin.imports.create', 'can' => 'imports.create']] : []),
             ['label' => 'Barang', 'icon' => 'box', 'route' => 'admin.products.index', 'can' => 'products.view'],
             ['label' => 'Laporan Stok', 'icon' => 'chart', 'route' => 'admin.reports.stock', 'can' => 'reports.view'],
         ])->filter(fn ($shortcut) => auth()->user()->can($shortcut['can']));

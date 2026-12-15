@@ -57,8 +57,11 @@ class OrderPlanner
     /** Batas kirim yang tertulis di berkas eksport Shopee. */
     public const SOURCE_SHOPEE = 'shopee';
 
+    /** Batas kirim dari pesanan toko yang ditarik lewat API marketplace. */
+    public const SOURCE_MARKETPLACE = 'marketplace';
+
     /** Sumber batas kirim yang dikunci: tidak ditimpa hitungan sistem. */
-    public const LOCKED_SOURCES = [self::SOURCE_MANUAL, self::SOURCE_TIKTOK, self::SOURCE_SHOPEE];
+    public const LOCKED_SOURCES = [self::SOURCE_MANUAL, self::SOURCE_TIKTOK, self::SOURCE_SHOPEE, self::SOURCE_MARKETPLACE];
 
     /** Penggalan nama layanan kirim yang harus berangkat hari itu juga. */
     public const EXPRESS_MARKERS = ['instan', 'instant', 'same day', 'sameday', 'besok sampai', 'next day'];

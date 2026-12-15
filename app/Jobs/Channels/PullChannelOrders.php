@@ -2,8 +2,10 @@
 
 namespace App\Jobs\Channels;
 
+use App\Channels\ChannelOrderFulfillment;
 use App\Channels\ChannelOrderIngestor;
 use App\Channels\ChannelRegistry;
+use App\Channels\ChannelStockNotifier;
 use App\Models\ChannelAccount;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 
@@ -31,9 +33,24 @@ class PullChannelOrders extends ChannelAccountJob implements ShouldBeUnique
         return 'orders_pull';
     }
 
-    public function process(ChannelRegistry $registry, ChannelOrderIngestor $ingestor): void
+    public function process(
+        ChannelRegistry $registry,
+        ChannelOrderIngestor $ingestor,
+        ChannelOrderFulfillment $fulfillment,
+        ChannelStockNotifier $notifier,
+    ): void {
+        try {
+            $this->pull($registry, $ingestor, $fulfillment);
+        } finally {
+            // Pesanan baru/batal mengubah stok tersedia di toko lain yang
+            // menjual barang yang sama: kirim sekali untuk seluruh tarikan.
+            $notifier->productsChanged($ingestor->takeTouchedProducts());
+        }
+    }
+
+    private function pull(ChannelRegistry $registry, ChannelOrderIngestor $ingestor, ChannelOrderFulfillment $fulfillment): void
     {
-        $this->runForAccount(function (ChannelAccount $account) use ($registry, $ingestor) {
+        $this->runForAccount(function (ChannelAccount $account) use ($registry, $ingestor, $fulfillment) {
             if (! $account->order_sync_enabled) {
                 return ['skipped', 0, 'Sinkron pesanan dimatikan.'];
             }
@@ -71,6 +88,10 @@ class PullChannelOrders extends ChannelAccountJob implements ShouldBeUnique
                     break;
                 }
             }
+
+            // Pesanan yang tadinya menunggu resi/pemetaan SKU dicoba lagi
+            // tanpa memanggil marketplace.
+            $fulfillment->retryWaiting($account->id);
 
             $account->forceFill([
                 'last_order_poll_at' => now(),

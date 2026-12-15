@@ -310,6 +310,9 @@ Route::middleware('auth')
         Route::put('channels/profit/{order}', [ChannelProfitController::class, 'update'])->whereNumber('order')->name('channels.profit.update');
         Route::get('channels/returns', [ChannelReturnController::class, 'index'])->name('channels.returns.index');
         Route::get('channels/orders', [ChannelOrderController::class, 'index'])->name('channels.orders.index');
+        Route::post('channels/orders/ship', [ChannelOrderController::class, 'shipMany'])->name('channels.orders.ship-many');
+        Route::post('channels/orders/{channelOrder}/ship', [ChannelOrderController::class, 'ship'])->name('channels.orders.ship');
+        Route::get('channels/orders/{channelOrder}/label', [ChannelOrderController::class, 'label'])->name('channels.orders.label');
         Route::post('channels/returns/retry', [ChannelReturnController::class, 'retry'])->name('channels.returns.retry');
         Route::get('channels/logs', [ChannelSyncLogController::class, 'index'])->name('channels.logs.index');
 

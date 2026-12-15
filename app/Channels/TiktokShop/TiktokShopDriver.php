@@ -8,6 +8,7 @@ use App\Channels\Contracts\SharesCredentials;
 use App\Channels\Contracts\SupportsOrderFinance;
 use App\Channels\Contracts\SupportsPricePush;
 use App\Channels\Contracts\SupportsReturns;
+use App\Channels\Contracts\SupportsShipping;
 use App\Channels\Data\ChannelOrderData;
 use App\Channels\Data\ChannelReturnData;
 use App\Channels\Data\CredentialSet;
@@ -36,7 +37,7 @@ use Carbon\CarbonInterface;
  * di setiap panggilan toko), open_id (pengenal otorisasi; toko dengan
  * open_id sama berbagi token), warehouse_id (gudang TikTok tujuan stok).
  */
-class TiktokShopDriver implements ChannelDriver, SharesCredentials, SupportsPricePush, SupportsReturns, SupportsOrderFinance
+class TiktokShopDriver implements ChannelDriver, SharesCredentials, SupportsPricePush, SupportsReturns, SupportsOrderFinance, SupportsShipping
 {
     /** Pesanan per halaman /orders/search (TikTok maks 100). */
     public const ORDER_PAGE_SIZE = 50;
@@ -568,6 +569,46 @@ class TiktokShopDriver implements ChannelDriver, SharesCredentials, SupportsPric
             externalOrderId: $eventType === WebhookMessage::TYPE_ORDER ? $orderId : null,
             environment: 'live',
         );
+    }
+
+    // ------------------------------------------------------------- pengiriman
+    // Belum diuji di sandbox: hanya dipanggil bila CHANNEL_SHIPPING_ENABLED.
+
+    public function arrangeShipment(ChannelAccount $account, string $externalOrderId, string $method): ?string
+    {
+        $logistics = new TiktokShopLogistics($this);
+        $package = $logistics->packageId($account, $externalOrderId)
+            ?? throw new ChannelPermanentError("Paket untuk pesanan {$externalOrderId} belum ada di TikTok Shop.");
+        $options = $logistics->shippingOptions($account, $package);
+
+        if ($options['methods'] === []) {
+            throw new ChannelPermanentError('TikTok Shop belum menawarkan cara serah terima. Atur kirim di Seller Center.');
+        }
+
+        $method = in_array($method, $options['methods'], true) ? $method : $options['methods'][0];
+        $slot = $method === 'pickup' ? ($options['pickup_slots'][0] ?? null) : null;
+
+        if ($method === 'pickup' && $slot === null) {
+            throw new ChannelPermanentError('TikTok Shop belum menawarkan jadwal jemput. Pilih antar sendiri atau atur di Seller Center.');
+        }
+
+        $logistics->shipPackage($account, $package, $method, $slot);
+
+        return $logistics->trackingNumber($account, $package);
+    }
+
+    public function shippingLabel(ChannelAccount $account, string $externalOrderId): ?string
+    {
+        $logistics = new TiktokShopLogistics($this);
+        $package = $logistics->packageId($account, $externalOrderId)
+            ?? throw new ChannelPermanentError("Paket untuk pesanan {$externalOrderId} belum ada di TikTok Shop.");
+        $result = $logistics->labels($account, [$package]);
+
+        if (isset($result['failed'][$package])) {
+            throw new ChannelPermanentError('TikTok Shop menolak membuat label: '.$result['failed'][$package]);
+        }
+
+        return $result['pdfs'][$package] ?? null;
     }
 
     // ---------------------------------------------------------------- keuangan

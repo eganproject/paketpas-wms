@@ -373,3 +373,22 @@ Detail di `docs/BILLING.md`. Ringkasnya:
    diuji ke API sungguhan: cek di sandbox dulu.
 4. Pesanan yang masuk sebelum pembaruan ini belum punya HPP per baris; laba
    pesanan itu tampil kosong.
+
+## 15. Packing langsung dari pesanan toko
+
+Desain: `docs/FULFILLMENT.md`. Setelah deploy: `php artisan migrate`.
+
+| Variabel | Bawaan | Arti |
+|---|---|---|
+| `SHIPMENT_IMPORT_ENABLED` | `false` | `true` memunculkan lagi menu Import Resi. Nyalakan selama toko belum terhubung atau sinkron pesanan (`CHANNEL_SYNC_ENABLED`) belum aktif, supaya gudang tetap punya jalan masuk pesanan. |
+| `CHANNEL_SHIPPING_ENABLED` | `false` | Tombol Atur kirim & Label. Nyalakan hanya setelah diuji di sandbox Shopee/TikTok. |
+| `CHANNEL_SHIP_METHOD` | `dropoff` | `dropoff` atau `pickup`; bisa ditimpa per toko (`ship_method`). |
+| `CHANNEL_LABEL_DISK` | `local` | Disk penyimpanan label PDF. |
+
+Urutan aman:
+1. Deploy dengan `SHIPMENT_IMPORT_ENABLED=true` bila sinkron pesanan belum jalan.
+2. Hubungkan toko, petakan SKU, nyalakan `CHANNEL_SYNC_ENABLED`. Cek Pesanan › Dari Toko: pesanan dengan resi muncul di Pesanan.
+3. Matikan Import Resi (`SHIPMENT_IMPORT_ENABLED=false`). Resi lama yang masih terbuka tetap bisa diselesaikan di QC Kemas.
+4. Setelah uji sandbox, nyalakan `CHANNEL_SHIPPING_ENABLED`.
+
+Rollback migrasi ditolak selama ada pesanan gudang yang berasal dari toko.

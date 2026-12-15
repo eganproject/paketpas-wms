@@ -232,7 +232,7 @@ class OutboundHandoverController extends Controller implements HasMiddleware
             'outbound' => [
                 'id' => $outbound->id,
                 'code' => $outbound->code,
-                'tracking_number' => $outbound->tracking_number,
+                'tracking_number' => $outbound->packingCode(),
                 'marketplace' => $outbound->marketplace,
                 'recipient' => $outbound->recipient,
                 'units' => $units,
@@ -262,7 +262,7 @@ class OutboundHandoverController extends Controller implements HasMiddleware
             $outbound->shipmentOrder?->isCancelled() => "Pesanan dibatalkan pembeli · kembalikan barang, hapus {$outbound->code}",
             $outbound->isPending() => "Menunggu persetujuan · {$outbound->code}",
             $outbound->isRejected() => "Ditolak penyetuju · buka {$outbound->code} dari Pesanan untuk ajukan ulang",
-            ! $outbound->isMarketplace() => "Bukan paket marketplace · proses dari dokumen {$outbound->code}",
+            ! $outbound->usesPackingFlow() => "Penjualan manual belum lewat QC Kemas · scan {$outbound->code} di QC Kemas dulu",
             ! $outbound->isResiVerified() => 'Belum discan di QC Kemas',
             ! $outbound->isFullyScanned() => 'Belum selesai QC · sisa '
                 .($outbound->totalQuantity() - $outbound->totalScanned()).' unit',
