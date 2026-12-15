@@ -34,7 +34,53 @@ class AppShellController extends Controller
 
     public static function root(): string
     {
-        return storage_path('frontend');
+        return (string) config('frontend.root', storage_path('frontend'));
+    }
+
+    /** True bila tampilan baru dipilih dan hasil build-nya sudah terpasang. */
+    public static function preferred(): bool
+    {
+        return config('frontend.ui', 'next') === 'next' && static::installed();
+    }
+
+    /** True bila hasil build tampilan baru sudah terpasang. */
+    public static function installed(): bool
+    {
+        return is_file(static::root().DIRECTORY_SEPARATOR.'index.html');
+    }
+
+    /**
+     * Alamat tampilan baru untuk halaman admin ini (sama dengan adminToApp
+     * di frontend/src/lib/routes.ts): /admin/products/5/edit → /app/products/detail/edit?id=5.
+     */
+    public static function appUrlFor(string $adminPath, array $query = []): string
+    {
+        $segments = array_values(array_filter(explode('/', trim(preg_replace('#^/?admin#', '', $adminPath), '/'))));
+        $out = [];
+        $id = null;
+
+        foreach ($segments as $segment) {
+            if ($id === null && preg_match('/^(\d+|\d{4}-\d{2}-\d{2})$/', $segment)) {
+                $id = $segment;
+                $out[] = 'detail';
+            } else {
+                $out[] = $segment;
+            }
+        }
+
+        if ($id !== null) {
+            $query['id'] = $id;
+        }
+
+        $path = '/app'.($out ? '/'.implode('/', $out) : '');
+
+        return $query ? $path.'?'.http_build_query($query) : $path;
+    }
+
+    /** Halaman pertama setelah masuk: /app bila tersedia, selain itu /admin. */
+    public static function home(): string
+    {
+        return static::preferred() ? '/app' : route('admin.dashboard', absolute: false);
     }
 
     public function __invoke(Request $request, ?string $path = null): Response|BinaryFileResponse

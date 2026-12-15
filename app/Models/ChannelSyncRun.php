@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\ChannelLabels;
 use App\Tenancy\BelongsToTenant;
 use App\Tenancy\ChecksTenantReferences;
 use App\Tenancy\TenantScope;
@@ -31,6 +32,16 @@ class ChannelSyncRun extends Model
             'duration_ms' => 'integer',
             'started_at' => 'datetime',
             'finished_at' => 'datetime',
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public function frontendAttributes(): array
+    {
+        return [
+            'operation_label' => ChannelLabels::operation($this->operation),
+            'trigger_label' => ChannelLabels::trigger($this->trigger),
+            'status_label' => ChannelLabels::status($this->status),
         ];
     }
 

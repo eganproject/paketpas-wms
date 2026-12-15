@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\NextFrontendResponses;
 use App\Models\MobileAppRelease;
 use App\Services\MobileAppPublisher;
 use App\Support\Listing;
@@ -49,7 +50,10 @@ class MobileAppReleaseController extends Controller implements HasMiddleware
             'downloadUrl' => route('mobile.app-download'),
             'pageUrl' => route('app.download-page'),
             'maxUploadMb' => $this->maxUploadMb(),
-        ]);
+        ] + (NextFrontendResponses::wantsNext($request)
+            // Blade membuat QR langsung di view.
+            ? ['pageQrSvg' => base64_encode(\App\Support\QrCode::svg(route('app.download-page')))]
+            : []));
     }
 
     public function store(Request $request, MobileAppPublisher $publisher): RedirectResponse

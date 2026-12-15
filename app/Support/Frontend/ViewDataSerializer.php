@@ -61,11 +61,25 @@ class ViewDataSerializer
 
     protected bool $canSeeProfit;
 
-    public function __construct(?\App\Models\User $user = null)
+    /** Batas margin minimum aturan harga: halaman Blade menampilkannya ke prices.update. */
+    protected bool $canSeeMinMargin;
+
+    /**
+     * @param  string|null  $routeName  Nama rute yang sedang dibuka. Halaman
+     *   Ringkasan Bisnis menampilkan laba ke siapa pun yang boleh membukanya
+     *   (owner-reports.view), jadi JSON-nya ikut aturan yang sama.
+     */
+    public function __construct(?\App\Models\User $user = null, ?string $routeName = null)
     {
-        $this->canSeeProfit = (bool) $user?->can('prices.view_cost');
+        $ownerReport = $routeName !== null && str_starts_with($routeName, 'admin.reports.owner')
+            && (bool) $user?->can('owner-reports.view');
+
+        $this->canSeeProfit = $ownerReport || (bool) $user?->can('prices.view_cost');
         $this->canSeeCost = $this->canSeeProfit
             || (bool) $user?->can('products.update');
+        $this->canSeeMinMargin = $this->canSeeProfit
+            || ($routeName !== null && str_starts_with($routeName, 'admin.channels.prices')
+                && (bool) $user?->can('prices.update'));
     }
 
     /**
@@ -97,7 +111,7 @@ class ViewDataSerializer
             $value === null, is_scalar($value) => $value,
             $value instanceof BackedEnum => $value->value,
             $value instanceof UnitEnum => $value->name,
-            $value instanceof DateTimeInterface => Carbon::instance($value)->toIso8601String(),
+            $value instanceof DateTimeInterface => Carbon::instance($value)->setTimezone(config('app.timezone'))->toIso8601String(),
             $value instanceof Closure, $value instanceof ViewErrorBag => null,
             $value instanceof Model => $this->model($value, $depth),
             $value instanceof LengthAwarePaginator => [
@@ -145,7 +159,7 @@ class ViewDataSerializer
         // Relasi diserialisasi lewat value() juga (bukan toArray bawaan),
         // supaya model di dalamnya ikut mendapat frontendAttributes() dan
         // penyaringan kolom rahasia/biaya yang sama.
-        $array = $model->attributesToArray();
+        $array = $this->localDates($model, $model->attributesToArray());
         $relations = (fn () => $this->getArrayableRelations())->call($model);
 
         foreach ($relations as $name => $related) {
@@ -158,6 +172,41 @@ class ViewDataSerializer
         }
 
         return $this->iterable($array, $depth);
+    }
+
+    /**
+     * toArray() bawaan Laravel menulis tanggal dalam UTC ("...T17:00:00Z"),
+     * sehingga kolom tanggal 16 Desember terbaca 15 Desember bila dipotong.
+     * Di sini tanggal ditulis dalam zona aplikasi (Asia/Jakarta): kolom
+     * `date` menjadi "2026-12-16", kolom waktu menjadi "...T08:30:00+07:00".
+     *
+     * @param  array<string, mixed>  $array
+     * @return array<string, mixed>
+     */
+    protected function localDates(Model $model, array $array): array
+    {
+        $dateKeys = array_flip(array_filter($model->getDates(), "is_string"));
+
+        foreach ($array as $key => $value) {
+            if ($value === null || ! is_string($key)) {
+                continue;
+            }
+
+            $isDateOnly = $model->hasCast($key, ['date', 'immutable_date']);
+            if (! $isDateOnly && ! isset($dateKeys[$key]) && ! $model->hasCast($key, ['datetime', 'immutable_datetime', 'timestamp'])) {
+                continue;
+            }
+
+            $date = $model->getAttribute($key);
+            if (! $date instanceof DateTimeInterface) {
+                continue;
+            }
+
+            $local = Carbon::instance($date)->setTimezone(config('app.timezone'));
+            $array[$key] = $isDateOnly ? $local->toDateString() : $local->toIso8601String();
+        }
+
+        return $array;
     }
 
     /** @param  iterable<mixed>  $items */
@@ -219,6 +268,10 @@ class ViewDataSerializer
             || str_ends_with($lower, '_secret') || str_ends_with($lower, '_password')
             || (str_ends_with($lower, '_token') && ! str_ends_with($lower, '_expires_at'))) {
             return true;
+        }
+
+        if ($lower === 'min_margin_percent') {
+            return ! $this->canSeeMinMargin;
         }
 
         if (! $this->canSeeProfit && in_array($lower, self::PROFIT_KEYS, true)) {

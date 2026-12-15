@@ -161,7 +161,7 @@ class NextFrontendResponses
 
     protected function serializer(Request $request): ViewDataSerializer
     {
-        return new ViewDataSerializer($request->user());
+        return new ViewDataSerializer($request->user(), $request->route()?->getName());
     }
 
     protected function noStore(Response $response): Response

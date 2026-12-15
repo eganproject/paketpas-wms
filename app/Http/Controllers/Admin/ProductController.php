@@ -145,12 +145,19 @@ class ProductController extends Controller implements HasMiddleware
         ]);
     }
 
-    public function edit(Product $product): View
+    public function edit(Request $request, Product $product): View
     {
+        $product->load(['bundleComponents.component', 'group']);
+
         return view('admin.products.edit', [
-            'product' => $product->load(['bundleComponents.component', 'group']),
+            'product' => $product,
             'catalog' => $this->componentCatalog($product),
-        ]);
+        ] + (NextFrontendResponses::wantsNext($request) ? [
+            // Blade menghitung ini sendiri di partial form (perlu kueri
+            // mutasi); tampilan Next.js menerimanya sebagai data.
+            'locked_to_single' => ! $product->isBundle()
+                && ($product->stock > 0 || $product->damaged_stock > 0 || $product->movements()->exists()),
+        ] : []));
     }
 
     public function update(UpdateProductRequest $request, Product $product): RedirectResponse

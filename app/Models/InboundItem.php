@@ -38,6 +38,14 @@ class InboundItem extends Model
         return max(0, $this->quantity - $this->damaged_quantity);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
+    public function frontendAttributes(): array
+    {
+        return ['good_quantity' => $this->goodQuantity()];
+    }
+
     public function hasDamaged(): bool
     {
         return $this->damaged_quantity > 0;

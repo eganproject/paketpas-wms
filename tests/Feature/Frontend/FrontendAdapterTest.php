@@ -128,6 +128,40 @@ class FrontendAdapterTest extends TestCase
         $this->assertArrayHasKey('cost', $row);
     }
 
+    public function test_profit_follows_the_page_rules_of_blade(): void
+    {
+        $role = Role::create(['name' => 'Pemilik Laporan', 'slug' => 'pemilik-laporan']);
+        $role->permissions()->sync(Permission::whereIn('slug', ['owner-reports.view', 'prices.update'])->pluck('id'));
+        $owner = User::factory()->create(['role_id' => $role->id]);
+        $data = ['rows' => [['profit' => 100, 'margin' => 10, 'min_margin_percent' => 5, 'cost' => 50]]];
+
+        // Ringkasan Bisnis: Blade menampilkan laba ke owner-reports.view.
+        $row = (new \App\Support\Frontend\ViewDataSerializer($owner, 'admin.reports.owner'))->viewData($data)['rows'][0];
+        $this->assertSame(100, $row['profit']);
+        $this->assertSame(50, $row['cost']);
+
+        // Halaman harga: batas margin terlihat oleh prices.update, laba tidak.
+        $row = (new \App\Support\Frontend\ViewDataSerializer($owner, 'admin.channels.prices.index'))->viewData($data)['rows'][0];
+        $this->assertSame(5, $row['min_margin_percent']);
+        $this->assertArrayNotHasKey('profit', $row);
+
+        // Halaman lain: laba, margin, dan HPP tetap tersembunyi.
+        $row = (new \App\Support\Frontend\ViewDataSerializer($owner, 'admin.channels.profit.index'))->viewData($data)['rows'][0];
+        $this->assertSame([], $row);
+    }
+
+    public function test_dates_are_written_in_jakarta_time(): void
+    {
+        $inbound = new \App\Models\Inbound;
+        $inbound->forceFill(['date' => '2026-12-16', 'posted_at' => '2026-12-16 06:30:00']);
+
+        $row = (new \App\Support\Frontend\ViewDataSerializer($this->admin))->viewData(['inbound' => $inbound])['inbound'];
+
+        // Laravel sendiri akan menulis "2026-12-15T17:00:00.000000Z".
+        $this->assertSame('2026-12-16', $row['date']);
+        $this->assertSame('2026-12-16T06:30:00+07:00', $row['posted_at']);
+    }
+
     public function test_secrets_are_never_sent(): void
     {
         $this->actingAs($this->admin);
@@ -224,14 +258,7 @@ class FrontendAdapterTest extends TestCase
         file_put_contents($root.'/404.html', '<html>tidak ada</html>');
         file_put_contents(storage_path('rahasia.txt'), 'rahasia');
 
-        config(['app.frontend_build' => $root]);
-        $this->app->bind(\App\Http\Controllers\Frontend\AppShellController::class, fn () => new class extends \App\Http\Controllers\Frontend\AppShellController
-        {
-            public static function root(): string
-            {
-                return config('app.frontend_build');
-            }
-        });
+        config(['frontend.root' => $root]);
 
         try {
             $this->actingAs($this->admin);
@@ -244,6 +271,56 @@ class FrontendAdapterTest extends TestCase
             @unlink(storage_path('rahasia.txt'));
             array_map('unlink', glob($root.'/*.*'));
             @rmdir($root.'/products');
+            @rmdir($root);
+        }
+    }
+
+    public function test_login_opens_the_new_view_only_when_it_is_installed_and_chosen(): void
+    {
+        $root = storage_path('frontend-test-'.uniqid());
+        mkdir($root, 0777, true);
+        file_put_contents($root.'/index.html', '<html>beranda</html>');
+
+        try {
+            $login = fn () => $this->post('/login', ['email' => 'admin@paketpas.test', 'password' => 'password']);
+
+            config(['frontend.root' => $root, 'frontend.ui' => 'next']);
+            $login()->assertRedirect('/app');
+            $this->post('/logout');
+
+            config(['frontend.ui' => 'blade']);
+            $login()->assertRedirect(route('admin.dashboard', absolute: false));
+            $this->post('/logout');
+
+            config(['frontend.ui' => 'next', 'frontend.root' => $root.'/belum-ada']);
+            $login()->assertRedirect(route('admin.dashboard', absolute: false));
+        } finally {
+            @unlink($root.'/index.html');
+            @rmdir($root);
+        }
+    }
+
+    public function test_blade_menu_links_to_the_same_page_in_the_new_view(): void
+    {
+        $this->assertSame('/app/products/detail/edit?id=5', \App\Http\Controllers\Frontend\AppShellController::appUrlFor('admin/products/5/edit'));
+        $this->assertSame('/app/orders/po-deadlines/detail?id=2026-12-16', \App\Http\Controllers\Frontend\AppShellController::appUrlFor('admin/orders/po-deadlines/2026-12-16'));
+        $this->assertSame('/app?tab=a', \App\Http\Controllers\Frontend\AppShellController::appUrlFor('admin', ['tab' => 'a']));
+
+        $root = storage_path('frontend-test-'.uniqid());
+        mkdir($root, 0777, true);
+        file_put_contents($root.'/index.html', '<html></html>');
+
+        try {
+            $this->actingAs($this->admin);
+            config(['frontend.root' => $root.'/belum-ada']);
+            $this->get(route('admin.products.index'))->assertDontSee('Buka tampilan baru');
+
+            config(['frontend.root' => $root]);
+            $this->get(route('admin.products.index', ['search' => 'kaos']))
+                ->assertSee('Buka tampilan baru')
+                ->assertSee('/app/products?search=kaos', false);
+        } finally {
+            @unlink($root.'/index.html');
             @rmdir($root);
         }
     }

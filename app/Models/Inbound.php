@@ -79,6 +79,35 @@ class Inbound extends Model
         return (int) $this->items->sum('quantity');
     }
 
+    /**
+     * Nilai turunan yang dibaca tampilan Next.js (lihat ViewDataSerializer).
+     *
+     * Tidak pernah memuat relasi: jumlah unit hanya dihitung dari baris
+     * yang sudah dimuat atau dari hasil withSum.
+     *
+     * @return array<string, mixed>
+     */
+    public function frontendAttributes(): array
+    {
+        $total = match (true) {
+            array_key_exists('items_sum_quantity', $this->attributes) => (int) $this->attributes['items_sum_quantity'],
+            $this->relationLoaded('items') => $this->totalQuantity(),
+            default => null,
+        };
+
+        return [
+            'status_label' => $this->statusLabel(),
+            'status_variant' => $this->statusVariant(),
+            'is_editable' => $this->isEditable(),
+            'is_draft' => $this->isDraft(),
+            'is_pending' => $this->isPending(),
+            'is_rejected' => $this->isRejected(),
+            'is_posted' => $this->isPosted(),
+            'total_quantity' => $total,
+            'damaged_quantity' => $this->relationLoaded('items') ? (int) $this->items->sum('damaged_quantity') : null,
+        ];
+    }
+
     public function scopeSearch(Builder $query, ?string $term): Builder
     {
         return $query->when($term, function (Builder $query, string $term) {

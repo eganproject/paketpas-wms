@@ -138,4 +138,20 @@ class Employee extends Model
 
         return mb_strtoupper(collect($words)->take(2)->map(fn ($word) => mb_substr($word, 0, 1))->implode(''));
     }
+
+    /**
+     * Nilai turunan untuk tampilan Next.js (lihat ViewDataSerializer).
+     * Hanya dari kolom yang sudah dimuat, tanpa kueri tambahan.
+     *
+     * @return array<string, mixed>
+     */
+    public function frontendAttributes(): array
+    {
+        $attributes = $this->getAttributes();
+
+        return [
+            'method_label' => array_key_exists('attendance_method', $attributes) ? $this->methodLabel() : null,
+            'initials' => array_key_exists('name', $attributes) ? $this->initials() : null,
+        ];
+    }
 }

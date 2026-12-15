@@ -89,4 +89,118 @@ class ProductsPagesTest extends TestCase
             ->assertJsonPath('data.movements.data.0.source_label', 'Lainnya')
             ->assertJsonStructure(['data' => ['committed', 'product' => ['bundle_components', 'part_of_bundles']]]);
     }
+
+    public function test_create_and_edit_send_catalog_and_lock_flag(): void
+    {
+        $plain = Product::create(['sku' => 'BARU', 'name' => 'Baru', 'unit' => 'pcs', 'min_stock' => 0]);
+        $used = Product::create(['sku' => 'LAMA', 'name' => 'Lama', 'unit' => 'pcs', 'min_stock' => 0]);
+        StockMovement::create(['product_id' => $used->id, 'type' => 'in', 'bucket' => 'good', 'quantity' => 1, 'balance_after' => 1, 'description' => 'Awal']);
+
+        $this->next(route('admin.products.create'))
+            ->assertOk()
+            ->assertJsonPath('view', 'admin.products.create')
+            ->assertJsonStructure(['data' => ['catalog']]);
+
+        $this->next(route('admin.products.edit', $plain))
+            ->assertOk()
+            ->assertJsonPath('data.product.sku', 'BARU')
+            ->assertJsonPath('data.locked_to_single', false)
+            ->assertJsonStructure(['data' => ['catalog', 'product' => ['bundle_components']]]);
+
+        $this->next(route('admin.products.edit', $used))->assertJsonPath('data.locked_to_single', true);
+
+        // Tampilan Blade tidak berubah.
+        $this->actingAs($this->admin)->get(route('admin.products.edit', $used))
+            ->assertOk()
+            ->assertViewMissing('locked_to_single');
+    }
+
+    public function test_import_page_sends_history(): void
+    {
+        $this->next(route('admin.products.import'))
+            ->assertOk()
+            ->assertJsonPath('view', 'admin.products.import')
+            ->assertJsonPath('data.history', []);
+    }
+
+    public function test_labels_page_preselects_ids_and_group_variants(): void
+    {
+        $group = ProductGroup::create(['name' => 'Kaos Polos', 'option1_name' => 'Warna']);
+        $red = Product::create(['sku' => 'K-M', 'name' => 'Kaos Polos - Merah', 'unit' => 'pcs', 'min_stock' => 0, 'product_group_id' => $group->id, 'option1' => 'Merah']);
+        $single = Product::create(['sku' => 'TOPI', 'name' => 'Topi', 'unit' => 'pcs', 'min_stock' => 0]);
+
+        $this->next(route('admin.products.labels', ['ids' => [$single->id]]))
+            ->assertOk()
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.sku', 'TOPI')
+            ->assertJsonPath('data.items.0.copies', 1)
+            ->assertJsonPath('data.groups.0.variants.0.variant', 'Merah')
+            ->assertJsonPath('data.defaultLayout', 'a4-40')
+            ->assertJsonStructure(['data' => ['catalog', 'layouts' => ['a4-40' => ['label', 'hint', 'sheet', 'cols', 'per_page', 'gap_x', 'stacked']], 'maxLabels', 'maxCopies']]);
+
+        $this->next(route('admin.products.labels', ['group' => $group->id]))
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.id', $red->id)
+            ->assertJsonPath('data.items.0.variant', 'Merah');
+    }
+
+    public function test_variant_group_pages_send_group_without_recursion(): void
+    {
+        $group = ProductGroup::create(['name' => 'Kaos Polos', 'unit' => 'pcs', 'option1_name' => 'Warna', 'option2_name' => 'Ukuran']);
+        Product::create(['sku' => 'K-M-L', 'name' => 'Kaos Polos - Merah / L', 'unit' => 'pcs', 'min_stock' => 0, 'product_group_id' => $group->id, 'option1' => 'Merah', 'option2' => 'L']);
+        Product::create(['sku' => 'TOPI', 'name' => 'Topi', 'unit' => 'pcs', 'min_stock' => 0]);
+
+        $response = $this->next(route('admin.products.groups.show', $group))
+            ->assertOk()
+            ->assertJsonPath('view', 'admin.products.groups.show')
+            ->assertJsonPath('data.group.has_second_option', true)
+            ->assertJsonPath('data.group.variants.0.variant_label', 'Merah / L')
+            ->assertJsonPath('data.group.variants.0.group.name', 'Kaos Polos')
+            ->assertJsonPath('data.candidates.0.sku', 'TOPI')
+            ->assertJsonStructure(['data' => ['committed']]);
+        $this->assertArrayNotHasKey('variants', $response->json('data.group.variants.0.group'));
+
+        $this->next(route('admin.products.groups.edit', $group))
+            ->assertOk()
+            ->assertJsonPath('data.group.option2_name', 'Ukuran');
+    }
+
+    public function test_variant_group_actions_answer_with_redirects(): void
+    {
+        $group = ProductGroup::create(['name' => 'Kaos Polos', 'unit' => 'pcs', 'option1_name' => 'Warna']);
+        $topi = Product::create(['sku' => 'TOPI', 'name' => 'Topi', 'unit' => 'pcs', 'min_stock' => 0]);
+        $headers = ['X-Paketpas-Client' => 'next'];
+
+        $this->actingAs($this->admin)
+            ->postJson(route('admin.products.groups.variants.store', $group), ['variants' => [['option1' => 'Merah', 'sku' => 'k-m', 'min_stock' => 0]]], $headers)
+            ->assertOk()
+            ->assertJsonPath('flash.success', '1 varian ditambahkan.');
+        $this->assertDatabaseHas('products', ['sku' => 'K-M', 'product_group_id' => $group->id]);
+
+        $this->actingAs($this->admin)
+            ->postJson(route('admin.products.groups.variants.store', $group), ['variants' => [['option1' => 'merah', 'sku' => 'K-M2']]], $headers)
+            ->assertStatus(422)
+            ->assertJsonPath('errors.variants.0', 'Varian merah sudah ada di Kaos Polos.');
+
+        $this->actingAs($this->admin)
+            ->postJson(route('admin.products.groups.attach', $group), ['product_id' => $topi->id, 'option1' => 'Biru'], $headers)
+            ->assertOk();
+        $this->assertSame($group->id, $topi->fresh()->product_group_id);
+
+        $this->actingAs($this->admin)
+            ->deleteJson(route('admin.products.groups.detach', [$group, $topi]), [], $headers)
+            ->assertOk();
+        $this->assertNull($topi->fresh()->product_group_id);
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.products.groups.update', $group), ['_method' => 'PUT', 'name' => 'Kaos Oblong', 'unit' => 'pcs', 'option1_name' => 'Warna', 'is_active' => '1', 'remove_image' => '0'], $headers + ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('redirect', '/admin/products/variants/'.$group->id);
+        $this->assertDatabaseHas('products', ['sku' => 'K-M', 'name' => 'Kaos Oblong - Merah']);
+
+        $this->actingAs($this->admin)
+            ->deleteJson(route('admin.products.groups.destroy', $group), [], $headers)
+            ->assertOk()
+            ->assertJsonPath('redirect', '/admin/products');
+    }
 }
