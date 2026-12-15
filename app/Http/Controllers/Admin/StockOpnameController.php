@@ -155,9 +155,9 @@ class StockOpnameController extends Controller implements HasMiddleware
                 ->whereColumn('counted_quantity', '!=', 'system_quantity'))
             ->when($request->filled('search'), fn ($query) => $query
                 ->whereHas('product', fn ($product) => $product
-                    ->where('name', 'like', '%'.$request->string('search')->trim().'%')
-                    ->orWhere('sku', 'like', '%'.$request->string('search')->trim().'%')
-                    ->orWhere('barcode', 'like', '%'.$request->string('search')->trim().'%')))
+                    ->whereLike('name', '%'.$request->string('search')->trim().'%')
+                    ->orWhereLike('sku', '%'.$request->string('search')->trim().'%')
+                    ->orWhereLike('barcode', '%'.$request->string('search')->trim().'%')))
             ->join('products', 'products.id', '=', 'stock_opname_items.product_id')
             // Urut lokasi rak, bukan abjad: petugas menyisir gudang mengikuti
             // rak, dan daftar berurutan nama membuat urutan layar tidak pernah

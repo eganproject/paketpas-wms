@@ -137,10 +137,10 @@ class RestockReportService
             ->where('p.type', Product::TYPE_SINGLE)
             ->when($filters->search, fn (Builder $query, string $term) => $query->where(
                 fn (Builder $query) => $query
-                    ->where('p.sku', 'like', "%{$term}%")
-                    ->orWhere('p.name', 'like', "%{$term}%")
-                    ->orWhere('p.barcode', 'like', "%{$term}%")
-                    ->orWhere('p.category', 'like', "%{$term}%"),
+                    ->whereLike('p.sku', "%{$term}%")
+                    ->orWhereLike('p.name', "%{$term}%")
+                    ->orWhereLike('p.barcode', "%{$term}%")
+                    ->orWhereLike('p.category', "%{$term}%"),
             ))
             ->when($filters->category, fn (Builder $query, string $category) => $query->where('p.category', $category))
             ->when($applyView && $filters->view === 'perlu', fn (Builder $query) => $query->whereRaw("{$sql['suggested']} > 0"))

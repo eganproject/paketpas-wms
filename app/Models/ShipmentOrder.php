@@ -760,11 +760,11 @@ class ShipmentOrder extends Model
     {
         return $query->when($term, function (Builder $query, string $term) {
             $query->where(function (Builder $query) use ($term) {
-                $query->where('tracking_number', 'like', "%{$term}%")
-                    ->orWhere('order_number', 'like', "%{$term}%")
-                    ->orWhere('buyer_name', 'like', "%{$term}%")
-                    ->orWhere('store_name', 'like', "%{$term}%")
-                    ->orWhereHas('items', fn (Builder $items) => $items->where('sku', 'like', "%{$term}%"));
+                $query->whereLike('tracking_number', "%{$term}%")
+                    ->orWhereLike('order_number', "%{$term}%")
+                    ->orWhereLike('buyer_name', "%{$term}%")
+                    ->orWhereLike('store_name', "%{$term}%")
+                    ->orWhereHas('items', fn (Builder $items) => $items->whereLike('sku', "%{$term}%"));
             });
         });
     }

@@ -33,7 +33,7 @@ class AuthController extends Controller
             ]);
         }
 
-        $user = User::where('email', $data['email'])->first();
+        $user = User::where('email', Str::lower($data['email']))->first();
 
         if (! $user || ! Hash::check($data['password'], $user->password)) {
             RateLimiter::hit($key);

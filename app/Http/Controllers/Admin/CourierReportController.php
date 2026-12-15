@@ -108,7 +108,7 @@ class CourierReportController extends Controller implements HasMiddleware
             ->dateBetween($range)
             ->whereNotNull('courier')
             ->where('courier', '!=', '')
-            ->when($search, fn (Builder $query, string $term) => $query->where('courier', 'like', "%{$term}%"));
+            ->when($search, fn (Builder $query, string $term) => $query->whereLike('courier', "%{$term}%"));
 
         $totals = $this->countByCourier($base());
         $shipped = $this->countByCourier($base()->shipped());

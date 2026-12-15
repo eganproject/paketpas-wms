@@ -99,7 +99,7 @@ class FlagCancelledWaybills extends Command
 
         $query->where(function (Builder $query) {
             foreach (ShipmentOrder::CANCELLED_MARKERS as $marker) {
-                $query->orWhere('order_status', 'like', "%{$marker}%");
+                $query->orWhereLike('order_status', "%{$marker}%");
             }
         });
 

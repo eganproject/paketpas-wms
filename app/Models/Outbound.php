@@ -510,9 +510,9 @@ class Outbound extends Model
     {
         return $query->when($term, function (Builder $query, string $term) {
             $query->where(function (Builder $query) use ($term) {
-                $query->where('code', 'like', "%{$term}%")
-                    ->orWhere('recipient', 'like', "%{$term}%")
-                    ->orWhere('tracking_number', 'like', "%{$term}%");
+                $query->whereLike('code', "%{$term}%")
+                    ->orWhereLike('recipient', "%{$term}%")
+                    ->orWhereLike('tracking_number', "%{$term}%");
             });
         });
     }

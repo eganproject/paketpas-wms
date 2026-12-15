@@ -380,9 +380,9 @@ class OrderController extends Controller implements HasMiddleware
     protected function matchOne(Builder $query, string $field, string $term): Builder
     {
         return match ($field) {
-            'sku' => $query->whereHas('items', fn (Builder $items) => $items->where('sku', 'like', "%{$term}%")),
+            'sku' => $query->whereHas('items', fn (Builder $items) => $items->whereLike('sku', "%{$term}%")),
             '' => $query->search($term),
-            default => $query->where($field, 'like', "%{$term}%"),
+            default => $query->whereLike($field, "%{$term}%"),
         };
     }
 
@@ -443,7 +443,7 @@ class OrderController extends Controller implements HasMiddleware
                 'SUM(CASE WHEN shipment_orders.ship_by < ? THEN 1 ELSE 0 END) AS deadline_overdue',
                 'SUM(CASE WHEN shipment_orders.ship_by <= ? THEN 1 ELSE 0 END) AS deadline_today',
                 'SUM(CASE WHEN shipment_orders.ship_by <= ? THEN 1 ELSE 0 END) AS deadline_tomorrow',
-                'SUM(CASE WHEN shipment_orders.is_priority = 1 THEN 1 ELSE 0 END) AS deadline_priority',
+                'SUM(CASE WHEN shipment_orders.is_priority = TRUE THEN 1 ELSE 0 END) AS deadline_priority',
                 'SUM(CASE WHEN shipment_orders.ship_by IS NULL THEN 1 ELSE 0 END) AS deadline_missing',
                 "SUM(CASE WHEN shipment_orders.ship_by_source = 'tiktok' AND (shipment_orders.computed_ship_by IS NULL OR shipment_orders.computed_ship_by > shipment_orders.ship_by) THEN 1 ELSE 0 END) AS deadline_mismatch",
             ]), [

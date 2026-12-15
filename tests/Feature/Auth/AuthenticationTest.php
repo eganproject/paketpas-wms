@@ -30,6 +30,18 @@ class AuthenticationTest extends TestCase
         $response->assertRedirect(route('admin.dashboard', absolute: false));
     }
 
+    public function test_users_can_authenticate_with_the_email_in_other_letter_case(): void
+    {
+        $user = User::factory()->create(['email' => 'gudang@example.com']);
+
+        $this->post('/login', [
+            'email' => 'Gudang@Example.COM',
+            'password' => 'password',
+        ]);
+
+        $this->assertAuthenticatedAs($user);
+    }
+
     public function test_users_can_not_authenticate_with_invalid_password(): void
     {
         $user = User::factory()->create();

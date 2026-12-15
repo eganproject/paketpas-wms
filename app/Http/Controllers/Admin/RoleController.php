@@ -31,8 +31,8 @@ class RoleController extends Controller implements HasMiddleware
         $roles = Role::query()
             ->withCount(['users', 'permissions'])
             ->when($request->string('search')->trim()->value(), function ($query, string $search) {
-                $query->where('name', 'like', "%{$search}%")
-                    ->orWhere('slug', 'like', "%{$search}%");
+                $query->whereLike('name', "%{$search}%")
+                    ->orWhereLike('slug', "%{$search}%");
             })
             ->orderBy('name')
             ->paginate(Listing::perPage($request, 12, options: [12, 24, 48, 96]))

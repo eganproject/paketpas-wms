@@ -58,7 +58,7 @@ tidak ada akses SSH, jalankan `composer install --no-dev` di komputer Anda
 lalu unggah folder `vendor/` apa adanya.
 
 PHP yang dipakai harus **8.2 ke atas** — atur di hPanel bagian *PHP
-Configuration*. Ekstensi yang dibutuhkan: `pdo_mysql`, `mbstring`,
+Configuration*. Ekstensi yang dibutuhkan: `pdo_pgsql`, `mbstring`,
 `openssl`, `tokenizer`, `xml`, `ctype`, `json`, `fileinfo`, `zip`
 (`zip` dipakai import dan export Excel).
 
@@ -72,14 +72,22 @@ APP_ENV=production
 APP_DEBUG=false
 APP_URL=https://domain-anda.com
 
-DB_CONNECTION=mysql
-DB_HOST=localhost
-DB_DATABASE=nama_database_hostinger
-DB_USERNAME=user_database_hostinger
+DB_CONNECTION=pgsql
+DB_HOST=127.0.0.1
+DB_PORT=5432
+DB_DATABASE=paketpas
+DB_USERNAME=paketpas
 DB_PASSWORD=sandi_database
+DB_SSLMODE=prefer
 
 SESSION_DRIVER=database
 ```
+
+Aplikasi ini memakai **PostgreSQL** (versi 14 ke atas; diuji di 16).
+Paket shared hosting Hostinger umumnya hanya menyediakan MySQL, jadi
+PostgreSQL dijalankan di VPS sendiri atau di layanan PostgreSQL terkelola.
+Bila database ada di server lain, isi `DB_HOST` dengan alamatnya dan
+`DB_SSLMODE=require`.
 
 `APP_DEBUG=false` wajib di server. Bila `true`, setiap galat menampilkan
 isi berkas dan nilai konfigurasi kepada siapa pun yang membuka halamannya.

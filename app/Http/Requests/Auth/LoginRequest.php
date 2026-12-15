@@ -42,7 +42,14 @@ class LoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
-        if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
+        // Email disimpan huruf kecil. MySQL dulu mencocokkan tanpa peduli
+        // besar-kecil huruf, PostgreSQL tidak, jadi isian diseragamkan di sini.
+        $credentials = [
+            'email' => Str::lower($this->string('email')),
+            'password' => $this->input('password'),
+        ];
+
+        if (! Auth::attempt($credentials, $this->boolean('remember'))) {
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([

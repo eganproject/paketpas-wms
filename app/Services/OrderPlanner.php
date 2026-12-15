@@ -581,7 +581,17 @@ class OrderPlanner
 
         $grammar = DB::connection()->getQueryGrammar();
 
-        DB::transaction(function () use ($changed, $columns, $grammar) {
+        // PostgreSQL membaca parameter di dalam CASE sebagai teks dan tidak
+        // mau menaruh teks ke kolom tanggal, angka, atau boolean tanpa cast.
+        // MySQL dan SQLite mengubahnya sendiri, jadi cast hanya untuk pgsql.
+        $casts = DB::connection()->getDriverName() === 'pgsql' ? [
+            'computed_ship_by' => 'timestamp',
+            'po_days' => 'integer',
+            'ship_by' => 'timestamp',
+            'is_priority' => 'boolean',
+        ] : [];
+
+        DB::transaction(function () use ($changed, $columns, $grammar, $casts) {
             foreach (array_chunk($changed, 300, true) as $chunk) {
                 $sets = [];
                 $bindings = [];
@@ -596,7 +606,13 @@ class OrderPlanner
                         $bindings[] = is_bool($value) ? (int) $value : $value;
                     }
 
-                    $sets[] = $grammar->wrap($column).' = '.$case.' END';
+                    $case .= ' END';
+
+                    if (isset($casts[$column])) {
+                        $case = 'CAST('.$case.' AS '.$casts[$column].')';
+                    }
+
+                    $sets[] = $grammar->wrap($column).' = '.$case;
                 }
 
                 $ids = array_keys($chunk);
