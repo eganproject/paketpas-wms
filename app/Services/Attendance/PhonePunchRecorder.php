@@ -56,7 +56,7 @@ class PhonePunchRecorder
             ])->status(422);
         }
 
-        $path = $selfie?->store(self::SELFIE_DIR.'/'.now()->format('Y/m'), 'local');
+        $path = $selfie?->store(\App\Tenancy\TenantContext::current()->storageDir(self::SELFIE_DIR.'/'.now()->format('Y/m')), 'local');
 
         $punch = $employee->punches()->create([
             'source' => AttendancePunch::SOURCE_PHONE,

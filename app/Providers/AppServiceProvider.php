@@ -72,7 +72,7 @@ class AppServiceProvider extends ServiceProvider
             // scope tenant (token unik secara global).
             $user = $token?->user()->withoutGlobalScope(TenantScope::class)->first();
 
-            if (! $token || ! $user?->is_active) {
+            if (! $token || ! $user?->is_active || ! $user->belongsToActiveTenant()) {
                 return null;
             }
 
@@ -98,6 +98,12 @@ class AppServiceProvider extends ServiceProvider
     protected function registerPermissionGates(): void
     {
         Gate::before(function (User $user, string $ability) {
+            // Kemampuan tingkat platform (lintas tenant) hanya untuk admin
+            // platform; Super Admin sebuah tenant pun tidak lolos di sini.
+            if (self::isPlatformAbility($ability)) {
+                return $user->isPlatformAdmin();
+            }
+
             if ($user->isSuperAdmin()) {
                 return true;
             }
@@ -110,5 +116,14 @@ class AppServiceProvider extends ServiceProvider
             // dipertimbangkan; tanpa gate lain hasilnya tetap ditolak.
             return $user->hasPermission($ability) ?: null;
         });
+    }
+
+    /**
+     * Rilis APK berlaku untuk HP semua klien, dan pengelolaan tenant
+     * menyentuh semua klien, jadi keduanya milik admin platform.
+     */
+    public static function isPlatformAbility(string $ability): bool
+    {
+        return str_starts_with($ability, 'platform.') || str_starts_with($ability, 'mobile-app.');
     }
 }

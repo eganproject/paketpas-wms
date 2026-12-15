@@ -29,6 +29,8 @@ class MobileAppReleaseTest extends TestCase
 
         $this->seed(RolePermissionSeeder::class);
         $this->admin = User::where('email', 'admin@paketpas.test')->firstOrFail();
+        // Rilis APK berlaku untuk semua klien: hanya admin platform yang mengelolanya.
+        $this->admin->forceFill(['is_platform_admin' => true])->save();
         Storage::fake('local');
         config(['cache.default' => 'array']);
     }

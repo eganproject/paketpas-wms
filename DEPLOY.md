@@ -254,3 +254,46 @@ yang mengunggah APK manual. Sekali atur:
 
 Hasilnya terlihat di *Pengaturan → Aplikasi Android*. Versi yang bermasalah
 bisa dinonaktifkan di sana; HP lalu ditawari versi aktif sebelumnya.
+
+## 10. Multi-tenant: admin platform dan klien baru
+
+Paketpas melayani beberapa klien (tenant) dalam satu basis data. Semua data
+yang ada sebelum pembaruan ini menjadi milik tenant #1.
+
+**Admin platform** adalah pengelola Paketpas sendiri, terpisah dari Super
+Admin tiap klien. Hanya admin platform yang bisa membuka *Aplikasi Android*
+(rilis APK berlaku untuk HP semua klien) dan *Klien (Tenant)*. Setelah
+pembaruan ini tidak ada yang otomatis menjadi admin platform, jadi tetapkan
+sekali di server:
+
+```bash
+php artisan platform:admin email-anda@contoh.com
+php artisan platform:admin email-anda@contoh.com --revoke   # mencabut
+```
+
+Kiriman APK otomatis dari GitHub Actions tidak terpengaruh (memakai token,
+bukan akun).
+
+**Klien baru** dibuat dari halaman *Pengaturan → Aplikasi & Integrasi →
+Klien (Tenant)*, atau dari server:
+
+```bash
+php artisan tenant:create "Nama Klien" --admin-email=admin@klien.com
+```
+
+Perintah itu membuat tenant, tiga role bawaan, dan admin pertamanya. Bila
+`--password` tidak diisi, sandi sementara dibuat acak dan ditampilkan sekali.
+
+- **Menonaktifkan klien** (centang *Aktif* di halaman yang sama) langsung
+  menutup login web dan HP penggunanya, menolak token API stoknya, dan
+  menolak mesin absennya. Data tidak dihapus.
+- **Token API stok per klien** dibuat dengan tombol *Token API baru* dan hanya
+  ditampilkan sekali. `STOCK_API_TOKEN` di `.env` tetap berlaku untuk tenant
+  `STOCK_API_TOKEN_TENANT_ID` (bawaan: 1).
+- **Perintah konsol** yang menyentuh data (mis. `waybills:flag-cancelled`)
+  menerima `--tenant=ID`; selama hanya ada satu tenant, tenant itu dipakai
+  otomatis.
+- **`db:seed --class=RolePermissionSeeder`** hanya menyetel ulang role
+  tenant #1. Role klien lain tidak tersentuh.
+- **Berkas unggahan baru** disimpan di `tenants/{id}/...`. Berkas lama tetap
+  di tempatnya dan tidak perlu dipindah.

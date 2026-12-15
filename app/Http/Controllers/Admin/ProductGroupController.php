@@ -276,7 +276,7 @@ class ProductGroupController extends Controller implements HasMiddleware
         }
 
         $this->deleteImage($group);
-        $group->update(['image_path' => $image->store('product-groups', 'public')]);
+        $group->update(['image_path' => $image->store(\App\Tenancy\TenantContext::current()->storageDir('product-groups'), 'public')]);
     }
 
     protected function deleteImage(ProductGroup $group): void

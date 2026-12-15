@@ -57,8 +57,13 @@ class StockApiAccess
 
         $legacy = (string) config('stock_api.token');
 
-        return $legacy !== '' && hash_equals($legacy, $token)
-            ? (int) config('stock_api.token_tenant_id', 1)
-            : null;
+        if ($legacy === '' || ! hash_equals($legacy, $token)) {
+            return null;
+        }
+
+        // Token lama tetap ikut mati bila tenantnya dinonaktifkan.
+        $tenantId = (int) config('stock_api.token_tenant_id', 1);
+
+        return Tenant::query()->whereKey($tenantId)->where('is_active', true)->exists() ? $tenantId : null;
     }
 }

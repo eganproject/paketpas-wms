@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
+use App\Tenancy\TenantContext;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
@@ -122,11 +123,6 @@ class RolePermissionSeeder extends Seeder
             'stock-api-access.update' => 'Menambah dan mengubah IP API stok',
             'stock-api-access.delete' => 'Menghapus IP API stok',
         ],
-        'Aplikasi Android' => [
-            'mobile-app.view' => 'Melihat versi aplikasi Android',
-            'mobile-app.update' => 'Mengunggah & mengatur versi aplikasi Android',
-            'mobile-app.delete' => 'Menghapus versi aplikasi Android',
-        ],
         'Absensi' => [
             'attendance.view' => 'Melihat absensi harian & rekap absensi',
             'leaves.view' => 'Melihat izin, sakit & cuti',
@@ -146,7 +142,43 @@ class RolePermissionSeeder extends Seeder
         ],
     ];
 
+    /**
+     * Izin bersifat global; role dan akun admin bawaan milik tenant.
+     * Dijalankan langsung (`db:seed --class=RolePermissionSeeder`, seperti di
+     * DEPLOY.md) tanpa tenant aktif, role disetel untuk tenant #1 seperti
+     * sebelum Paketpas multi-tenant. Tenant lain tidak disentuh.
+     */
     public function run(): void
+    {
+        $context = app(TenantContext::class);
+
+        if ($context->id() !== null) {
+            $this->seedCurrentTenant();
+
+            return;
+        }
+
+        $context->run(1, fn () => $this->seedCurrentTenant());
+    }
+
+    private function seedCurrentTenant(): void
+    {
+        $this->syncPermissions();
+        $superAdmin = $this->syncDefaultRoles();
+
+        User::updateOrCreate(
+            ['email' => 'admin@paketpas.test'],
+            [
+                'name' => 'Super Admin',
+                'password' => Hash::make('password'),
+                'role_id' => $superAdmin->id,
+                'is_active' => true,
+                'email_verified_at' => now(),
+            ],
+        );
+    }
+
+    public function syncPermissions(): void
     {
         foreach ($this->permissions as $group => $items) {
             foreach ($items as $slug => $name) {
@@ -156,7 +188,14 @@ class RolePermissionSeeder extends Seeder
                 );
             }
         }
+    }
 
+    /**
+     * Tiga role bawaan untuk tenant yang sedang aktif. Mengembalikan role
+     * Super Admin. Dipakai juga saat membuat tenant baru.
+     */
+    public function syncDefaultRoles(): Role
+    {
         $superAdmin = Role::updateOrCreate(
             ['slug' => 'super-admin'],
             [
@@ -208,15 +247,6 @@ class RolePermissionSeeder extends Seeder
             ])->pluck('id'),
         );
 
-        User::updateOrCreate(
-            ['email' => 'admin@paketpas.test'],
-            [
-                'name' => 'Super Admin',
-                'password' => Hash::make('password'),
-                'role_id' => $superAdmin->id,
-                'is_active' => true,
-                'email_verified_at' => now(),
-            ],
-        );
+        return $superAdmin;
     }
 }

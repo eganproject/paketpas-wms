@@ -26,6 +26,8 @@ class NavigationTest extends TestCase
 
         $this->seed(RolePermissionSeeder::class);
         $this->admin = User::where('email', 'admin@paketpas.test')->firstOrFail();
+        // Admin platform supaya tab Aplikasi Android dan Klien ikut terlihat.
+        $this->admin->forceFill(['is_platform_admin' => true])->save();
     }
 
     /* --------------------------------------------------- menu samping ---- */

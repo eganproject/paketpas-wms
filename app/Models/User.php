@@ -53,6 +53,7 @@ class User extends Authenticatable
             'last_login_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'is_platform_admin' => 'boolean',
         ];
     }
 
@@ -85,6 +86,24 @@ class User extends Authenticatable
     public function isSuperAdmin(): bool
     {
         return (bool) $this->role?->is_super_admin;
+    }
+
+    /**
+     * Pengelola Paketpas sendiri (lintas tenant). Berbeda dari Super Admin,
+     * yang hanya berkuasa penuh di dalam tenantnya.
+     */
+    public function isPlatformAdmin(): bool
+    {
+        return (bool) $this->is_platform_admin;
+    }
+
+    /**
+     * Tenant nonaktif berarti seluruh penggunanya tidak bisa login, baik di
+     * web maupun aplikasi HP.
+     */
+    public function belongsToActiveTenant(): bool
+    {
+        return \App\Models\Tenant::query()->whereKey($this->tenant_id)->where('is_active', true)->exists();
     }
 
     /**

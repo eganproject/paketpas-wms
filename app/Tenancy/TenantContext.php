@@ -107,6 +107,16 @@ class TenantContext
         $this->fallback = $tenantId;
     }
 
+    /**
+     * Folder unggahan per tenant, mis. "tenants/3/products". Hanya untuk
+     * berkas baru; berkas lama tetap di tempatnya karena path lengkapnya
+     * tersimpan di basis data.
+     */
+    public function storageDir(string $dir): string
+    {
+        return 'tenants/'.$this->require().'/'.ltrim($dir, '/');
+    }
+
     /** Kunci cache yang dipisah per tenant. */
     public function cacheKey(string $key): string
     {

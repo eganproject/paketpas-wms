@@ -37,6 +37,14 @@ class AuthenticatedSessionController extends Controller
             ]);
         }
 
+        if (! $user->belongsToActiveTenant()) {
+            Auth::guard('web')->logout();
+
+            throw ValidationException::withMessages([
+                'email' => 'Akun perusahaan Anda sedang nonaktif. Silakan hubungi Paketpas.',
+            ]);
+        }
+
         $request->session()->regenerate();
 
         $user->forceFill(['last_login_at' => now()])->save();

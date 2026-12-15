@@ -52,6 +52,12 @@ class AuthController extends Controller
             ]);
         }
 
+        if (! $user->belongsToActiveTenant()) {
+            throw ValidationException::withMessages([
+                'email' => 'Akun perusahaan ini sedang nonaktif. Hubungi Paketpas.',
+            ]);
+        }
+
         RateLimiter::clear($key);
 
         return TenantContext::current()->run($user->tenant_id, function () use ($user, $data) {

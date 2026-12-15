@@ -93,7 +93,7 @@ class Product extends Model
     {
         $old = $this->image_path;
 
-        $this->image_path = $file->store(self::IMAGE_DIR, self::IMAGE_DISK);
+        $this->image_path = $file->store(\App\Tenancy\TenantContext::current()->storageDir(self::IMAGE_DIR), self::IMAGE_DISK);
 
         $this->deleteImageFile($old);
     }

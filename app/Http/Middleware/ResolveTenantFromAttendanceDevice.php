@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\AttendanceDevice;
+use App\Models\Tenant;
 use App\Tenancy\TenantContext;
 use App\Tenancy\TenantScope;
 use Closure;
@@ -25,6 +26,8 @@ class ResolveTenantFromAttendanceDevice
             ->withoutGlobalScope(TenantScope::class)
             ->where('serial_number', $serial)
             ->where('is_active', true)
+            // Mesin milik tenant nonaktif diperlakukan seperti mesin tak dikenal.
+            ->whereIn('tenant_id', Tenant::query()->where('is_active', true)->select('id'))
             ->value('tenant_id');
 
         if ($tenantId === null) {
