@@ -3,6 +3,9 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo } from "react";
 
+/** Kunci alamat yang hanya dipakai tampilan (tidak dikirim ke Laravel). */
+const LOCAL_KEYS = new Set(["id", "buka", "panel"]);
+
 /**
  * Filter halaman disimpan di alamat (?search=..&page=..) supaya bisa
  * dibagikan dan tombol kembali browser tetap jalan. `query` siap diteruskan
@@ -16,7 +19,7 @@ export function useQueryState() {
   const query = useMemo(() => {
     const out: Record<string, string | string[]> = {};
     searchParams.forEach((value, key) => {
-      if (key === "id") return;
+      if (LOCAL_KEYS.has(key)) return;
       if (key.endsWith("[]")) {
         const k = key;
         out[k] = [...((out[k] as string[]) ?? []), value];
@@ -46,5 +49,14 @@ export function useQueryState() {
     [pathname, router, searchParams],
   );
 
-  return { query: query as Record<string, string>, get, update, searchParams, id: searchParams.get("id") };
+  return {
+    query: query as Record<string, string>,
+    get,
+    update,
+    searchParams,
+    /** Id halaman detail (/x/detail?id=5). */
+    id: searchParams.get("id"),
+    /** Baris yang sedang dibuka di panel kanan (?buka=5). */
+    open: searchParams.get("buka"),
+  };
 }

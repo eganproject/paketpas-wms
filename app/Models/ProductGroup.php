@@ -45,6 +45,15 @@ class ProductGroup extends Model
         return filled($this->option2_name);
     }
 
+    /** @return array<string, mixed> Nilai turunan untuk tampilan Next.js. */
+    public function frontendAttributes(): array
+    {
+        return [
+            'image_url' => $this->imageUrl(),
+            'has_second_option' => $this->hasSecondOption(),
+        ];
+    }
+
     public function imageUrl(): ?string
     {
         return $this->image_path ? Storage::disk('public')->url($this->image_path) : null;

@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\NextFrontendResponses;
 use App\Http\Requests\Admin\StoreProductRequest;
 use App\Http\Requests\Admin\UpdateProductRequest;
 use App\Models\Product;
+use App\Support\Frontend\StockTrend;
 use App\Support\Listing;
 use App\Services\ProductExportService;
 use Illuminate\Database\Eloquent\Builder;
@@ -52,6 +54,8 @@ class ProductController extends Controller implements HasMiddleware
 
         return view('admin.products.index', [
             'products' => $products,
+            // Grafik mini saldo 14 hari, hanya untuk tampilan Next.js.
+            'trends' => NextFrontendResponses::wantsNext($request) ? StockTrend::forProducts($products) : [],
             'categories' => Product::query()->whereNotNull('category')->distinct()->orderBy('category')->pluck('category'),
             'summary' => $this->summary($request),
         ]);

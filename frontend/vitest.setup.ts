@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
-import { afterEach } from "vitest";
+import { afterEach, vi } from "vitest";
 
 afterEach(() => cleanup());
 
@@ -25,3 +25,11 @@ if (!("ResizeObserver" in window)) {
     disconnect() {}
   };
 }
+
+// next/navigation palsu: alamat diatur lewat setLocation() (src/test/navigation.ts).
+vi.mock("next/navigation", async () => (await import("./src/test/navigation")).navigationMock);
+
+afterEach(async () => {
+  (await import("./src/test/navigation")).resetNavigation();
+  vi.unstubAllGlobals();
+});

@@ -11,6 +11,7 @@ use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\ViewErrorBag;
 use JsonSerializable;
@@ -141,7 +142,16 @@ class ViewDataSerializer
     /** @return array<string, mixed> */
     protected function model(Model $model, int $depth): array
     {
-        $array = $model->toArray();
+        // Relasi diserialisasi lewat value() juga (bukan toArray bawaan),
+        // supaya model di dalamnya ikut mendapat frontendAttributes() dan
+        // penyaringan kolom rahasia/biaya yang sama.
+        $array = $model->attributesToArray();
+        $relations = (fn () => $this->getArrayableRelations())->call($model);
+
+        foreach ($relations as $name => $related) {
+            $key = $model::$snakeAttributes ? Str::snake($name) : $name;
+            $array[$key] = $related === null ? null : $this->value($related, $depth + 1);
+        }
 
         if (method_exists($model, 'frontendAttributes')) {
             $array += $this->iterable($model->frontendAttributes(), $depth);

@@ -1,0 +1,144 @@
+# Memindahkan halaman Blade ke tampilan Next.js
+
+Panduan ini dipakai untuk setiap halaman admin yang dipindah. Contoh lengkap
+yang sudah jadi: **Barang** (`src/app/products/page.tsx`,
+`src/components/products/product-detail.tsx`, `src/app/products/detail/page.tsx`,
+tesnya di `src/app/products/__tests__/`).
+
+## Cara kerjanya
+
+- Halaman Next.js tidak punya API sendiri. Setiap halaman memanggil **controller
+  admin yang sama** dengan Blade (`GET /admin/...`) dengan header
+  `X-Paketpas-Client: next`. Middleware `NextFrontendResponses` lalu mengubah
+  jawaban:
+  - `view(...)` → `200 {view, data, flash}`; `data` = variabel yang dulu
+    dikirim ke Blade, diserialisasi `App\Support\Frontend\ViewDataSerializer`.
+  - `redirect()` → `200 {redirect, flash}`; validasi gagal → `422 {message, errors, flash}`.
+  - Tenant hanya baca → `423 {message, read_only: true}`; izin kurang → `403`; belum login → `401`.
+- Karena controller tidak berubah, **izin, tenant, validasi, dan aturan bisnis
+  tetap di Laravel**. Jangan menulis ulang aturan di React; React hanya
+  menampilkan dan mengirim form.
+- Build statis (`output: "export"`, basePath `/app`). Alamat:
+  `/admin/x` → `/app/x`; `/admin/x/{id}` → `/app/x/detail?id=…`;
+  `/admin/x/{id}/edit` → `/app/x/detail/edit?id=…`. Lihat `src/lib/routes.ts`.
+  Jadi halaman detail = `src/app/x/detail/page.tsx`, edit =
+  `src/app/x/detail/edit/page.tsx`, dll. Semua admin GET punya paling banyak
+  satu parameter.
+- Unduhan (export, pdf, template, download, attachment, selfie, photo,
+  surat-jalan) tetap dibuka langsung: `<a href={buildUrl("/admin/x/export", query)} download>`.
+  Tidak perlu halaman Next.
+
+## Serializer: data apa yang sampai ke React
+
+- Model → `attributesToArray()` + relasi yang **sudah dimuat** (snake_case) +
+  `frontendAttributes()` bila model punya method itu.
+- Blade sering memanggil method model (`$product->isBundle()`,
+  `$movement->sourceLabel()`). Untuk itu tambahkan `frontendAttributes(): array`
+  di model, contoh di `app/Models/Product.php` dan `StockMovement.php`.
+  **Wajib:** tidak boleh memicu kueri tambahan. Tes memakai
+  `Model::preventLazyLoading()`; pakai `relationLoaded()` dan kembalikan `null`
+  bila relasi tidak dimuat.
+- Kolom rahasia (password, token, secret, api_key, …) selalu dibuang. Kolom
+  biaya/laba (`cost`, `hpp`, `unit_cost`, `profit`, `margin`, …) dibuang untuk
+  pengguna tanpa izin `prices.view_cost`/`products.update`. Jadi di React
+  selalu anggap kolom itu **bisa tidak ada**.
+- Paginator → `{data: [...], meta: {current_page, last_page, per_page, total, from, to}}`.
+- Array kosong PHP terkirim sebagai `[]` walaupun maksudnya objek
+  (`committed: []`). Baca dengan `obj[key] ?? 0`, jangan `Object.keys` tanpa cek.
+- Tanggal → string ISO 8601. Format dengan `src/lib/format.ts` (zona Asia/Jakarta).
+- Bila halaman Next butuh data tambahan yang tidak dipakai Blade (mis. grafik
+  mini), tambahkan di controller **hanya** saat
+  `NextFrontendResponses::wantsNext($request)`, supaya Blade tidak berubah.
+  Contoh: `trends` di `ProductController::index`.
+- Cek bentuk data sebenarnya:
+  `curl -s -b /tmp/cj -H "X-Paketpas-Client: next" http://127.0.0.1:8000/admin/...`
+  (server dev dan cookie login admin sudah ada; data contoh sedikit).
+
+## Struktur halaman (gaya nomor 5)
+
+Gunakan komponen yang ada; jangan membuat gaya baru.
+
+- `PageHeader` (judul + satu baris ringkasan + tombol aksi kanan).
+- `StatGrid`/`StatCard` untuk angka ringkasan.
+- `Card` berisi: `FilterChips` (pilihan cepat), `Toolbar` + `SearchInput` +
+  `Select`, lalu `DataTable`, lalu `Pagination`.
+- `DataTable`: kolom `primary` jadi judul kartu di HP, `hideOnMobile` untuk
+  kolom sekunder, `sortKey` untuk urut (`?sort=&dir=` ke Laravel),
+  `selectable` untuk aksi massal, `onRowClick` + `activeKey` untuk panel.
+- Klik baris membuka **`Sheet`** (panel kanan; layar penuh di HP) berisi
+  detail, dengan tombol perbesar ke halaman detail penuh. Baris yang dibuka
+  disimpan di `?buka=<id>` (`useQueryState().open`). Isi detail dibuat sebagai
+  satu komponen yang dipakai di sheet dan di halaman detail (lihat
+  `ProductDetail`).
+- Grafik: `Sparkline`, `StockBar`, `MeterRow`, `AreaTrend`, `Bars`
+  (`src/components/ui/charts.tsx`).
+- Lain-lain: `Badge` + `toneForStatus`, `Tabs`, `Modal`, `useConfirm()`
+  (ganti `confirm-delete`), `DropdownMenu`, `EmptyState`, `ErrorState`,
+  `Alert`, `Skeleton`, `DescriptionList`, `Field` + `Input`/`Select`/`Textarea`/`Checkbox`.
+- Ikon hanya dari `@/components/icons` (`Icons.x`). Lucide v1 mengganti
+  beberapa nama; tambahkan ikon baru hanya lewat koordinator.
+- Izin: `useSession().can("x.y")` dan `<Can ability="x.y">`, sama dengan `@can`.
+- Komponen khusus satu area taruh di `src/components/<area>/`. Komponen domain
+  bersama: `src/components/domain/` (mis. `ProductThumb`, `Sku`, `StockStatusBadge`).
+
+## Data dan aksi
+
+- Baca: `useAdminPage<T>("/admin/x", query)` → `{data, isLoading, error, refetch}`.
+  `T` = bentuk variabel view. Tulis interface TypeScript untuk `T`.
+- Filter disimpan di alamat: `const { query, get, update, id, open } = useQueryState();`
+  `update({search})` mengganti alamat dan halaman kembali ke 1.
+- Kirim: `const action = useAdminAction();`
+  `action.mutate({ method: "POST", path: "/admin/x", body })`. Setelah sukses:
+  flash ditampilkan, data dimuat ulang, dan redirect Laravel diikuti
+  (`/admin/x/5` → `/app/x/detail?id=5`). `followRedirect: false` bila tetap di halaman.
+- Form: `useForm(initial)`; pada `onError`, `form.setErrors(error.errors)` bila
+  `error.isValidation`. Galat array `items.0.qty` bisa dibaca `form.error("items")`.
+  Nama field **harus sama** dengan form Blade (cek FormRequest/validate).
+  Unggah berkas: kirim `toFormData(values)` (PUT/PATCH otomatis jadi POST + `_method`).
+- Tautan antarhalaman: `<Link href={linkHref("/admin/x/5")}>` (next/link
+  menambah `/app`). Untuk alamat yang datang dari Laravel, selalu lewat `linkHref`.
+- Halaman yang dulu Alpine + `resources/js/*.js` (scan, kalkulasi baris):
+  baca JS-nya dan pindahkan perilakunya ke React. Pemindai barcode bekerja
+  seperti keyboard (ketik cepat + Enter): input fokus otomatis, kembalikan
+  fokus setelah tiap scan, bunyi/umpan balik bila Blade punya.
+
+## Responsif dan aksesibilitas
+
+- Wajib nyaman di HP 360 px: tidak ada gulir samping kecuali di tabel lebar,
+  tombol utama tetap terlihat, sheet jadi layar penuh, form satu kolom.
+- Setiap kontrol punya label (`Field` atau `aria-label`); tombol ikon punya
+  `aria-label`; warna bukan satu-satunya penanda status (badge berteks).
+- Teks dalam Bahasa Indonesia, sama artinya dengan Blade. Tanpa tanda pisah panjang.
+
+## Tes (wajib untuk setiap halaman)
+
+1. **Laravel** `tests/Feature/Frontend/<Area>PagesTest.php`: untuk setiap
+   halaman, buat data minimal, panggil rute dengan header
+   `X-Paketpas-Client: next`, pastikan 200 JSON, `view` benar, dan kunci yang
+   dibaca React ada (`assertJsonStructure`). Tambah tes izin (403 tanpa izin)
+   dan tenant (data tenant lain tidak muncul) bila halaman punya data sendiri.
+   Ikuti pola `tests/Feature/Frontend/FrontendAdapterTest.php`.
+2. **Vitest** `src/app/<area>/__tests__/*.test.tsx`: render halaman dengan
+   `mockApi` + `renderPage` (`src/test/render.tsx`), pastikan isi tampil,
+   filter terkirim, aksi utama mengirim method/path/body yang benar, dan izin
+   menyembunyikan tombol. Contoh: `src/app/products/__tests__/products-page.test.tsx`.
+
+Perintah (jalankan dari folder masing-masing):
+
+```bash
+cd frontend && npx tsc --noEmit && npx eslint src/app/<area> src/components/<area> && npx vitest run src/app/<area>
+cd .. && php artisan test tests/Feature/Frontend/<Area>PagesTest.php
+```
+
+Jangan menjalankan `next build` / `npm run build` (folder `.next` dipakai
+bersama). Jangan menambah paket npm/composer.
+
+## Audit setiap halaman sebelum dianggap selesai
+
+Bandingkan dengan Blade baris demi baris:
+- [ ] Semua data, kolom, angka ringkasan, filter, urutan, paginasi ada.
+- [ ] Semua tombol/aksi ada dengan izin yang sama (`@can`), termasuk hapus, setujui, posting, batal.
+- [ ] Pesan kosong, galat validasi per field, dan pesan flash tampil.
+- [ ] Tidak ada kolom biaya/laba yang dipakai tanpa cek ada/tidaknya.
+- [ ] Tampilan HP (kartu) dan desktop (tabel) sama-sama lengkap.
+- [ ] Tes Laravel dan vitest lulus; tsc dan eslint bersih untuk berkas sendiri.

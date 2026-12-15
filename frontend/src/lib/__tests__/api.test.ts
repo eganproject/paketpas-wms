@@ -47,7 +47,7 @@ describe("request", () => {
 
   it("422 menjadi ApiError dengan daftar kesalahan", async () => {
     fetchMock.mockResolvedValueOnce(json(422, { message: "Data belum benar.", errors: { name: ["Nama wajib diisi."] } }));
-    const error = await request("POST", "/admin/products", {}).catch((e) => e);
+    const error = (await request("POST", "/admin/products", {}).catch((e: unknown) => e)) as ApiError;
     expect(error).toBeInstanceOf(ApiError);
     expect(error.isValidation).toBe(true);
     expect(error.errors.name[0]).toBe("Nama wajib diisi.");
@@ -55,7 +55,7 @@ describe("request", () => {
 
   it("423 ditandai sebagai mode baca saja", async () => {
     fetchMock.mockResolvedValueOnce(json(423, { message: "Langganan berakhir.", read_only: true }));
-    const error = await request("POST", "/admin/products", {}).catch((e) => e);
+    const error = (await request("POST", "/admin/products", {}).catch((e: unknown) => e)) as ApiError;
     expect(error.isReadOnly).toBe(true);
   });
 });
