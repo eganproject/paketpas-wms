@@ -33,6 +33,9 @@ class ResetData extends Command
         'app_settings',
         'stock_api_allowed_ips',
         'mobile_app_releases',
+        // Toko marketplace yang sudah dihubungkan (token-nya). Listing,
+        // pesanan, dan riwayat sinkron ikut dikosongkan lalu ditarik ulang.
+        'channel_accounts',
     ];
 
     public function handle(): int

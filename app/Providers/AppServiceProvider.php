@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Channels\ChannelRegistry;
+use App\Channels\ChannelStockNotifier;
 use App\Models\MobileToken;
 use App\Models\Product;
 use App\Models\User;
@@ -25,6 +27,7 @@ class AppServiceProvider extends ServiceProvider
     {
         // Satu konteks tenant per aplikasi (per request / per perintah konsol).
         $this->app->singleton(TenantContext::class);
+        $this->app->singleton(ChannelRegistry::class);
     }
 
     /**
@@ -44,7 +47,15 @@ class AppServiceProvider extends ServiceProvider
         // supaya alamat publik ini tidak bisa dibanjiri.
         RateLimiter::for('iclock', fn (Request $request) => Limit::perMinute(120)->by($request->ip()));
 
+        // Webhook marketplace: dibatasi per IP; marketplace mengirim beruntun saat ramai.
+        RateLimiter::for('channel-webhooks', fn (Request $request) => Limit::perMinute(600)->by($request->ip()));
+
         Product::saved(fn (Product $product) => StockApiSyncService::sync($product));
+        Product::saved(function (Product $product) {
+            if ($product->wasChanged(['stock', 'is_active']) || $product->wasRecentlyCreated) {
+                app(ChannelStockNotifier::class)->productsChanged([$product->id]);
+            }
+        });
         Product::deleting(fn (Product $product) => StockApiSyncService::markDeleted($product));
     }
 

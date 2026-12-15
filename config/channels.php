@@ -1,0 +1,51 @@
+<?php
+
+/*
+ * Lapisan channel bersama (marketplace). Lihat docs/CHANNELS.md.
+ *
+ * Kunci aplikasi marketplace (partner key Shopee, app secret TikTok) adalah
+ * milik platform Paketpas, bukan milik klien, jadi tempatnya di .env (tahap 3).
+ * Token per toko milik klien disimpan terenkripsi di channel_accounts.
+ */
+return [
+    // channel => kelas driver (App\Channels\Contracts\ChannelDriver).
+    // Dikosongkan sampai driver tahap 3 siap; channel yang tidak terdaftar
+    // tidak bisa dihubungkan dan webhooknya dijawab 404.
+    'drivers' => [
+        // 'shopee' => App\Channels\Drivers\ShopeeDriver::class,
+        // 'tiktok_shop' => App\Channels\Drivers\TiktokShopDriver::class,
+    ],
+
+    // Webhook dulu, polling hanya jaring pengaman. Optima menarik pesanan
+    // tiap 5 menit dan mengirim SEMUA stok tiap 30 menit; Shopee lalu
+    // menandai "abnormal API behavior" (14 Des 2026). Di sini:
+    'polling' => [
+        // Toko yang webhooknya hidup (ada push dalam 30 menit terakhir).
+        'orders_minutes_with_webhook' => (int) env('CHANNEL_POLL_WITH_WEBHOOK_MINUTES', 30),
+        // Toko tanpa webhook yang terlihat hidup.
+        'orders_minutes_without_webhook' => (int) env('CHANNEL_POLL_WITHOUT_WEBHOOK_MINUTES', 10),
+        'webhook_alive_minutes' => 30,
+        // Tarikan pertama mundur sejauh ini; tarikan berikutnya tumpang tindih
+        // beberapa menit supaya pesanan di batas waktu tidak terlewat.
+        'initial_days' => 3,
+        'overlap_minutes' => 5,
+        // Batas halaman per jalan; sisanya dilanjutkan jalan berikutnya.
+        'max_pages' => 20,
+    ],
+
+    'stock' => [
+        // Hanya SKU yang angkanya berubah yang dikirim. Kirim ulang semua
+        // SKU (rekonsiliasi) paling sering sekali sehari.
+        'full_push_hours' => (int) env('CHANNEL_FULL_STOCK_PUSH_HOURS', 24),
+        // Perubahan beruntun dikumpulkan dulu sebelum dikirim.
+        'debounce_seconds' => (int) env('CHANNEL_STOCK_DEBOUNCE_SECONDS', 30),
+    ],
+
+    'backoff' => [
+        'base_seconds' => 60,
+        'max_seconds' => 3600,
+    ],
+
+    // Riwayat sinkron, catatan stok, dan webhook dihapus setelah sekian hari.
+    'retention_days' => 30,
+];

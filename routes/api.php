@@ -80,3 +80,12 @@ Route::prefix('mobile')
             Route::get('/absen/riwayat', [MobileAttendanceController::class, 'history'])->name('absen.history');
         });
     });
+
+/*
+ * Webhook marketplace (Shopee, TikTok Shop, ...). Tanpa login; keaslian
+ * dari tanda tangan marketplace, tenant dari toko pengirim.
+ */
+Route::post('/webhooks/channels/{channel}', \App\Http\Controllers\Api\ChannelWebhookController::class)
+    ->where('channel', '[a-z_]+')
+    ->middleware('throttle:channel-webhooks')
+    ->name('channels.webhook');
