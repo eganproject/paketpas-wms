@@ -24,6 +24,8 @@ use Illuminate\Support\Str;
  */
 class TiktokShopConnectController extends Controller implements HasMiddleware
 {
+    use RedirectsConnectErrors;
+
     private const SESSION_KEY = 'channels.tiktok_shop.connect';
 
     public static function middleware(): array
@@ -35,7 +37,11 @@ class TiktokShopConnectController extends Controller implements HasMiddleware
     {
         // Klien yang ditangguhkan hanya-baca: tidak boleh menambah toko.
         if (app(BillingState::class)->isReadOnly(TenantContext::current()->id())) {
-            return redirect()->route('admin.dashboard')->with('error', TenantReadOnly::MESSAGE);
+            return $this->connectFailed($request, TenantReadOnly::MESSAGE);
+        }
+
+        if ($missing = $this->credentialsMissing($request, 'tiktok_shop', 'TikTok Shop')) {
+            return $missing;
         }
 
         $state = Str::random(40);
@@ -49,7 +55,7 @@ class TiktokShopConnectController extends Controller implements HasMiddleware
         try {
             return redirect()->away($connector->authorizationUrl($state));
         } catch (ChannelException $e) {
-            return redirect()->route('admin.dashboard')->with('error', SecretRedactor::message($e));
+            return $this->connectFailed($request, SecretRedactor::message($e));
         }
     }
 
@@ -57,7 +63,7 @@ class TiktokShopConnectController extends Controller implements HasMiddleware
     {
         // Klien yang ditangguhkan hanya-baca: tidak boleh menambah toko.
         if (app(BillingState::class)->isReadOnly(TenantContext::current()->id())) {
-            return redirect()->route('admin.dashboard')->with('error', TenantReadOnly::MESSAGE);
+            return $this->connectFailed($request, TenantReadOnly::MESSAGE);
         }
 
         $pending = $request->session()->pull(self::SESSION_KEY);
@@ -67,19 +73,19 @@ class TiktokShopConnectController extends Controller implements HasMiddleware
             || ! hash_equals((string) ($pending['state'] ?? ''), hash('sha256', $state))
             || (int) ($pending['expires_at'] ?? 0) < now()->getTimestamp()
             || (int) ($pending['tenant_id'] ?? 0) !== TenantContext::current()->require()) {
-            return redirect()->route('admin.dashboard')->with('error', 'Tautan otorisasi TikTok Shop tidak sah atau sudah kedaluwarsa. Ulangi hubungkan toko.');
+            return $this->connectFailed($request, 'Tautan otorisasi TikTok Shop tidak sah atau sudah kedaluwarsa. Ulangi hubungkan toko.');
         }
 
         $code = (string) $request->query('code', '');
 
         if ($code === '') {
-            return redirect()->route('admin.dashboard')->with('error', 'Otorisasi TikTok Shop dibatalkan.');
+            return $this->connectFailed($request, 'Otorisasi TikTok Shop dibatalkan.');
         }
 
         try {
             $result = $connector->connect($code);
         } catch (ChannelException $e) {
-            return redirect()->route('admin.dashboard')->with('error', 'Gagal menghubungkan toko TikTok Shop: '.SecretRedactor::message($e));
+            return $this->connectFailed($request, 'Gagal menghubungkan toko TikTok Shop: '.SecretRedactor::message($e));
         }
 
         $names = collect($result['connected'])->pluck('name')->implode(', ');
@@ -89,7 +95,11 @@ class TiktokShopConnectController extends Controller implements HasMiddleware
             $message .= ' Toko '.implode(', ', $result['rejected']).' sudah terhubung ke akun Paketpas lain dan dilewati.';
         }
 
+        if ($result['connected'] === []) {
+            return $this->connectFailed($request, $message);
+        }
+
         return redirect()->route($request->user()->can('channels.view') ? 'admin.channels.index' : 'admin.dashboard')
-            ->with($result['connected'] === [] ? 'error' : 'success', $message);
+            ->with('success', $message);
     }
 }

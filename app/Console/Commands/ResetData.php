@@ -45,6 +45,9 @@ class ResetData extends Command
         // Toko marketplace yang sudah dihubungkan (token-nya). Listing,
         // pesanan, dan riwayat sinkron ikut dikosongkan lalu ditarik ulang.
         'channel_accounts',
+        // Kunci app partner Shopee/TikTok milik platform, bukan data klien.
+        'platform_settings',
+        'platform_setting_changes',
     ];
 
     public function handle(): int

@@ -85,8 +85,8 @@ class ShopeeConnectTest extends TestCase
 
         $this->actingAs($this->adminA)
             ->get(route('admin.channels.shopee.callback', ['state' => 'tebakan', 'code' => 'kode', 'shop_id' => '700001']))
-            ->assertRedirect(route('admin.dashboard'))
-            ->assertSessionHas('error');
+            ->assertRedirect(route('admin.channels.index'))
+            ->assertSessionHas('channel_error');
 
         $this->assertSame([], $this->shopeeCalls('/api/v2/auth/token/get'));
         $this->assertSame(0, DB::table('channel_accounts')->count());
@@ -98,11 +98,11 @@ class ShopeeConnectTest extends TestCase
         $params = ['state' => $state, 'code' => 'kode', 'shop_id' => '700001'];
 
         $this->actingAs($this->adminA)->get(route('admin.channels.shopee.callback', $params))->assertSessionHas('success');
-        $this->actingAs($this->adminA)->get(route('admin.channels.shopee.callback', $params))->assertSessionHas('error');
+        $this->actingAs($this->adminA)->get(route('admin.channels.shopee.callback', $params))->assertSessionHas('channel_error');
 
         $state = $this->start($this->adminA);
         $this->travel(16)->minutes();
-        $this->actingAs($this->adminA)->get(route('admin.channels.shopee.callback', ['state' => $state] + $params))->assertSessionHas('error');
+        $this->actingAs($this->adminA)->get(route('admin.channels.shopee.callback', ['state' => $state] + $params))->assertSessionHas('channel_error');
 
         $this->assertCount(1, $this->shopeeCalls('/api/v2/auth/token/get'));
     }
@@ -114,7 +114,7 @@ class ShopeeConnectTest extends TestCase
 
         $this->actingAs($this->adminA)
             ->get(route('admin.channels.shopee.callback', ['state' => $state, 'code' => 'kode', 'shop_id' => '700002']))
-            ->assertSessionHas('error');
+            ->assertSessionHas('channel_error');
 
         $this->assertSame(1, DB::table('channel_accounts')->where('external_shop_id', '700002')->count());
         $this->assertSame($this->tenantB->id, (int) DB::table('channel_accounts')->where('external_shop_id', '700002')->value('tenant_id'));

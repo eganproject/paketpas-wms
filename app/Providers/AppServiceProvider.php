@@ -8,6 +8,7 @@ use App\Models\MobileToken;
 use App\Models\Product;
 use App\Models\ProductBundleItem;
 use App\Models\User;
+use App\Platform\MarketplaceCredentials;
 use App\Services\StockApiSyncService;
 use App\Tenancy\TenantAgnosticUserProvider;
 use App\Tenancy\TenantContext;
@@ -29,6 +30,8 @@ class AppServiceProvider extends ServiceProvider
         // Satu konteks tenant per aplikasi (per request / per perintah konsol).
         $this->app->singleton(TenantContext::class);
         $this->app->singleton(ChannelRegistry::class);
+        // Kunci marketplace dibaca sekali per permintaan / per pekerjaan antrean.
+        $this->app->scoped(MarketplaceCredentials::class);
     }
 
     /**

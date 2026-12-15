@@ -71,7 +71,7 @@ class TiktokShopClientTest extends TestCase
             $this->client->request('GET', '/order/orders', 'T', 'C');
             $this->fail('Harus gagal');
         } catch (ChannelPermanentError $e) {
-            $this->assertStringContainsString('TIKTOK_SHOP_APP_SECRET', $e->getMessage());
+            $this->assertStringContainsString('Kunci Marketplace', $e->getMessage());
         }
 
         $this->assertSame([], $this->tiktokCalls());

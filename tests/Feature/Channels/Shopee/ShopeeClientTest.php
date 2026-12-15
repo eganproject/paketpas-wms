@@ -80,7 +80,7 @@ class ShopeeClientTest extends TestCase
             $this->client->shopGet('700001', 'AT', '/api/v2/shop/get_shop_info');
             $this->fail('Seharusnya gagal.');
         } catch (ChannelPermanentError $e) {
-            $this->assertStringContainsString('SHOPEE_PARTNER_KEY', $e->getMessage());
+            $this->assertStringContainsString('Kunci Marketplace', $e->getMessage());
         }
 
         $this->assertSame([], $this->shopeeCalls());

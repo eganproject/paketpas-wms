@@ -33,6 +33,7 @@ use App\Http\Controllers\Admin\OwnerReportController;
 use App\Http\Controllers\Admin\PackingListController;
 use App\Http\Controllers\Admin\PermissionController;
 use App\Http\Controllers\Admin\Platform\BillingController as PlatformBillingController;
+use App\Http\Controllers\Admin\Platform\MarketplaceCredentialController as PlatformMarketplaceCredentialController;
 use App\Http\Controllers\Admin\Platform\PlanController as PlatformPlanController;
 use App\Http\Controllers\Admin\Platform\TenantController as PlatformTenantController;
 use App\Http\Controllers\Admin\PoDeadlineController;
@@ -274,6 +275,10 @@ Route::middleware('auth')
         Route::post('platform/billing/invoices/{invoice}/record', [PlatformBillingController::class, 'recordPayment'])->whereNumber('invoice')->name('platform.billing.invoices.record');
         Route::post('platform/billing/invoices/{invoice}/void', [PlatformBillingController::class, 'voidInvoice'])->whereNumber('invoice')->name('platform.billing.invoices.void');
         Route::get('platform/billing/invoices/{invoice}/pdf', [PlatformBillingController::class, 'invoicePdf'])->whereNumber('invoice')->name('platform.billing.invoices.pdf');
+
+        Route::get('platform/marketplace-credentials', [PlatformMarketplaceCredentialController::class, 'index'])->name('platform.marketplace-credentials.index');
+        Route::put('platform/marketplace-credentials/{channel}', [PlatformMarketplaceCredentialController::class, 'update'])
+            ->whereIn('channel', ['shopee', 'tiktok_shop'])->name('platform.marketplace-credentials.update');
 
         // Langganan milik klien sendiri
         Route::get('billing', [BillingController::class, 'index'])->name('billing.index');

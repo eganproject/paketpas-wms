@@ -3,11 +3,40 @@
                       subtitle="Toko Shopee/TikTok Shop yang terhubung ke akun ini, beserta pengaturan sinkronnya.">
         @can('channels.connect')
             <x-slot:actions>
-                <x-ui.button :href="route('admin.channels.shopee.connect')" icon="plus">Hubungkan toko Shopee</x-ui.button>
-                <x-ui.button :href="route('admin.channels.tiktok_shop.connect')" icon="plus" variant="secondary">Hubungkan toko TikTok Shop</x-ui.button>
+                <x-ui.button :href="route('admin.channels.shopee.connect')" icon="plus" data-connect="shopee">Hubungkan toko Shopee</x-ui.button>
+                <x-ui.button :href="route('admin.channels.tiktok_shop.connect')" icon="plus" variant="secondary" data-connect="tiktok_shop">Hubungkan toko TikTok Shop</x-ui.button>
             </x-slot:actions>
         @endcan
     </x-ui.page-header>
+
+    @if (session('channel_error'))
+        <div class="mb-5 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800" role="alert" data-connect-error>
+            <p class="font-semibold">Toko belum terhubung</p>
+            <p class="mt-1 text-xs leading-5">{{ session('channel_error') }}</p>
+        </div>
+    @endif
+
+    @can('channels.connect')
+        @php
+            $titles = ['shopee' => 'Shopee', 'tiktok_shop' => 'TikTok Shop'];
+            $notReady = array_filter($missingCredentials);
+        @endphp
+        @if ($notReady !== [])
+            <div class="mb-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" data-credentials-missing>
+                @foreach ($notReady as $channel => $missing)
+                    <p @class(['mt-2' => ! $loop->first])>
+                        <span class="font-semibold">Hubungkan toko {{ $titles[$channel] }} belum bisa dipakai.</span>
+                        @can('platform.marketplace')
+                            Kunci aplikasi yang belum diisi: {{ implode(', ', $missing) }}.
+                            <a href="{{ route('admin.platform.marketplace-credentials.index') }}" class="font-semibold underline">Isi di Kunci Marketplace</a>.
+                        @else
+                            Admin Paketpas belum mengisi kunci aplikasi {{ $titles[$channel] }}. Hubungi admin Paketpas.
+                        @endcan
+                    </p>
+                @endforeach
+            </div>
+        @endif
+    @endcan
 
     @unless ($syncEnabled)
         <div class="mb-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" data-sync-disabled>
