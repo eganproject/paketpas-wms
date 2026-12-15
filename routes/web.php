@@ -1,6 +1,11 @@
 <?php
 
 use App\Http\Controllers\Admin\ApprovalController;
+use App\Http\Controllers\Admin\Channels\ChannelAccountController;
+use App\Http\Controllers\Admin\Channels\ChannelListingController;
+use App\Http\Controllers\Admin\Channels\ChannelReturnController;
+use App\Http\Controllers\Admin\Channels\ChannelSyncLogController;
+use App\Http\Controllers\Admin\Channels\ShopeeConnectController;
 use App\Http\Controllers\Admin\JobPositionController;
 use App\Http\Controllers\Admin\CourierReportController;
 use App\Http\Controllers\Admin\DailyWaybillReportController;
@@ -246,6 +251,21 @@ Route::middleware('auth')
         Route::post('platform/tenants', [PlatformTenantController::class, 'store'])->name('platform.tenants.store');
         Route::put('platform/tenants/{tenant}', [PlatformTenantController::class, 'update'])->name('platform.tenants.update');
         Route::post('platform/tenants/{tenant}/stock-api-token', [PlatformTenantController::class, 'rotateStockApiToken'])->name('platform.tenants.stock-api-token');
+
+        // Hubungkan toko marketplace (otorisasi di situs marketplace).
+        Route::get('channels/shopee/connect', [ShopeeConnectController::class, 'redirect'])->name('channels.shopee.connect');
+        Route::get('channels/shopee/callback', [ShopeeConnectController::class, 'callback'])->name('channels.shopee.callback');
+
+        // Toko marketplace klien: daftar, pemetaan SKU, retur, riwayat sinkron.
+        Route::get('channels', [ChannelAccountController::class, 'index'])->name('channels.index');
+        Route::put('channels/{account}', [ChannelAccountController::class, 'update'])->whereNumber('account')->name('channels.update');
+        Route::get('channels/listings', [ChannelListingController::class, 'index'])->name('channels.listings.index');
+        Route::post('channels/listings/auto-match', [ChannelListingController::class, 'autoMatch'])->name('channels.listings.auto-match');
+        Route::put('channels/listings/{listing}', [ChannelListingController::class, 'update'])->name('channels.listings.update');
+        Route::delete('channels/listings/{listing}/manual', [ChannelListingController::class, 'reset'])->name('channels.listings.reset');
+        Route::get('channels/returns', [ChannelReturnController::class, 'index'])->name('channels.returns.index');
+        Route::post('channels/returns/retry', [ChannelReturnController::class, 'retry'])->name('channels.returns.retry');
+        Route::get('channels/logs', [ChannelSyncLogController::class, 'index'])->name('channels.logs.index');
 
         Route::get('stock-api-access', [StockApiAllowedIpController::class, 'index'])->name('stock-api-access.index');
         Route::post('stock-api-access', [StockApiAllowedIpController::class, 'store'])->name('stock-api-access.store');

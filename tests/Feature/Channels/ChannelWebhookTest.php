@@ -92,7 +92,7 @@ class ChannelWebhookTest extends TestCase
 
     public function test_unregistered_channel_is_404(): void
     {
-        $this->push(['shop_id' => 'SHOP-A', 'type' => 'order'], channel: 'shopee')->assertNotFound();
+        $this->push(['shop_id' => 'SHOP-A', 'type' => 'order'], channel: 'lazada')->assertNotFound();
     }
 
     public function test_non_order_events_are_stored_and_marked_ignored(): void

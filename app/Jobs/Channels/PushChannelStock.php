@@ -56,7 +56,11 @@ class PushChannelStock extends ChannelAccountJob implements ShouldBeUnique
 
             $desired = $calculator->forListings($account, $listings);
             $changed = $listings->filter(fn (ChannelListing $l) => isset($desired[$l->id])
-                && ($this->full || $l->stock_pushed === null || $l->stock_pushed !== $desired[$l->id]));
+                && ($this->full || $l->stock_pushed === null || $l->stock_pushed !== $desired[$l->id]))
+                // Varian satu produk berdekatan: driver yang mengirim per
+                // produk (Shopee) jadi butuh panggilan sesedikit mungkin.
+                ->sortBy(fn (ChannelListing $l) => $l->external_product_id."\0".$l->external_variant_id)
+                ->values();
 
             if ($changed->isEmpty()) {
                 $this->touch($account);

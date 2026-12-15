@@ -65,7 +65,60 @@ class ListingSynchronizer
             ->update(['removed_at' => now()]);
     }
 
-    /** Pasangkan manual (dari layar pemetaan SKU, tahap 3). */
+    /**
+     * Cocokkan ulang listing yang tidak dipasangkan manual dengan SKU
+     * internal (mis. setelah barang baru didaftarkan). Tanpa memanggil
+     * marketplace. Mengembalikan jumlah listing yang pasangannya berubah.
+     */
+    public function autoMatch(?ChannelAccount $account = null): int
+    {
+        $changed = 0;
+
+        ChannelListing::query()
+            ->when($account, fn ($q) => $q->where('channel_account_id', $account->id))
+            ->where(fn ($q) => $q->whereNull('match_type')->orWhere('match_type', '!=', ChannelListing::MATCH_MANUAL))
+            ->whereNull('removed_at')
+            ->chunkById(500, function ($listings) use (&$changed) {
+                $products = Product::query()
+                    ->whereIn('sku', $listings->pluck('external_sku')->filter()->unique()->values())
+                    ->pluck('id', 'sku');
+
+                foreach ($listings as $listing) {
+                    $productId = $listing->external_sku ? $products->get($listing->external_sku) : null;
+
+                    if ($listing->product_id === $productId) {
+                        continue;
+                    }
+
+                    $listing->forceFill([
+                        'product_id' => $productId,
+                        'match_type' => $productId === null ? null : ChannelListing::MATCH_AUTO,
+                        'stock_pushed' => null,
+                    ])->save();
+                    $changed++;
+                }
+            });
+
+        return $changed;
+    }
+
+    /** Lepas pasangan manual: listing kembali dicocokkan otomatis lewat SKU. */
+    public function resetToAuto(ChannelListing $listing): ChannelListing
+    {
+        $productId = $listing->external_sku
+            ? Product::query()->where('sku', $listing->external_sku)->value('id')
+            : null;
+
+        $listing->forceFill([
+            'product_id' => $productId,
+            'match_type' => $productId === null ? null : ChannelListing::MATCH_AUTO,
+            'stock_pushed' => null,
+        ])->save();
+
+        return $listing;
+    }
+
+    /** Pasangkan manual (dari layar pemetaan SKU). */
     public function mapManually(ChannelListing $listing, ?Product $product): ChannelListing
     {
         $listing->forceFill([

@@ -24,7 +24,7 @@ final class TenantTables
         'job_positions', 'work_shifts', 'holidays', 'employees',
         'attendance_locations', 'attendance_devices', 'attendance_punches', 'attendance_leaves',
         'channel_accounts', 'channel_listings', 'channel_orders', 'channel_order_items',
-        'channel_stock_syncs', 'channel_sync_runs', 'channel_webhook_events',
+        'channel_stock_syncs', 'channel_sync_runs', 'channel_webhook_events', 'channel_returns',
     ];
 
     /** Tabel global yang sengaja TIDAK dipisah per tenant. */

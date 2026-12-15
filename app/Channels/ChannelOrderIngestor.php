@@ -45,8 +45,10 @@ class ChannelOrderIngestor
                 'subtotal_amount' => $data->subtotalAmount,
                 'shipping_fee' => $data->shippingFee,
                 'total_amount' => $data->totalAmount,
-                'courier' => $data->courier,
-                'tracking_number' => $data->trackingNumber,
+                // Tarikan daftar pesanan tidak selalu membawa resi/kurir:
+                // nilai yang sudah ada jangan dihapus.
+                'courier' => $data->courier ?? $order->courier,
+                'tracking_number' => $data->trackingNumber ?? $order->tracking_number,
                 'ordered_at' => $data->orderedAt,
                 'paid_at' => $data->paidAt,
                 'ship_by_at' => $data->shipByAt,

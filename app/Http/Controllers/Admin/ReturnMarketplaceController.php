@@ -72,6 +72,12 @@ class ReturnMarketplaceController extends Controller implements HasMiddleware
 
         $order = $this->resolver->resolve($code);
 
+        // Retur marketplace yang dokumennya sudah disiapkan dari API toko
+        // (resi paket retur pembeli, bukan resi kirim): langsung dibuka.
+        if (! $order && ($prepared = $this->preparedDocument($code))) {
+            return response()->json(['found' => true] + $this->payload($prepared, $prepared->reference));
+        }
+
         // Resi yang belum pernah diimport bukan kegagalan: isinya diinput
         // sendiri oleh operator lewat mode manual.
         if (! $order) {
@@ -152,6 +158,39 @@ class ReturnMarketplaceController extends Controller implements HasMiddleware
             'found' => true,
             'scanned' => $this->scannedInfo($product, $quantity),
         ] + $this->payload($return, null));
+    }
+
+    /**
+     * Dokumen retur marketplace yang disiapkan otomatis dari retur toko
+     * (App\Channels\ChannelReturnLinker). Scan di stasiun ini sekaligus
+     * menjadi verifikasi resinya.
+     */
+    protected function preparedDocument(string $code): ?ReturnReceipt
+    {
+        $normalized = strtoupper((string) preg_replace('/\s+/', '', $code));
+
+        $return = ReturnReceipt::with('items.product')
+            ->where('type', ReturnReceipt::TYPE_MARKETPLACE)
+            ->where(fn ($q) => $q->where('tracking_number', trim($code))
+                ->orWhereRaw('UPPER(tracking_number) = ?', [$normalized]))
+            ->latest('id')
+            ->first();
+
+        if (! $return) {
+            return null;
+        }
+
+        if (! $return->isEditable()) {
+            throw ValidationException::withMessages([
+                'code' => "Resi ini sudah diproses pada dokumen retur {$return->code}.",
+            ]);
+        }
+
+        if (! $return->resi_verified_at) {
+            $return->update(['resi_verified_at' => now()]);
+        }
+
+        return $return;
     }
 
     protected function guardTrackingFree(?string $tracking): void
