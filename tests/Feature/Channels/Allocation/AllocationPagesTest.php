@@ -38,6 +38,8 @@ class AllocationPagesTest extends TestCase
     {
         parent::setUp();
         $this->setUpFakeChannel();
+        // Kirim stok & tarik dana hanya jalan bila saklar utama menyala.
+        config(['channels.sync_enabled' => true]);
         $this->seed(RolePermissionSeeder::class);
 
         $this->admin = User::where('email', 'admin@paketpas.test')->firstOrFail();

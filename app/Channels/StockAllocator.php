@@ -169,7 +169,7 @@ class StockAllocator
     {
         $tenantId = TenantContext::current()->id();
 
-        if ($tenantId === null) {
+        if ($tenantId === null || ! config('channels.sync_enabled')) {
             return;
         }
 

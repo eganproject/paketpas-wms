@@ -37,6 +37,11 @@ class PullChannelOrderFinance extends ChannelAccountJob implements ShouldBeUniqu
 
     public function process(ChannelRegistry $registry): void
     {
+        // Saklar utama mati: tidak ada panggilan ke marketplace.
+        if (! config('channels.sync_enabled')) {
+            return;
+        }
+
         $this->runForAccount(function (ChannelAccount $account) use ($registry) {
             $driver = $registry->for($account->channel);
 

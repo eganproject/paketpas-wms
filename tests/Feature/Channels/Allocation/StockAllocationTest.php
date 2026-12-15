@@ -35,6 +35,8 @@ class StockAllocationTest extends TestCase
     {
         parent::setUp();
         $this->setUpFakeChannel();
+        // Kirim stok & tarik dana hanya jalan bila saklar utama menyala.
+        config(['channels.sync_enabled' => true]);
         $this->a = $this->account('SHOP-A', ['stock_push_enabled' => true]);
         $this->b = $this->account('SHOP-B', ['stock_push_enabled' => true]);
         $this->c = $this->account('SHOP-C', ['stock_push_enabled' => true]);

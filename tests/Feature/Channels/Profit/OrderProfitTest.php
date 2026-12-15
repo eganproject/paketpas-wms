@@ -31,6 +31,8 @@ class OrderProfitTest extends TestCase
     {
         parent::setUp();
         $this->setUpFakeChannel();
+        // Kirim stok & tarik dana hanya jalan bila saklar utama menyala.
+        config(['channels.sync_enabled' => true]);
         $this->shop = $this->account('SHOP-1', ['order_sync_enabled' => true]);
     }
 
@@ -130,5 +132,14 @@ class OrderProfitTest extends TestCase
 
         (new PullChannelOrderFinance(1, $this->shop->id))->handle();
         $this->assertSame(1, $this->fake->callCount('fetchOrderFinance'));
+    }
+
+    public function test_finance_job_calls_nothing_while_the_master_switch_is_off(): void
+    {
+        config(['channels.sync_enabled' => false]);
+
+        (new PullChannelOrderFinance(1, $this->shop->id))->handle();
+
+        $this->assertSame(0, $this->fake->callCount('fetchOrderFinance'));
     }
 }
