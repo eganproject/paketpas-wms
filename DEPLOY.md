@@ -374,7 +374,7 @@ Detail di `docs/BILLING.md`. Ringkasnya:
 4. Pesanan yang masuk sebelum pembaruan ini belum punya HPP per baris; laba
    pesanan itu tampil kosong.
 
-## 15. Modul per paket (Absensi & Karyawan)
+## 16. Modul per paket (Absensi & Karyawan)
 
 Detail di `docs/BILLING.md`, bagian "Modul per paket". Ringkasnya:
 
