@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin\Concerns;
 
+use App\Tenancy\TenantRule;
 use App\Models\Product;
 use App\Rules\NotABundle;
 use Illuminate\Validation\Rule;
@@ -40,7 +41,7 @@ trait ValidatesBundleRecipe
                 // Barang yang sama tidak boleh dua baris: jumlahnya per paket
                 // adalah satu angka, dan tabelnya pun unik per pasangan.
                 'distinct',
-                'exists:products,id',
+                TenantRule::exists('products'),
                 // Paket di dalam paket dilarang di sini, bukan hanya di
                 // BundleExploder — di sana ia lapis terakhir, di sini ia
                 // pesan yang bisa dibaca saat orangnya masih di formulir.

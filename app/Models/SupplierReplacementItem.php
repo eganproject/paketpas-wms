@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SupplierReplacementItem extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     public $timestamps = false;
 
     protected $fillable = ['supplier_replacement_id', 'damaged_disposal_item_id', 'product_id', 'quantity'];

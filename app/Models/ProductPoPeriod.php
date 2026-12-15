@@ -15,6 +15,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class ProductPoPeriod extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     protected $fillable = [
         'product_group_id',
         'product_id',

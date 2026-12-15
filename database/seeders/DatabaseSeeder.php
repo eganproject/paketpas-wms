@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Tenancy\TenantContext;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
@@ -13,9 +14,10 @@ class DatabaseSeeder extends Seeder
     {
         // Master barang sengaja tidak di-seed: diisi lewat menu
         // Barang & Stok, baik satu per satu maupun import Excel.
-        $this->call([
+        // Data awal milik tenant #1 (dibuat oleh migrasi tenants).
+        app(TenantContext::class)->run(1, fn () => $this->call([
             RolePermissionSeeder::class,
             SupplierSeeder::class,
-        ]);
+        ]));
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Tenancy\TenantRule;
 use App\Models\Outbound;
 use App\Models\ReturnReceipt;
 use App\Models\ReturnReceiptItem;
@@ -66,7 +67,7 @@ class StoreReturnReceiptRequest extends FormRequest
                 'nullable',
                 'string',
                 'max:100',
-                Rule::unique('return_receipts', 'tracking_number'),
+                TenantRule::unique('return_receipts', 'tracking_number'),
             ],
 
             'reference' => ['nullable', 'string', 'max:100'],
@@ -78,7 +79,7 @@ class StoreReturnReceiptRequest extends FormRequest
             'items' => [$this->resiExistsInImport() ? 'nullable' : 'required', 'array'],
             // Retur marketplace lewat scan resi memecah paketnya sendiri; yang
             // dijaga di sini adalah isian manual, yang barangnya dipilih orang.
-            'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
+            'items.*.product_id' => ['required', 'integer', TenantRule::exists('products')],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:1000000'],
             'items.*.good_quantity' => ['required', 'integer', 'min:0'],
             'items.*.damaged_quantity' => ['required', 'integer', 'min:0'],

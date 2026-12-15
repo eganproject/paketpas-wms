@@ -44,9 +44,18 @@ class AccessGuard
         return array_values(array_diff(array_map('intval', $permissionIds), $allowed));
     }
 
-    /** Hanya super admin yang boleh menyentuh akun atau role super admin. */
+    /**
+     * Hanya super admin yang boleh menyentuh akun atau role super admin.
+     * Akun admin platform hanya boleh diubah admin platform: kalau tidak,
+     * Super Admin sebuah tenant bisa mengganti sandinya lalu masuk sebagai
+     * admin platform dan melihat semua klien.
+     */
     public static function mayManage(User $actor, User $target): bool
     {
+        if ($target->isPlatformAdmin() && ! $actor->isPlatformAdmin()) {
+            return false;
+        }
+
         return $actor->isSuperAdmin() || ! $target->isSuperAdmin();
     }
 

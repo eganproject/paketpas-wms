@@ -2,12 +2,16 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Concerns\RunsAsTenant;
 use App\Models\StockApiAllowedIp;
 use Illuminate\Console\Command;
 
 class AllowStockApiIp extends Command
 {
-    protected $signature = 'stock-api:allow-ip {ip : Alamat IPv4 atau IPv6} {--label= : Keterangan sumber}';
+    use RunsAsTenant;
+
+    protected $signature = 'stock-api:allow-ip {ip : Alamat IPv4 atau IPv6} {--label= : Keterangan sumber}
+                            {--tenant= : ID tenant (klien); boleh kosong bila baru ada satu tenant}';
 
     protected $description = 'Menambahkan atau mengaktifkan IP pemanggil API stok';
 

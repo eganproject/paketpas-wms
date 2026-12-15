@@ -15,6 +15,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class OutboundBundle extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     public $timestamps = false;
 
     protected $fillable = [

@@ -15,6 +15,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class ReturnReceipt extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     use FiltersByDate, GeneratesDocumentCode, HasApprovalWorkflow;
 
     public const STATUS_DRAFT = 'draft';

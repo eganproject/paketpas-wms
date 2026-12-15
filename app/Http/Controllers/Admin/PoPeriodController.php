@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Tenancy\TenantDB;
 use App\Http\Controllers\Controller;
 use App\Models\AppSetting;
 use App\Models\Product;
@@ -219,7 +220,7 @@ class PoPeriodController extends Controller implements HasMiddleware
      */
     protected function missingOwners(): Collection
     {
-        $rows = \Illuminate\Support\Facades\DB::table('shipment_order_items')
+        $rows = TenantDB::table('shipment_order_items')
             ->join('shipment_orders', 'shipment_orders.id', '=', 'shipment_order_items.shipment_order_id')
             ->join('products', 'products.id', '=', 'shipment_order_items.product_id')
             ->whereNull('shipment_orders.shipped_at')

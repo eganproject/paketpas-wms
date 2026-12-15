@@ -11,6 +11,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class SupplierReplacement extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     protected $fillable = ['damaged_disposal_id', 'date', 'note', 'user_id'];
 
     protected function casts(): array

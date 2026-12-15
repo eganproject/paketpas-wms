@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class ShipmentImportFailure extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     public const REASON_NO_TRACKING = 'Tracking ID kosong';
 
     public const REASON_NO_SKU = 'Seller SKU kosong';

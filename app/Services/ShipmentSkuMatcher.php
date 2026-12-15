@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Tenancy\TenantDB;
 use App\Models\Product;
 use App\Models\ShipmentImport;
 use App\Models\ShipmentOrder;
@@ -191,7 +192,7 @@ class ShipmentSkuMatcher
      */
     protected function refreshImportCounters(?ShipmentOrder $order = null): void
     {
-        $pending = DB::table('shipment_order_items as soi')
+        $pending = TenantDB::table('shipment_order_items as soi')
             ->join('shipment_orders as so', 'so.id', '=', 'soi.shipment_order_id')
             ->whereNull('soi.product_id')
             ->whereNotNull('so.shipment_import_id')

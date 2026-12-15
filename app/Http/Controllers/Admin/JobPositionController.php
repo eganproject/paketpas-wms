@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Tenancy\TenantRule;
 use App\Http\Controllers\Controller;
 use App\Models\JobPosition;
 use App\Models\Role;
@@ -102,8 +103,8 @@ class JobPositionController extends Controller implements HasMiddleware
     protected function validated(Request $request, ?JobPosition $position): array
     {
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:80', Rule::unique('job_positions', 'name')->ignore($position)],
-            'role_id' => ['nullable', 'integer', Rule::exists('roles', 'id')],
+            'name' => ['required', 'string', 'max:80', TenantRule::unique('job_positions', 'name')->ignore($position)],
+            'role_id' => ['nullable', 'integer', TenantRule::exists('roles', 'id')],
             'description' => ['nullable', 'string', 'max:255'],
             'is_active' => ['boolean'],
         ], [

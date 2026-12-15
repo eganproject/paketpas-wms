@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Tenancy\TenantRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -28,10 +29,10 @@ class UpdateUserRequest extends FormRequest
                 Rule::unique('users')->ignore($this->route('user')->id),
             ],
             'phone' => ['nullable', 'string', 'max:30'],
-            'role_id' => ['required', 'integer', 'exists:roles,id'],
+            'role_id' => ['required', 'integer', TenantRule::exists('roles')],
             'password' => ['nullable', 'confirmed', Password::defaults()],
             'is_active' => ['boolean'],
-            'employee_id' => ['nullable', 'integer', \Illuminate\Validation\Rule::exists('employees', 'id')->where(
+            'employee_id' => ['nullable', 'integer', TenantRule::exists('employees', 'id')->where(
                 fn ($query) => $query->where(fn ($q) => $q->whereNull('user_id')->orWhere('user_id', $this->route('user')->id))
             )],
         ];

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Tenancy\TenantRule;
 use App\Http\Controllers\Controller;
 use App\Models\AttendanceLeave;
 use App\Models\Employee;
@@ -85,7 +86,7 @@ class AttendanceLeaveController extends Controller implements HasMiddleware
         $data['created_by'] = $request->user()->id;
 
         if ($request->hasFile('attachment')) {
-            $data['attachment_path'] = $request->file('attachment')->store(self::ATTACHMENT_DIR.'/'.now()->format('Y/m'), 'local');
+            $data['attachment_path'] = $request->file('attachment')->store(\App\Tenancy\TenantContext::current()->storageDir(self::ATTACHMENT_DIR.'/'.now()->format('Y/m')), 'local');
         }
 
         $leave = AttendanceLeave::create($data);
@@ -111,7 +112,7 @@ class AttendanceLeaveController extends Controller implements HasMiddleware
 
         if ($request->hasFile('attachment')) {
             $old = $attendanceLeave->attachment_path;
-            $data['attachment_path'] = $request->file('attachment')->store(self::ATTACHMENT_DIR.'/'.now()->format('Y/m'), 'local');
+            $data['attachment_path'] = $request->file('attachment')->store(\App\Tenancy\TenantContext::current()->storageDir(self::ATTACHMENT_DIR.'/'.now()->format('Y/m')), 'local');
         } elseif ($request->boolean('remove_attachment')) {
             $old = $attendanceLeave->attachment_path;
             $data['attachment_path'] = null;
@@ -153,7 +154,7 @@ class AttendanceLeaveController extends Controller implements HasMiddleware
     protected function validated(Request $request, ?AttendanceLeave $leave): array
     {
         $data = $request->validate([
-            'employee_id' => ['required', 'integer', Rule::exists('employees', 'id')],
+            'employee_id' => ['required', 'integer', TenantRule::exists('employees', 'id')],
             'type' => ['required', Rule::in(array_keys(AttendanceLeave::TYPES))],
             'start_date' => ['required', 'date'],
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],

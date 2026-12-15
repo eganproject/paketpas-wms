@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Tenancy\TenantRule;
 use App\Http\Requests\Admin\Concerns\RejectsBundleLines;
 use App\Models\StockAdjustment;
 use Illuminate\Foundation\Http\FormRequest;
@@ -37,7 +38,7 @@ class StoreStockAdjustmentRequest extends FormRequest
             'reason' => ['required', Rule::in(StockAdjustment::reasons())],
             'note' => ['nullable', 'string', 'max:1000'],
             'items' => ['required', 'array', 'min:1'],
-            'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
+            'items.*.product_id' => ['required', 'integer', TenantRule::exists('products')],
             'items.*.actual_quantity' => ['required', 'integer', 'min:0', 'max:1000000'],
             'items.*.note' => ['nullable', 'string', 'max:255'],
         ];

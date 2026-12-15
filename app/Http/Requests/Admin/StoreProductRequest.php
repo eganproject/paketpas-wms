@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Tenancy\TenantRule;
 use App\Http\Requests\Admin\Concerns\ValidatesBundleRecipe;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
@@ -21,8 +22,8 @@ class StoreProductRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'sku' => ['required', 'string', 'max:64', 'unique:products,sku'],
-            'barcode' => ['nullable', 'string', 'max:64', 'unique:products,barcode'],
+            'sku' => ['required', 'string', 'max:64', TenantRule::unique('products', 'sku')],
+            'barcode' => ['nullable', 'string', 'max:64', TenantRule::unique('products', 'barcode')],
             'name' => ['required', 'string', 'max:255'],
             'category' => ['nullable', 'string', 'max:100'],
             'unit' => ['required', 'string', 'max:20'],

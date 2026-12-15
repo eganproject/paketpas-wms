@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
 
@@ -10,6 +11,8 @@ use Illuminate\Support\Facades\Cache;
  */
 class AppSetting extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     /** Batas kirim pesanan Normal (bukan PO), dalam hari sejak dibayar. */
     public const NORMAL_SHIP_DAYS = 'orders.normal_ship_days';
 
@@ -46,7 +49,7 @@ class AppSetting extends Model
 
     public static function get(string $key): ?string
     {
-        return Cache::remember('app-setting.'.$key, now()->addMinutes(10), function () use ($key) {
+        return Cache::remember(TenantContext::current()->cacheKey('app-setting.'.$key), now()->addMinutes(10), function () use ($key) {
             return static::query()->whereKey($key)->value('value') ?? (self::DEFAULTS[$key] ?? null);
         });
     }
@@ -54,7 +57,7 @@ class AppSetting extends Model
     public static function put(string $key, ?string $value): void
     {
         static::query()->updateOrCreate(['key' => $key], ['value' => $value]);
-        Cache::forget('app-setting.'.$key);
+        Cache::forget(TenantContext::current()->cacheKey('app-setting.'.$key));
     }
 
     public static function normalShipDays(): int

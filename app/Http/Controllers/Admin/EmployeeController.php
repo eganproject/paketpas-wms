@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Tenancy\TenantRule;
 use App\Http\Controllers\Controller;
 use App\Models\AppSetting;
 use App\Models\Employee;
@@ -104,20 +105,20 @@ class EmployeeController extends Controller implements HasMiddleware
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
-            'job_position_id' => ['nullable', 'integer', Rule::exists('job_positions', 'id')],
+            'job_position_id' => ['nullable', 'integer', TenantRule::exists('job_positions', 'id')],
             'phone' => ['nullable', 'string', 'max:30'],
             'attendance_method' => ['required', Rule::in(array_keys(Employee::METHODS))],
             'machine_pin' => [
                 Rule::requiredIf($request->input('attendance_method') === Employee::METHOD_MACHINE),
                 'nullable', 'string', 'max:20', 'regex:/^[0-9A-Za-z]+$/',
-                Rule::unique('employees', 'machine_pin')->ignore($employee),
+                TenantRule::unique('employees', 'machine_pin')->ignore($employee),
             ],
             'user_id' => [
                 Rule::requiredIf($request->input('attendance_method') === Employee::METHOD_PHONE),
-                'nullable', 'integer', Rule::exists('users', 'id'),
-                Rule::unique('employees', 'user_id')->ignore($employee),
+                'nullable', 'integer', TenantRule::exists('users', 'id'),
+                TenantRule::unique('employees', 'user_id')->ignore($employee),
             ],
-            'work_shift_id' => ['nullable', 'integer', Rule::exists('work_shifts', 'id')],
+            'work_shift_id' => ['nullable', 'integer', TenantRule::exists('work_shifts', 'id')],
             'joined_at' => ['nullable', 'date'],
             'is_active' => ['boolean'],
         ], [

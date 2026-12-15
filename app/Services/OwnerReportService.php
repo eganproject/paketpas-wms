@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Tenancy\TenantDB;
 use App\Models\Outbound;
 use App\Models\Product;
 use App\Models\ReturnReceipt;
@@ -43,7 +44,7 @@ class OwnerReportService
      */
     protected function salesOrders(DateRange $range, array $filters = []): QueryBuilder
     {
-        return $this->constrainExpression(DB::table('shipment_orders'), self::SALE_DATE, $range)
+        return $this->constrainExpression(TenantDB::table('shipment_orders'), self::SALE_DATE, $range)
             ->when($filters['marketplace'] ?? null, fn ($q, $v) => $q->where('shipment_orders.marketplace', $v))
             ->when($filters['store'] ?? null, fn ($q, $v) => $q->where('shipment_orders.store_name', $v))
             ->where(fn ($q) => $q->whereNull('shipment_orders.cancelled_at')
@@ -52,7 +53,7 @@ class OwnerReportService
 
     protected function cancelledOrders(DateRange $range, array $filters = []): QueryBuilder
     {
-        return $this->constrainExpression(DB::table('shipment_orders'), self::SALE_DATE, $range)
+        return $this->constrainExpression(TenantDB::table('shipment_orders'), self::SALE_DATE, $range)
             ->when($filters['marketplace'] ?? null, fn ($q, $v) => $q->where('shipment_orders.marketplace', $v))
             ->when($filters['store'] ?? null, fn ($q, $v) => $q->where('shipment_orders.store_name', $v))
             ->whereNotNull('shipment_orders.cancelled_at')
@@ -184,7 +185,7 @@ class OwnerReportService
      */
     protected function manualSales(DateRange $range): Collection
     {
-        $documents = fn () => DateRange::constrain(DB::table('outbounds'), 'outbounds.posted_at', $range->from, $range->to)
+        $documents = fn () => DateRange::constrain(TenantDB::table('outbounds'), 'outbounds.posted_at', $range->from, $range->to)
             ->where('outbounds.type', Outbound::TYPE_REGULAR)
             ->where('outbounds.status', Outbound::STATUS_POSTED);
 
@@ -229,13 +230,13 @@ class OwnerReportService
      */
     public function shipping(DateRange $range, ?string $kind = null): array
     {
-        $rows = DateRange::constrain(DB::table('shipment_orders'), 'shipment_orders.ship_by', $range->from, $range->to)
+        $rows = DateRange::constrain(TenantDB::table('shipment_orders'), 'shipment_orders.ship_by', $range->from, $range->to)
             ->whereNotNull('shipment_orders.ship_by')
             ->whereNull('shipment_orders.cancelled_at')
             ->when($kind === 'po', fn ($q) => $q->where('shipment_orders.is_preorder', true))
             ->when($kind === 'normal', fn ($q) => $q->where(fn ($q) => $q->where('shipment_orders.is_preorder', false)->orWhereNull('shipment_orders.is_preorder')))
             ->leftJoinSub(
-                DB::table('outbounds')
+                TenantDB::table('outbounds')
                     ->where('status', Outbound::STATUS_POSTED)
                     ->whereNotNull('shipment_order_id')
                     ->selectRaw('shipment_order_id, MIN(posted_at) as shipped_at')
@@ -350,7 +351,7 @@ class OwnerReportService
             ->distinct()
             ->pluck('soi.product_id');
 
-        $manualSold = DateRange::constrain(DB::table('outbounds'), 'outbounds.posted_at', $range->from, $range->to)
+        $manualSold = DateRange::constrain(TenantDB::table('outbounds'), 'outbounds.posted_at', $range->from, $range->to)
             ->where('outbounds.status', Outbound::STATUS_POSTED)
             ->join('outbound_items as oi', 'oi.outbound_id', '=', 'outbounds.id')
             ->distinct()
@@ -381,7 +382,7 @@ class OwnerReportService
         $result = collect();
 
         foreach ($productIds->chunk(1000) as $chunk) {
-            $result = $result->union(DB::table('stock_movements')
+            $result = $result->union(TenantDB::table('stock_movements')
                 ->whereIn('product_id', $chunk->all())
                 ->where('type', 'out')
                 ->where('bucket', StockMovement::BUCKET_GOOD)
@@ -508,7 +509,7 @@ class OwnerReportService
      */
     public function returns(DateRange $range): array
     {
-        $receipts = fn () => DateRange::constrain(DB::table('return_receipts'), 'return_receipts.date', $range->from, $range->to)
+        $receipts = fn () => DateRange::constrain(TenantDB::table('return_receipts'), 'return_receipts.date', $range->from, $range->to)
             ->where('return_receipts.status', ReturnReceipt::STATUS_POSTED);
 
         $items = $receipts()
@@ -674,7 +675,7 @@ class OwnerReportService
      */
     public function team(DateRange $range): array
     {
-        $packed = DateRange::constrain(DB::table('outbounds'), 'outbounds.resi_verified_at', $range->from, $range->to)
+        $packed = DateRange::constrain(TenantDB::table('outbounds'), 'outbounds.resi_verified_at', $range->from, $range->to)
             ->where('outbounds.type', Outbound::TYPE_MARKETPLACE)
             ->whereNotNull('outbounds.user_id')
             ->leftJoin('outbound_items as oi', 'oi.outbound_id', '=', 'outbounds.id')
@@ -721,7 +722,7 @@ class OwnerReportService
             ];
         })->sortByDesc('packages')->values();
 
-        $daily = DateRange::constrain(DB::table('outbounds'), 'outbounds.resi_verified_at', $range->from, $range->to)
+        $daily = DateRange::constrain(TenantDB::table('outbounds'), 'outbounds.resi_verified_at', $range->from, $range->to)
             ->where('outbounds.type', Outbound::TYPE_MARKETPLACE)
             ->selectRaw('DATE(outbounds.resi_verified_at) as day')
             ->selectRaw('COUNT(*) as packages')

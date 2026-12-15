@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class AttendanceLocation extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     protected $fillable = ['name', 'latitude', 'longitude', 'radius_meters', 'is_active'];
 
     protected function casts(): array

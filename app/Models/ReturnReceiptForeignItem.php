@@ -15,6 +15,8 @@ use Illuminate\Support\Facades\Storage;
  */
 class ReturnReceiptForeignItem extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     public const PHOTO_DISK = 'local';
 
     public const PHOTO_DIR = 'return-foreign';
@@ -50,7 +52,7 @@ class ReturnReceiptForeignItem extends Model
 
     public static function storePhoto(?UploadedFile $photo): ?string
     {
-        return $photo?->store(self::PHOTO_DIR.'/'.now()->format('Y/m'), self::PHOTO_DISK);
+        return $photo?->store(\App\Tenancy\TenantContext::current()->storageDir(self::PHOTO_DIR.'/'.now()->format('Y/m')), self::PHOTO_DISK);
     }
 
     public function photoUrl(): ?string

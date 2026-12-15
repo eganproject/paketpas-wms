@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Concerns\RunsAsTenant;
 use App\Models\Product;
 use App\Services\ProductImportService;
 use Illuminate\Console\Command;
@@ -25,8 +26,11 @@ use Illuminate\Support\Collection;
  */
 class ClearPlaceholderProductFields extends Command
 {
+    use RunsAsTenant;
+
     protected $signature = 'products:clear-placeholders
-                            {--apply : Tulis perubahannya. Tanpa ini hanya ditampilkan.}';
+                            {--apply : Tulis perubahannya. Tanpa ini hanya ditampilkan.}
+                            {--tenant= : ID tenant (klien); boleh kosong bila baru ada satu tenant}';
 
     protected $description = 'Kosongkan kolom barang yang berisi tanda hubung akibat import berkas ekspor';
 

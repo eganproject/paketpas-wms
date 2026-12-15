@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Tenancy\TenantDB;
 use App\Models\Concerns\FiltersByDate;
 use App\Support\NormalizesScanCode;
 use Illuminate\Database\Eloquent\Builder;
@@ -16,6 +17,8 @@ use Illuminate\Support\Facades\DB;
  */
 class ShipmentOrder extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     use FiltersByDate, NormalizesScanCode;
 
     protected $fillable = [
@@ -68,8 +71,8 @@ class ShipmentOrder extends Model
         $ids = collect($ids)->filter()->map(fn ($id) => (int) $id)->unique()->values();
 
         foreach ($ids->chunk(500) as $chunk) {
-            DB::table('shipment_orders')->whereIn('id', $chunk->all())->update([
-                'shipped_at' => DB::table('outbounds')
+            TenantDB::table('shipment_orders')->whereIn('id', $chunk->all())->update([
+                'shipped_at' => TenantDB::table('outbounds')
                     ->selectRaw('MIN(outbounds.posted_at)')
                     ->whereColumn('outbounds.shipment_order_id', 'shipment_orders.id')
                     ->where('outbounds.status', Outbound::STATUS_POSTED),
@@ -511,7 +514,7 @@ class ShipmentOrder extends Model
     public static function filterOptions(string $column)
     {
         return collect(\Illuminate\Support\Facades\Cache::remember(
-            "shipment-orders.filter-options.{$column}",
+            \App\Tenancy\TenantContext::current()->cacheKey("shipment-orders.filter-options.{$column}"),
             now()->addMinutes(30),
             fn () => static::query()
                 ->whereNotNull($column)->where($column, '!=', '')
@@ -522,7 +525,7 @@ class ShipmentOrder extends Model
     public static function forgetFilterOptions(): void
     {
         foreach (['marketplace', 'store_name', 'courier'] as $column) {
-            \Illuminate\Support\Facades\Cache::forget("shipment-orders.filter-options.{$column}");
+            \Illuminate\Support\Facades\Cache::forget(\App\Tenancy\TenantContext::current()->cacheKey("shipment-orders.filter-options.{$column}"));
         }
     }
 
@@ -559,6 +562,7 @@ class ShipmentOrder extends Model
             // mengelompokkan seluruh resi setiap kali halaman dibuka.
             ->whereExists(fn ($twin) => $twin->select(DB::raw(1))
                 ->from('shipment_orders as kembar')
+                ->whereColumn('kembar.tenant_id', 'shipment_orders.tenant_id')
                 ->whereColumn('kembar.order_number', 'shipment_orders.order_number')
                 ->whereColumn('kembar.tracking_number', '!=', 'shipment_orders.tracking_number'));
     }

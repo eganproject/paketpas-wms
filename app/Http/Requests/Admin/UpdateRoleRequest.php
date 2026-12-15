@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Tenancy\TenantRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -22,7 +23,7 @@ class UpdateRoleRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'slug' => [
                 'required', 'string', 'max:255',
-                Rule::unique('roles', 'slug')->ignore($this->route('role')->id),
+                TenantRule::unique('roles', 'slug')->ignore($this->route('role')->id),
             ],
             'description' => ['nullable', 'string', 'max:255'],
             'permissions' => ['array'],

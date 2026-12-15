@@ -26,6 +26,7 @@ use App\Http\Controllers\Admin\ShipmentOrderCancellationController;
 use App\Http\Controllers\Admin\ShipmentSkuMatchController;
 use App\Http\Controllers\Admin\StockAdjustmentController;
 use App\Http\Controllers\Admin\MobileAppReleaseController;
+use App\Http\Controllers\Admin\Platform\TenantController as PlatformTenantController;
 use App\Http\Controllers\Admin\StockApiAllowedIpController;
 use App\Http\Controllers\Admin\StockMovementController;
 use App\Http\Controllers\Admin\StockOpnameController;
@@ -63,7 +64,7 @@ Route::get('unduh-aplikasi', AppDownloadPageController::class)
 
 // Mesin fingerprint ZKTeco (protokol push iclock). Tanpa login: yang dilayani
 // hanya nomor seri yang terdaftar di Lokasi & Mesin Absen.
-Route::middleware('throttle:iclock')->group(function () {
+Route::middleware(['throttle:iclock', \App\Http\Middleware\ResolveTenantFromAttendanceDevice::class])->group(function () {
     Route::get('iclock/cdata', [IclockController::class, 'handshake']);
     Route::post('iclock/cdata', [IclockController::class, 'receive']);
     Route::get('iclock/getrequest', [IclockController::class, 'getrequest']);
@@ -239,6 +240,12 @@ Route::middleware('auth')
         Route::put('mobile-app/{release}', [MobileAppReleaseController::class, 'update'])->name('mobile-app.update');
         Route::delete('mobile-app/{release}', [MobileAppReleaseController::class, 'destroy'])->name('mobile-app.destroy');
         Route::get('mobile-app/{release}/download', [MobileAppReleaseController::class, 'download'])->name('mobile-app.download');
+
+        // Khusus admin platform (lintas klien)
+        Route::get('platform/tenants', [PlatformTenantController::class, 'index'])->name('platform.tenants.index');
+        Route::post('platform/tenants', [PlatformTenantController::class, 'store'])->name('platform.tenants.store');
+        Route::put('platform/tenants/{tenant}', [PlatformTenantController::class, 'update'])->name('platform.tenants.update');
+        Route::post('platform/tenants/{tenant}/stock-api-token', [PlatformTenantController::class, 'rotateStockApiToken'])->name('platform.tenants.stock-api-token');
 
         Route::get('stock-api-access', [StockApiAllowedIpController::class, 'index'])->name('stock-api-access.index');
         Route::post('stock-api-access', [StockApiAllowedIpController::class, 'store'])->name('stock-api-access.store');

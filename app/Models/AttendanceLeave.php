@@ -13,6 +13,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class AttendanceLeave extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     public const TYPES = [
         'izin' => 'Izin',
         'sakit' => 'Sakit',

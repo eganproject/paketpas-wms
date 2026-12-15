@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Tenancy\TenantDB;
 use App\Models\Outbound;
 use App\Models\Product;
 use App\Models\StockMovement;
@@ -111,7 +112,7 @@ class StockReportService
      */
     protected function withLastOutgoing(Collection $rows, StockReportFilters $filters): Collection
     {
-        $last = $rows->isEmpty() ? collect() : DB::table('products as lp')
+        $last = $rows->isEmpty() ? collect() : TenantDB::table('products as lp')
             ->whereIn('lp.id', $rows->pluck('id')->all())
             ->select('lp.id')
             ->selectSub($this->lastOutgoing($filters)->whereColumn('stock_movements.product_id', 'lp.id'), 'last_out_at')
@@ -290,7 +291,7 @@ class StockReportService
         $sold = self::SOLD;
         $contribution = in_array($view, ['fast', 'medium', 'slow'], true) ? $this->contribution($filters) : null;
 
-        return DB::table('products as p')
+        return TenantDB::table('products as p')
             ->leftJoinSub($this->movements($filters), 'm', 'm.product_id', '=', 'p.id')
             ->leftJoinSub($this->damagedAfter($filters), 'd', 'd.product_id', '=', 'p.id')
             /*
@@ -330,7 +331,7 @@ class StockReportService
      */
     protected function movements(StockReportFilters $filters): Builder
     {
-        return DB::table('stock_movements')
+        return TenantDB::table('stock_movements')
             ->select('product_id')
             ->selectRaw("SUM(CASE WHEN stock_movements.created_at <= ? AND stock_movements.type = 'in' THEN quantity ELSE 0 END) as incoming", [$filters->to])
             ->selectRaw("SUM(CASE WHEN stock_movements.created_at <= ? AND stock_movements.type = 'out' THEN quantity ELSE 0 END) as outgoing", [$filters->to])
@@ -364,7 +365,7 @@ class StockReportService
      */
     protected function damagedAfter(StockReportFilters $filters): Builder
     {
-        return DB::table('stock_movements')
+        return TenantDB::table('stock_movements')
             ->select('product_id')
             ->selectRaw("SUM(CASE WHEN type = 'in' THEN quantity ELSE 0 END) as in_after")
             ->selectRaw("SUM(CASE WHEN type = 'out' THEN quantity ELSE 0 END) as out_after")
@@ -380,7 +381,7 @@ class StockReportService
     {
         // Masuk atas dokumen barang keluar hanya terjadi saat paket batal
         // setelah serah terima; ikut dibaca supaya bisa dikurangkan.
-        return DB::table('stock_movements')
+        return TenantDB::table('stock_movements')
             ->where('bucket', StockMovement::BUCKET_GOOD)
             ->where('reference_type', Outbound::class)
             ->whereBetween('created_at', [$filters->from, $filters->to]);
@@ -397,7 +398,7 @@ class StockReportService
      */
     protected function lastOutgoing(StockReportFilters $filters): Builder
     {
-        return DB::table('stock_movements')
+        return TenantDB::table('stock_movements')
             ->select('stock_movements.created_at')
             // Paket yang batal setelah serah terima tidak dihitung keluar.
             ->join('outbounds as sent', fn ($join) => $join

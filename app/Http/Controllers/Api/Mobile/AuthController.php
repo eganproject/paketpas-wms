@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api\Mobile;
 use App\Http\Controllers\Controller;
 use App\Models\MobileToken;
 use App\Models\User;
+use App\Tenancy\TenantContext;
+use App\Tenancy\TenantScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -33,7 +35,8 @@ class AuthController extends Controller
             ]);
         }
 
-        $user = User::where('email', Str::lower($data['email']))->first();
+        // Email unik di seluruh Paketpas; tenant diketahui dari pengguna ini.
+        $user = User::query()->withoutGlobalScope(TenantScope::class)->where('email', Str::lower($data['email']))->first();
 
         if (! $user || ! Hash::check($data['password'], $user->password)) {
             RateLimiter::hit($key);
@@ -49,15 +52,23 @@ class AuthController extends Controller
             ]);
         }
 
+        if (! $user->belongsToActiveTenant()) {
+            throw ValidationException::withMessages([
+                'email' => 'Akun perusahaan ini sedang nonaktif. Hubungi Paketpas.',
+            ]);
+        }
+
         RateLimiter::clear($key);
 
-        [, $plain] = MobileToken::issue($user, $data['device_name'] ?? 'Android');
-        $user->forceFill(['last_login_at' => now()])->save();
+        return TenantContext::current()->run($user->tenant_id, function () use ($user, $data) {
+            [, $plain] = MobileToken::issue($user, $data['device_name'] ?? 'Android');
+            $user->forceFill(['last_login_at' => now()])->save();
 
-        return response()->json([
-            'token' => $plain,
-            'user' => $this->profile($user),
-        ]);
+            return response()->json([
+                'token' => $plain,
+                'user' => $this->profile($user),
+            ]);
+        });
     }
 
     public function me(Request $request): JsonResponse

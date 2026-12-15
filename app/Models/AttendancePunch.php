@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class AttendancePunch extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     public const SOURCE_MACHINE = 'machine';
 
     public const SOURCE_PHONE = 'phone';

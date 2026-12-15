@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class StockAdjustmentItem extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     public $timestamps = false;
 
     protected $fillable = [

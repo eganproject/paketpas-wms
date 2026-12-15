@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Tenancy\TenantContext;
+use App\Tenancy\TenantDB;
 use App\Models\AppSetting;
 use App\Models\Outbound;
 use App\Models\Product;
@@ -83,11 +85,11 @@ class OrderPlanner
     {
         $fingerprint = $this->fingerprint();
 
-        if (! $force && Cache::get(self::CACHE_KEY) === $fingerprint) {
+        if (! $force && Cache::get($this->cacheKey()) === $fingerprint) {
             return;
         }
 
-        $lock = Cache::lock('order-planner.refresh', 120);
+        $lock = Cache::lock(TenantContext::current()->cacheKey('order-planner.refresh'), 120);
 
         // Permintaan lain sedang menghitung: hasilnya dipakai apa adanya.
         if (! $lock->get()) {
@@ -98,7 +100,7 @@ class OrderPlanner
             $this->recalculate();
             // Diambil lagi setelah menulis: tulisan planner tidak menyentuh
             // updated_at, tetapi data lain bisa berubah selama perhitungan.
-            Cache::forever(self::CACHE_KEY, $fingerprint);
+            Cache::forever($this->cacheKey(), $fingerprint);
         } finally {
             $lock->release();
         }
@@ -118,52 +120,76 @@ class OrderPlanner
         // hanya merekalah yang dihitung planner. Resi yang berangkat atau
         // batal keluar dari kelompok ini sehingga jumlahnya berubah, jadi
         // tetap terdeteksi tanpa membaca seluruh riwayat setiap kali.
-        $open = 'SELECT id FROM shipment_orders WHERE shipped_at IS NULL AND cancelled_at IS NULL';
-        $openOutbounds = "SELECT id FROM outbounds WHERE shipment_order_id IN ({$open})";
+        // Setiap sub-query dibatasi ke tenant aktif (:t): sidik jari ini
+        // menentukan kapan rencana kirim dihitung ulang, dan perubahan data
+        // klien lain tidak boleh ikut memicunya.
+        $open = 'SELECT id FROM shipment_orders WHERE tenant_id = :t AND shipped_at IS NULL AND cancelled_at IS NULL';
+        $openOutbounds = "SELECT id FROM outbounds WHERE tenant_id = :t AND shipment_order_id IN ({$open})";
 
-        $row = DB::selectOne(<<<SQL
+        $sql = <<<SQL
             SELECT * FROM (
                 SELECT
-                    (SELECT MAX(id) FROM stock_movements) AS f0,
-                    (SELECT COUNT(*) FROM products) AS f1,
-                    (SELECT SUM(stock) FROM products) AS f2,
-                    (SELECT MAX(updated_at) FROM products) AS f3,
-                    (SELECT MAX(id) FROM shipment_orders) AS f4,
-                    (SELECT MAX(id) FROM outbounds) AS f5,
-                    (SELECT COUNT(*) FROM product_bundle_items) AS f6,
-                    (SELECT MAX(updated_at) FROM product_bundle_items) AS f7,
-                    (SELECT COUNT(*) FROM product_po_periods) AS f8,
-                    (SELECT MAX(updated_at) FROM product_po_periods) AS f9,
-                    (SELECT MAX(id) FROM product_po_periods) AS f10,
-                    (SELECT COUNT(*) FROM app_settings) AS f11,
-                    (SELECT MAX(updated_at) FROM app_settings) AS f12
+                    (SELECT MAX(id) FROM stock_movements WHERE tenant_id = :t) AS f0,
+                    (SELECT COUNT(*) FROM products WHERE tenant_id = :t) AS f1,
+                    (SELECT SUM(stock) FROM products WHERE tenant_id = :t) AS f2,
+                    (SELECT MAX(updated_at) FROM products WHERE tenant_id = :t) AS f3,
+                    (SELECT MAX(id) FROM shipment_orders WHERE tenant_id = :t) AS f4,
+                    (SELECT MAX(id) FROM outbounds WHERE tenant_id = :t) AS f5,
+                    (SELECT COUNT(*) FROM product_bundle_items WHERE tenant_id = :t) AS f6,
+                    (SELECT MAX(updated_at) FROM product_bundle_items WHERE tenant_id = :t) AS f7,
+                    (SELECT COUNT(*) FROM product_po_periods WHERE tenant_id = :t) AS f8,
+                    (SELECT MAX(updated_at) FROM product_po_periods WHERE tenant_id = :t) AS f9,
+                    (SELECT MAX(id) FROM product_po_periods WHERE tenant_id = :t) AS f10,
+                    (SELECT COUNT(*) FROM app_settings WHERE tenant_id = :t) AS f11,
+                    (SELECT MAX(updated_at) FROM app_settings WHERE tenant_id = :t) AS f12
             ) base
             CROSS JOIN (
                 SELECT COUNT(*) AS o0, MAX(updated_at) AS o1
-                FROM shipment_orders WHERE shipped_at IS NULL AND cancelled_at IS NULL
+                FROM shipment_orders WHERE tenant_id = :t AND shipped_at IS NULL AND cancelled_at IS NULL
             ) open_orders
             CROSS JOIN (
                 SELECT COUNT(*) AS i0, SUM(product_id) AS i1, SUM(quantity) AS i2, MAX(updated_at) AS i3
-                FROM shipment_order_items WHERE shipment_order_id IN ({$open})
+                FROM shipment_order_items WHERE tenant_id = :t AND shipment_order_id IN ({$open})
             ) open_items
             CROSS JOIN (
                 SELECT COUNT(*) AS b0, MAX(updated_at) AS b1, SUM(CASE WHEN resi_verified_at IS NULL THEN 0 ELSE 1 END) AS b2
-                FROM outbounds WHERE shipment_order_id IN ({$open})
+                FROM outbounds WHERE tenant_id = :t AND shipment_order_id IN ({$open})
             ) open_outbounds
             CROSS JOIN (
                 SELECT COUNT(*) AS l0, SUM(scanned_quantity) AS l1, SUM(quantity) AS l2, SUM(product_id) AS l3
-                FROM outbound_items WHERE outbound_id IN ({$openOutbounds})
+                FROM outbound_items WHERE tenant_id = :t AND outbound_id IN ({$openOutbounds})
             ) open_lines
-            SQL);
+            SQL;
+
+        $row = DB::selectOne(...$this->bindTenant($sql));
 
         $parts = [self::VERSION, ...array_values((array) $row)];
 
         return md5(implode('|', $parts));
     }
 
+    private function cacheKey(): string
+    {
+        return TenantContext::current()->cacheKey(self::CACHE_KEY);
+    }
+
+    /**
+     * Ganti setiap :t dengan ? (placeholder posisi) dan isi semuanya dengan
+     * tenant aktif. Placeholder bernama yang dipakai berulang ditolak oleh
+     * sebagian driver PDO.
+     *
+     * @return array{0: string, 1: list<int>}
+     */
+    private function bindTenant(string $sql): array
+    {
+        $count = substr_count($sql, ':t');
+
+        return [str_replace(':t', '?', $sql), array_fill(0, $count, TenantContext::current()->require())];
+    }
+
     public function forget(): void
     {
-        Cache::forget(self::CACHE_KEY);
+        Cache::forget($this->cacheKey());
     }
 
     /* ---------------------------------------------------- perhitungan --- */
@@ -393,7 +419,7 @@ class OrderPlanner
     {
         $orders = [];
 
-        $rows = DB::table('shipment_orders')
+        $rows = TenantDB::table('shipment_orders')
             ->whereNull('shipped_at')
             ->whereNull('cancelled_at')
             ->whereNotExists(fn ($query) => $query->select(DB::raw(1))
@@ -438,7 +464,7 @@ class OrderPlanner
     {
         $items = [];
 
-        $rows = DB::table('shipment_order_items')
+        $rows = TenantDB::table('shipment_order_items')
             ->join('shipment_orders', 'shipment_orders.id', '=', 'shipment_order_items.shipment_order_id')
             ->whereNull('shipment_orders.cancelled_at')
             // Resi yang sudah berangkat tidak dihitung lagi.
@@ -466,9 +492,9 @@ class OrderPlanner
      */
     protected function openOutbounds(array $orderIds): array
     {
-        $latest = DB::table('outbounds')
+        $latest = TenantDB::table('outbounds')
             ->whereNotNull('shipment_order_id')
-            ->whereIn('shipment_order_id', DB::table('shipment_orders')->whereNull('shipped_at')->select('id'))
+            ->whereIn('shipment_order_id', TenantDB::table('shipment_orders')->whereNull('shipped_at')->select('id'))
             ->groupBy('shipment_order_id')
             ->selectRaw('shipment_order_id, MAX(id) as id')
             ->pluck('id', 'shipment_order_id');
@@ -488,7 +514,7 @@ class OrderPlanner
         $outbounds = [];
 
         foreach (array_chunk(array_keys($wanted), 1000) as $chunk) {
-            $rows = DB::table('outbounds')
+            $rows = TenantDB::table('outbounds')
                 ->leftJoin('outbound_items', 'outbound_items.outbound_id', '=', 'outbounds.id')
                 ->whereIn('outbounds.id', $chunk)
                 ->where('outbounds.status', '!=', Outbound::STATUS_POSTED)
@@ -533,7 +559,7 @@ class OrderPlanner
     {
         $products = [];
 
-        foreach (DB::table('products')->select(['id', 'sku', 'stock', 'type', 'product_group_id'])->cursor() as $row) {
+        foreach (TenantDB::table('products')->select(['id', 'sku', 'stock', 'type', 'product_group_id'])->cursor() as $row) {
             $products[(int) $row->id] = [
                 'id' => (int) $row->id,
                 'sku' => $row->sku,
@@ -544,7 +570,7 @@ class OrderPlanner
             ];
         }
 
-        foreach (DB::table('product_bundle_items')->get(['bundle_id', 'component_id', 'quantity']) as $row) {
+        foreach (TenantDB::table('product_bundle_items')->get(['bundle_id', 'component_id', 'quantity']) as $row) {
             if (isset($products[(int) $row->bundle_id]) && $products[(int) $row->bundle_id]['is_bundle']) {
                 $products[(int) $row->bundle_id]['bundle'][(int) $row->component_id] = max(1, (int) $row->quantity);
             }
@@ -616,11 +642,13 @@ class OrderPlanner
                 }
 
                 $ids = array_keys($chunk);
-                $bindings = array_merge($bindings, $ids);
+                $bindings = array_merge($bindings, $ids, [TenantContext::current()->require()]);
 
+                // tenant_id ikut di WHERE: id berasal dari bacaan tenant ini,
+                // tetapi UPDATE mentah tidak boleh bergantung pada itu saja.
                 DB::update(
                     'UPDATE '.$grammar->wrapTable('shipment_orders').' SET '.implode(', ', $sets)
-                    .' WHERE id IN ('.implode(',', array_fill(0, count($ids), '?')).')',
+                    .' WHERE id IN ('.implode(',', array_fill(0, count($ids), '?')).') AND tenant_id = ?',
                     $bindings,
                 );
             }

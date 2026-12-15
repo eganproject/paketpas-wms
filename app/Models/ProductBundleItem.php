@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class ProductBundleItem extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     protected $fillable = [
         'bundle_id',
         'component_id',

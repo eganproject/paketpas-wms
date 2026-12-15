@@ -16,6 +16,8 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  */
 class StockMovement extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     /**
      * Dokumen yang bisa menjadi asal mutasi, beserta cara menampilkannya.
      *

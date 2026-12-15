@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Tenancy\TenantRule;
 use App\Models\ProductGroup;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -58,8 +59,8 @@ class ProductGroupRequest extends FormRequest
             $key => ['required', 'array', 'min:1', 'max:200'],
             "{$key}.*.option1" => ['required', 'string', 'max:100'],
             "{$key}.*.option2" => [$hasSecondOption ? 'required' : 'nullable', 'string', 'max:100'],
-            "{$key}.*.sku" => ['required', 'string', 'max:64', 'distinct:ignore_case', 'unique:products,sku'],
-            "{$key}.*.barcode" => ['nullable', 'string', 'max:64', 'distinct', 'unique:products,barcode'],
+            "{$key}.*.sku" => ['required', 'string', 'max:64', 'distinct:ignore_case', TenantRule::unique('products', 'sku')],
+            "{$key}.*.barcode" => ['nullable', 'string', 'max:64', 'distinct', TenantRule::unique('products', 'barcode')],
             "{$key}.*.location" => ['nullable', 'string', 'max:100'],
             "{$key}.*.min_stock" => ['nullable', 'integer', 'min:0', 'max:1000000'],
             "{$key}.*.cost" => ['nullable', 'numeric', 'min:0', 'max:9999999999'],

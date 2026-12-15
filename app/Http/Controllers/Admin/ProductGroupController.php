@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Tenancy\TenantRule;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ProductGroupRequest;
 use App\Models\Product;
@@ -138,7 +139,7 @@ class ProductGroupController extends Controller implements HasMiddleware
     public function attach(Request $request, ProductGroup $productGroup): RedirectResponse
     {
         $data = $request->validate([
-            'product_id' => ['required', 'integer', Rule::exists('products', 'id')
+            'product_id' => ['required', 'integer', TenantRule::exists('products', 'id')
                 ->whereNull('product_group_id')
                 ->where('type', Product::TYPE_SINGLE)],
             'option1' => ['required', 'string', 'max:100'],
@@ -275,7 +276,7 @@ class ProductGroupController extends Controller implements HasMiddleware
         }
 
         $this->deleteImage($group);
-        $group->update(['image_path' => $image->store('product-groups', 'public')]);
+        $group->update(['image_path' => $image->store(\App\Tenancy\TenantContext::current()->storageDir('product-groups'), 'public')]);
     }
 
     protected function deleteImage(ProductGroup $group): void
