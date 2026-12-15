@@ -104,13 +104,16 @@
                                                 @method('PUT')
                                                 <x-text-input name="sku" placeholder="SKU internal" class="w-36 font-mono" required
                                                               :value="$listing->match_type === 'manual' ? $listing->product?->sku : ''" />
-                                                <x-ui.button type="submit" variant="secondary" size="sm" icon="check">Simpan</x-ui.button>
+                                                <x-ui.button type="submit" variant="secondary" size="sm" icon="check">Simpan SKU</x-ui.button>
                                             </form>
                                             @if ($listing->match_type === 'manual')
-                                                <form method="POST" action="{{ route('admin.channels.listings.reset', $listing) }}">
+                                                <form method="POST" action="{{ route('admin.channels.listings.reset', $listing) }}"
+                                                      data-confirm="Kembalikan ke pencocokan otomatis?"
+                                                      data-confirm-text="SKU yang dipilih manual untuk produk toko ini dilepas, lalu dicocokkan otomatis lagi."
+                                                      data-confirm-button="Ya, kembalikan">
                                                     @csrf
                                                     @method('DELETE')
-                                                    <x-ui.button type="submit" variant="ghost" size="sm" title="Kembali ke cocok otomatis">Otomatis</x-ui.button>
+                                                    <x-ui.button type="submit" variant="ghost" size="sm" title="Kembali ke cocok otomatis">Kembalikan ke otomatis</x-ui.button>
                                                 </form>
                                             @endif
                                         </div>

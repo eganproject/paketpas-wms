@@ -1,5 +1,5 @@
-<x-app-layout title="Klien (Tenant)">
-    <x-ui.page-header title="Klien (Tenant)" icon="users"
+<x-app-layout title="Klien">
+    <x-ui.page-header title="Klien" icon="users"
                       subtitle="Khusus admin platform. Data operasional tiap klien tetap terpisah dan tidak tampil di sini." />
 
     @if (session('stock_api_token'))
@@ -55,8 +55,8 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach ($tenants as $tenant)
-                        <tr class="align-top">
+                    @forelse ($tenants as $tenant)
+                        <tr class="align-top" x-data="{ active: {{ $tenant->is_active ? 'true' : 'false' }} }">
                             <td class="text-sm text-ink-500">{{ $tenant->id }}</td>
                             <td>
                                 <form id="update-tenant-{{ $tenant->id }}" method="POST"
@@ -73,7 +73,7 @@
                                 <input type="hidden" name="is_active" value="0" form="update-tenant-{{ $tenant->id }}">
                                 <label class="inline-flex cursor-pointer items-center gap-2">
                                     <input type="checkbox" name="is_active" value="1" form="update-tenant-{{ $tenant->id }}"
-                                           @checked($tenant->is_active)
+                                           @checked($tenant->is_active) x-model="active"
                                            class="rounded border-ink-300 text-ink-950 focus:ring-ink-950">
                                     <span class="text-sm text-ink-600">Aktif</span>
                                 </label>
@@ -81,15 +81,23 @@
                             <td>
                                 <div class="flex items-center justify-end gap-1">
                                     <x-ui.button type="submit" form="update-tenant-{{ $tenant->id }}"
-                                                 variant="secondary" size="sm" icon="check">Simpan</x-ui.button>
+                                                 variant="secondary" size="sm" icon="check"
+                                                 x-bind:data-confirm="{{ $tenant->is_active ? 'true' : 'false' }} && ! active ? 'Nonaktifkan {{ e(addslashes($tenant->name)) }}?' : null"
+                                                 data-confirm-text="Semua pengguna klien ini langsung tidak bisa masuk, termasuk aplikasi HP dan API stok."
+                                                 data-confirm-button="Ya, nonaktifkan" data-confirm-variant="danger">Simpan</x-ui.button>
                                     <form method="POST" action="{{ route('admin.platform.tenants.stock-api-token', $tenant) }}">
                                         @csrf
-                                        <x-ui.button type="submit" variant="ghost" size="sm" icon="key">Token API baru</x-ui.button>
+                                        <x-ui.button type="submit" variant="ghost" size="sm" icon="key"
+                                                     data-confirm="Buat token API stok baru?"
+                                                     data-confirm-text="Token lama langsung tidak berlaku. Sistem klien yang memakainya harus diganti ke token baru."
+                                                     data-confirm-button="Ya, buat token baru">Token API baru</x-ui.button>
                                     </form>
                                 </div>
                             </td>
                         </tr>
-                    @endforeach
+                    @empty
+                        <tr><td colspan="7" class="py-6 text-center text-sm text-ink-400">Belum ada klien. Tambahkan lewat formulir di atas.</td></tr>
+                    @endforelse
                 </tbody>
             </table>
         </div>

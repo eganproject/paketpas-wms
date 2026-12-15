@@ -212,7 +212,10 @@
                     {{-- Dokumen yang sudah disetujui tidak bisa diutak-atik lagi. --}}
                     @if ($return->isEditable())
                         <template x-if="progress.resi_verified">
-                            <form method="POST" action="{{ route('admin.returns.scan.reset', $return) }}" class="mt-3">
+                            <form method="POST" action="{{ route('admin.returns.scan.reset', $return) }}" class="mt-3"
+                                  data-confirm="Batalkan verifikasi resi retur?"
+                                  data-confirm-text="Hasil scan retur ini dihapus dan resi harus discan ulang."
+                                  data-confirm-button="Ya, batalkan" data-confirm-variant="danger">
                                 @csrf
                                 <x-ui.button type="submit" variant="ghost" icon="refresh" class="w-full">
                                     Batalkan Verifikasi

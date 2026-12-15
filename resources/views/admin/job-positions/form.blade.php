@@ -1,7 +1,7 @@
 @php($isEdit = (bool) $position)
 <x-app-layout :title="$isEdit ? 'Ubah Jabatan' : 'Tambah Jabatan'">
     <x-ui.page-header :title="$isEdit ? 'Ubah Jabatan '.$position->name : 'Tambah Jabatan'"
-                      subtitle="Role bawaan dipakai untuk akun login karyawan dengan jabatan ini."
+                      subtitle="Peran bawaan dipakai untuk akun login karyawan dengan jabatan ini."
                       :back="route('admin.job-positions.index')" />
 
     <form method="POST" action="{{ $isEdit ? route('admin.job-positions.update', $position) : route('admin.job-positions.store') }}">
@@ -23,11 +23,11 @@
                     </div>
                 </x-ui.card>
 
-                <x-ui.card title="Role Bawaan" subtitle="Hak akses tiap role diatur di menu Pengguna & Akses.">
-                    <x-ui.field label="Role" for="role_id" :error="$errors->get('role_id')"
-                                hint="Saat akun login dibuat atau dihubungkan ke karyawan berjabatan ini, role-nya otomatis diisi dengan role ini. Tetap bisa diubah manual untuk pengecualian.">
+                <x-ui.card title="Peran Bawaan" subtitle="Hak akses tiap peran diatur di menu Pengguna & Akses.">
+                    <x-ui.field label="Peran" for="role_id" :error="$errors->get('role_id')"
+                                hint="Saat akun login dibuat atau dihubungkan ke karyawan berjabatan ini, perannya otomatis diisi dengan peran ini. Tetap bisa diubah manual untuk pengecualian.">
                         <x-ui.select id="role_id" name="role_id">
-                            <option value="">Tanpa role bawaan</option>
+                            <option value="">Tanpa peran bawaan</option>
                             @foreach ($roles as $role)
                                 <option value="{{ $role->id }}" @selected((int) old('role_id', $position?->role_id) === $role->id)>{{ $role->name }}</option>
                             @endforeach
@@ -40,7 +40,7 @@
                                 <input type="checkbox" name="apply_to_accounts" value="1" @checked(old('apply_to_accounts')) class="mt-0.5 rounded border-ink-300 text-ink-950 focus:ring-ink-300">
                                 <span class="text-sm text-ink-700">
                                     Terapkan juga ke {{ $position->employees_count }} akun karyawan yang sudah ada
-                                    <span class="block text-xs text-ink-500">Role akun mereka diganti dengan role bawaan di atas. Akun super admin tidak diubah.</span>
+                                    <span class="block text-xs text-ink-500">Peran akun mereka diganti dengan peran bawaan di atas. Akun super admin tidak diubah.</span>
                                 </span>
                             </label>
                         @endcan

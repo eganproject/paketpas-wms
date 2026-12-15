@@ -11,8 +11,11 @@
                 @can('adjustments.post')
                     <form method="POST" action="{{ route('admin.adjustments.submit', $adjustment) }}">
                         @csrf
-                        <x-ui.button type="submit" :icon="auth()->user()->can('adjustments.approve') ? 'check' : 'clock'">
-                            {{ auth()->user()->can('adjustments.approve') ? 'Terapkan Penyesuaian' : 'Ajukan Persetujuan' }}
+                        <x-ui.button type="submit" :icon="auth()->user()->can('adjustments.approve') ? 'check' : 'clock'"
+                                     :data-confirm="auth()->user()->can('adjustments.approve') ? 'Terapkan penyesuaian stok ini?' : null"
+                                     data-confirm-text="Saldo stok langsung diubah sesuai dokumen dan tidak bisa dibatalkan."
+                                     data-confirm-button="Ya, terapkan">
+                            {{ auth()->user()->can('adjustments.approve') ? 'Setujui & Ubah Stok' : 'Ajukan Persetujuan' }}
                         </x-ui.button>
                     </form>
                 @endcan

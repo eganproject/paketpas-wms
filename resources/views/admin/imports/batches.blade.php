@@ -1,9 +1,9 @@
 <x-app-layout title="Riwayat Import">
     <x-ui.page-header title="Import Resi"
-                      subtitle="Data resi hasil eksport TikTok Shop dan Shopee yang dipakai saat QC Kemas dan retur.">
+                      subtitle="Data resi hasil ekspor TikTok Shop dan Shopee yang dipakai saat QC Kemas dan retur.">
         <x-slot name="actions">
             @can('imports.create')
-                <x-ui.button :href="route('admin.imports.create')" icon="plus">Import Excel</x-ui.button>
+                <x-ui.button :href="route('admin.imports.create')" icon="plus">Unggah Berkas Resi</x-ui.button>
             @endcan
         </x-slot>
     </x-ui.page-header>

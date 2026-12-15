@@ -7,8 +7,11 @@
                 @can('disposals.post')
                     <form method="POST" action="{{ route('admin.disposals.submit', $disposal) }}">
                         @csrf
-                        <x-ui.button type="submit" :icon="auth()->user()->can('disposals.approve') ? 'check' : 'clock'">
-                            {{ auth()->user()->can('disposals.approve') ? 'Proses Sekarang' : 'Ajukan Persetujuan' }}
+                        <x-ui.button type="submit" :icon="auth()->user()->can('disposals.approve') ? 'check' : 'clock'"
+                                     :data-confirm="auth()->user()->can('disposals.approve') ? 'Proses barang rusak ini?' : null"
+                                     data-confirm-text="Stok berkurang sekarang dan dokumen tidak bisa dibatalkan."
+                                     data-confirm-button="Ya, proses">
+                            {{ auth()->user()->can('disposals.approve') ? 'Setujui & Kurangi Stok' : 'Ajukan Persetujuan' }}
                         </x-ui.button>
                     </form>
                 @endcan

@@ -9,8 +9,11 @@
                 @can('inbounds.post')
                     <form method="POST" action="{{ route('admin.inbounds.submit', $inbound) }}">
                         @csrf
-                        <x-ui.button type="submit" :icon="auth()->user()->can('inbounds.approve') ? 'check' : 'clock'">
-                            {{ auth()->user()->can('inbounds.approve') ? 'Setujui & Posting' : 'Ajukan Persetujuan' }}
+                        <x-ui.button type="submit" :icon="auth()->user()->can('inbounds.approve') ? 'check' : 'clock'"
+                                     :data-confirm="auth()->user()->can('inbounds.approve') ? 'Setujui barang masuk ini?' : null"
+                                     data-confirm-text="Stok bertambah sekarang dan dokumen tidak bisa dibatalkan."
+                                     data-confirm-button="Ya, setujui">
+                            {{ auth()->user()->can('inbounds.approve') ? 'Setujui & Tambah Stok' : 'Ajukan Persetujuan' }}
                         </x-ui.button>
                     </form>
                 @endcan

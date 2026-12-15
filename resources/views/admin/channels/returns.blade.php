@@ -12,7 +12,7 @@
     </x-ui.page-header>
 
     <div class="mb-5 rounded-2xl border border-ink-100 bg-white p-4 text-xs leading-5 text-ink-600">
-        Dokumen yang disiapkan tetap mengikuti alur gudang: scan resi paket retur di Stasiun Retur Marketplace,
+        Dokumen yang disiapkan tetap mengikuti alur gudang: scan resi paket retur di Stasiun Retur,
         periksa kondisi barang, lalu ajukan dan setujui. Stok baru bertambah setelah disetujui.
     </div>
 

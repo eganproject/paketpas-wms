@@ -27,12 +27,12 @@
             <x-ui.button :href="route('admin.orders.packing.excel', request()->query())"
                          variant="secondary" icon="document" data-no-ajax
                          title="Unduh daftar barang dan resi yang belum tuntas sesuai saringan yang aktif">
-                Export Excel
+                Unduh Excel
             </x-ui.button>
             <x-ui.button :href="route('admin.orders.packing.pdf', request()->query())"
                          variant="secondary" icon="printer" data-no-ajax
                          title="PDF siap cetak untuk packer, dengan gambar barang dan kotak centang">
-                Export PDF
+                Unduh PDF
             </x-ui.button>
             @can('outbounds.scan')
                 <x-ui.button :href="route('admin.outbounds.marketplace')" icon="packing">QC Kemas</x-ui.button>

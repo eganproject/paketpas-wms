@@ -22,7 +22,7 @@
 @if ($t['lines'] > 0 && $coverage < 100)
     <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
         Baru {{ $pct($coverage) }} baris barang yang punya harga. Resi yang diimport sebelum harga dibaca belum masuk omzet.
-        Unggah ulang berkas eksport TikTok-nya di Import Resi untuk melengkapi harganya; data lain tidak berubah.
+        Unggah ulang berkas ekspor TikTok-nya di Import Resi untuk melengkapi harganya; data lain tidak berubah.
     </div>
 @endif
 

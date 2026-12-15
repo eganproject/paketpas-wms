@@ -69,7 +69,7 @@
                         <x-input-error :messages="$errors->get('file')" class="mt-3" />
 
                         <div class="mt-5 flex flex-col gap-2 sm:flex-row">
-                            <x-ui.button type="submit" icon="check" class="flex-1">Proses Import</x-ui.button>
+                            <x-ui.button type="submit" icon="check" class="flex-1">Impor Sekarang</x-ui.button>
                             <x-ui.button :href="route('admin.products.index')" variant="secondary" class="flex-1">Batal</x-ui.button>
                         </div>
                     </div>

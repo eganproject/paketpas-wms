@@ -57,9 +57,9 @@
                     {{-- Field khusus marketplace --}}
                     <template x-if="type === 'marketplace'">
                         <div class="grid grid-cols-1 gap-5 sm:col-span-2 sm:grid-cols-2">
-                            <x-ui.field label="Nomor Resi" info="Nomor resi pengiriman. Bila diisi, resi ini bisa discan dan dicocokkan dengan data import TikTok. Nama marketplace diambil otomatis dari data import itu." for="tracking_number" :error="$errors->get('tracking_number')"
-                                        hint="Dicari otomatis ke data import TikTok. Nama marketplace diambil dari sana." required class="sm:col-span-2">
-                                <x-text-input id="tracking_number" name="tracking_number" type="text"
+                            <x-ui.field label="Nomor Resi" info="Nomor resi pengiriman yang nanti discan saat QC Kemas. Nama marketplace diambil otomatis dari data Import Resi." for="tracking_number" :error="$errors->get('tracking_number')"
+                                        hint="Dicari otomatis ke data Import Resi (TikTok Shop atau Shopee)." required class="sm:col-span-2">
+                                <x-text-input id="tracking_number" name="tracking_number" type="text" x-bind:required="type === 'marketplace'"
                                               x-model="tracking"
                                               class="font-mono uppercase" placeholder="SPXID01234567890" />
 
@@ -108,8 +108,10 @@
                 <template x-if="type === 'regular'">
                     <div class="space-y-3">
                         @can('outbounds.post')
-                            <x-ui.button type="submit" name="submit" value="1" icon="check" class="w-full">
-                                {{ auth()->user()->can('outbounds.approve') ? 'Simpan & Setujui' : 'Simpan & Ajukan' }}
+                            <x-ui.button type="submit" name="submit" value="1"
+                                 :data-confirm="auth()->user()->can('outbounds.approve') ? 'Simpan dan setujui sekarang?' : null"
+                                 data-confirm-text="Stok berkurang sekarang dan dokumen tidak bisa dibatalkan." data-confirm-button="Ya, simpan" icon="check" class="w-full">
+                                {{ auth()->user()->can('outbounds.approve') ? 'Simpan & Kurangi Stok' : 'Simpan & Ajukan' }}
                             </x-ui.button>
                         @endcan
 

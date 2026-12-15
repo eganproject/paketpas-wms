@@ -8,7 +8,7 @@
     <x-ui.page-header title="Paket Langganan" icon="layers"
                       subtitle="Khusus admin platform. Harga dalam rupiah utuh. Batas kosong = tanpa batas. Paket nonaktif tidak bisa dipilih untuk klien baru." />
 
-    @foreach ($plans as $plan)
+    @forelse ($plans as $plan)
         <form method="POST" action="{{ route('admin.platform.plans.update', $plan) }}" data-plan="{{ $plan->code }}"
               class="mb-4 rounded-2xl border border-ink-100 bg-white p-5">
             @csrf
@@ -23,7 +23,9 @@
             @include('admin.platform.plans.fields', ['plan' => $plan, 'prefix' => 'plan'.$plan->id])
             <div class="mt-4 flex justify-end"><x-ui.button type="submit" icon="check">Simpan</x-ui.button></div>
         </form>
-    @endforeach
+    @empty
+        <div class="mb-4 rounded-2xl border border-ink-100 bg-white px-5 py-6 text-center text-sm text-ink-400">Belum ada paket. Buat paket pertama lewat formulir di bawah.</div>
+    @endforelse
 
     <form method="POST" action="{{ route('admin.platform.plans.store') }}" class="rounded-2xl border border-dashed border-ink-200 bg-white p-5" data-new-plan>
         @csrf

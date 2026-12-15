@@ -16,7 +16,7 @@
             <div class="space-y-5">
                 <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
                     <div>
-                        <x-input-label for="date" value="Tanggal opname" />
+                        <x-input-label for="date" value="Tanggal opname" required />
                         <x-text-input id="date" name="date" type="date" class="mt-1.5 w-full"
                                       :value="old('date', now()->toDateString())" required />
                         <x-input-error :messages="$errors->get('date')" class="mt-1.5" />

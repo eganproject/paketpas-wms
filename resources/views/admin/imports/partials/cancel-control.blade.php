@@ -12,7 +12,10 @@
 
 @can('imports.cancel')
     @if ($order->isCancelled())
-        <form method="POST" action="{{ route('admin.imports.orders.restore', $order) }}" class="inline">
+        <form method="POST" action="{{ route('admin.imports.orders.restore', $order) }}" class="inline"
+              data-confirm="Cabut pembatalan pesanan ini?"
+              data-confirm-text="Pesanan kembali masuk antrean kemas dan kirim."
+              data-confirm-button="Ya, cabut">
             @csrf
             @method('DELETE')
             @foreach ($filters as $key => $value)
@@ -54,9 +57,9 @@
                        class="block w-full rounded-lg border-ink-200 bg-white text-[11px] text-ink-950 placeholder:text-ink-300 transition focus:border-red-500 focus:ring-1 focus:ring-red-500">
 
                 <div class="flex gap-1.5">
-                    <x-ui.button type="submit" variant="danger" size="sm" class="flex-1">Simpan</x-ui.button>
+                    <x-ui.button type="submit" variant="danger" size="sm" class="flex-1">Batalkan Pesanan</x-ui.button>
                     <x-ui.button type="button" variant="secondary" size="sm" class="flex-1"
-                                 x-on:click="marking = false">Batal</x-ui.button>
+                                 x-on:click="marking = false">Tutup</x-ui.button>
                 </div>
             </form>
         </div>

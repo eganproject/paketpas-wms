@@ -118,8 +118,11 @@
                                                 <textarea name="rejection_reason" rows="2" required
                                                           placeholder="Alasan penolakan…"
                                                           class="block w-full rounded-lg text-xs text-ink-950"></textarea>
+                                                @error('rejection_reason')
+                                                    <p class="text-xs text-red-600">{{ $message }}</p>
+                                                @enderror
                                                 <div class="flex gap-2">
-                                                    <x-ui.button type="submit" variant="danger" size="sm" class="flex-1">Kirim</x-ui.button>
+                                                    <x-ui.button type="submit" variant="danger" size="sm" class="flex-1">Tolak Dokumen</x-ui.button>
                                                     <x-ui.button type="button" variant="secondary" size="sm"
                                                                  x-on:click="rejecting = false" class="flex-1">Batal</x-ui.button>
                                                 </div>

@@ -26,7 +26,7 @@
               const radio = data.role ? this.$root.querySelector(`input[name=role_id][value='${data.role}']`) : null;
               if (radio) {
                   radio.checked = true;
-                  this.roleNote = 'Role diisi otomatis dari jabatan ' + data.position + '. Boleh diganti kalau perlu.';
+                  this.roleNote = 'Peran diisi otomatis dari jabatan ' + data.position + '. Boleh diganti kalau perlu.';
               }
           },
       }">
@@ -39,7 +39,7 @@
         {{-- Main --}}
         <div class="space-y-6 lg:col-span-2">
             @if ($employees->isNotEmpty() || $currentEmployeeId)
-                <x-ui.card title="Karyawan" subtitle="Hubungkan akun ini ke data karyawan. Role akan mengikuti jabatannya.">
+                <x-ui.card title="Karyawan" subtitle="Hubungkan akun ini ke data karyawan. Peran akan mengikuti jabatannya.">
                     <x-ui.field label="Karyawan" for="employee_id" :error="$errors->get('employee_id')">
                         <x-ui.select id="employee_id" name="employee_id" x-model="employee" x-on:change="pick()">
                             <option value="">Bukan karyawan / tidak dihubungkan</option>
@@ -129,15 +129,15 @@
 
         {{-- Side --}}
         <div class="space-y-6">
-            <x-ui.card title="Role & Status" subtitle="Menentukan hak akses pengguna.">
+            <x-ui.card title="Peran & Status" subtitle="Menentukan hak akses pengguna.">
                 <div class="space-y-5">
                     {{--
-                        Role dipilih lewat kartu, bukan dropdown: yang perlu
+                        Peran dipilih lewat kartu, bukan dropdown: yang perlu
                         diputuskan adalah "orang ini boleh apa", dan itu tidak
-                        terbaca dari sekadar nama role.
+                        terbaca dari sekadar nama peran.
                     --}}
                     <div class="space-y-2.5">
-                        <p class="text-sm font-medium text-ink-950">Role <span class="text-red-600">*</span></p>
+                        <p class="text-sm font-medium text-ink-950">Peran <span class="text-red-600">*</span></p>
 
                         @foreach ($roles as $role)
                             @php

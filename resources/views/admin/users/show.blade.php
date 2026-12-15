@@ -59,23 +59,23 @@
         {{-- Permissions --}}
         <x-ui.card class="lg:col-span-2"
                    :title="'Hak Akses — '.($user->role?->name ?? 'Tanpa role')"
-                   subtitle="Daftar permission yang diwarisi dari role pengguna.">
+                   subtitle="Daftar hak akses yang diwarisi dari peran pengguna.">
             @if (! $user->role)
                 <x-ui.empty-state icon="shield" title="Belum memiliki role"
-                                  description="Tetapkan role agar pengguna mendapatkan hak akses." />
+                                  description="Tetapkan peran agar pengguna mendapatkan hak akses." />
             @elseif ($user->role->is_super_admin)
                 <div class="flex items-start gap-3 rounded-lg bg-blue-50 p-3.5 text-blue-900">
                     <x-icon name="sparkles" class="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
                     <div>
                         <p class="text-sm font-semibold">Akses penuh</p>
                         <p class="mt-0.5 text-sm text-blue-800/80">
-                            Role super admin memiliki seluruh hak akses sistem secara otomatis.
+                            Peran super admin memiliki seluruh hak akses sistem secara otomatis.
                         </p>
                     </div>
                 </div>
             @elseif ($user->role->permissions->isEmpty())
                 <x-ui.empty-state icon="key" title="Belum ada hak akses"
-                                  description="Role ini belum diberi permission apa pun." />
+                                  description="Peran ini belum diberi hak akses apa pun." />
             @else
                 <div class="space-y-5">
                     @foreach ($user->role->permissions->groupBy('group') as $group => $permissions)

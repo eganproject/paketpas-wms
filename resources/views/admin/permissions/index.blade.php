@@ -13,12 +13,12 @@
 @endphp
 <x-app-layout title="Hak Akses">
     <x-ui.page-header title="Hak Akses" icon="key"
-                      subtitle="Pilih role di kiri, lalu centang menu dan aksi yang boleh dipakai. Jabatan mengikuti role bawaannya." />
+                      subtitle="Pilih peran di kiri, lalu centang menu dan aksi yang boleh dipakai. Jabatan mengikuti peran bawaannya." />
 
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
-        {{-- Daftar role --}}
+        {{-- Daftar peran --}}
         <aside class="space-y-2 lg:sticky lg:top-4 lg:self-start">
-            <p class="px-1 text-xs font-semibold uppercase tracking-wide text-ink-400">Pilih role</p>
+            <p class="px-1 text-xs font-semibold uppercase tracking-wide text-ink-400">Pilih peran</p>
             @foreach ($roles as $item)
                 @php($active = $role && $item->is($role))
                 <a href="{{ route('admin.permissions.index', ['role' => $item->id]) }}"
@@ -52,14 +52,14 @@
             @endcan
         </aside>
 
-        {{-- Akses role terpilih --}}
+        {{-- Akses peran terpilih --}}
         @if (! $role)
-            <x-ui.empty-state icon="key" title="Belum ada role" description="Tambahkan role dulu di tab Role." />
+            <x-ui.empty-state icon="key" title="Belum ada peran" description="Tambahkan peran dulu di tab Peran." />
         @elseif ($role->is_super_admin)
             <x-ui.card :title="$role->name">
                 <div class="flex items-start gap-3 rounded-xl bg-ink-50 p-4 text-sm text-ink-700">
                     <x-icon name="shield" class="mt-0.5 h-5 w-5 shrink-0 text-ink-500" />
-                    <p>Role ini selalu boleh membuka semua menu dan melakukan semua aksi, jadi tidak perlu diatur. Pilih role lain di kiri untuk mengatur hak aksesnya.</p>
+                    <p>Peran ini selalu boleh membuka semua menu dan melakukan semua aksi, jadi tidak perlu diatur. Pilih peran lain di kiri untuk mengatur hak aksesnya.</p>
                 </div>
             </x-ui.card>
         @else

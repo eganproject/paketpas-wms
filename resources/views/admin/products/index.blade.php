@@ -3,15 +3,15 @@
                       subtitle="Master data barang sekaligus saldo stoknya. Tambah dan ubah barang dilakukan di sini.">
         <x-slot name="actions">
             @can('products.import')
-                <x-ui.button :href="route('admin.products.import')" variant="secondary" icon="login">
-                    Import Excel
+                <x-ui.button :href="route('admin.products.import')" variant="secondary" icon="import">
+                    Impor dari Excel
                 </x-ui.button>
             @endcan
             @can('products.view')
                 {{-- data-no-ajax: unduhan berkas tidak boleh lewat navigasi AJAX. --}}
                 <x-ui.button :href="route('admin.products.export', request()->query())"
                              variant="secondary" icon="document" data-no-ajax>
-                    Export Excel
+                    Unduh Excel
                 </x-ui.button>
             @endcan
             @can('products.view')
@@ -103,7 +103,7 @@
                             <x-ui.button :href="route('admin.products.create')" icon="plus">Tambah Barang</x-ui.button>
                         @endcan
                         @can('products.import')
-                            <x-ui.button :href="route('admin.products.import')" variant="secondary" icon="login">
+                            <x-ui.button :href="route('admin.products.import')" variant="secondary" icon="import">
                                 Import dari Excel
                             </x-ui.button>
                         @endcan

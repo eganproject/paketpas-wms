@@ -66,7 +66,7 @@ class ReturnStationTest extends TestCase
         $this->actingAs($this->admin)->get(route('admin.returns.index'))
             ->assertOk()
             ->assertSee(route('admin.returns.marketplace'), false)
-            ->assertSee('Scan Retur Marketplace');
+            ->assertSee('Buka Stasiun Retur');
     }
 
     /* --------------------------------------------------- scan resi ------- */

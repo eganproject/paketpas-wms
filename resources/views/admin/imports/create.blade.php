@@ -1,5 +1,5 @@
 <x-app-layout title="Import Berkas Resi">
-    <x-ui.page-header title="Import Berkas Resi" subtitle="Unggah hasil eksport pesanan TikTok Shop atau Shopee. Asal berkas dikenali otomatis."
+    <x-ui.page-header title="Import Berkas Resi" subtitle="Unggah hasil ekspor pesanan TikTok Shop atau Shopee. Asal berkas dikenali otomatis."
                       :back="route('admin.imports.index')" />
 
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -10,7 +10,7 @@
                   x-data="importUpload({ maxMb: 20 })" @submit.prevent="submit()">
                 @csrf
 
-                <x-ui.card title="Berkas Eksport TikTok Shop / Shopee" subtitle="Unggah langsung berkas Excel (.xlsx / .xls) hasil eksport — CSV juga diterima. Maksimal 20 MB.">
+                <x-ui.card title="Berkas Ekspor TikTok Shop / Shopee" subtitle="Unggah langsung berkas Excel (.xlsx / .xls) hasil ekspor — CSV juga diterima. Maksimal 20 MB.">
                     <label class="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-12 text-center transition"
                            :class="busy ? 'cursor-wait border-ink-200 opacity-60' : (drag ? 'cursor-pointer border-ink-950 bg-ink-50' : 'cursor-pointer border-ink-200 hover:border-ink-300 hover:bg-ink-50/50')"
                            @dragover.prevent="drag = ! busy" @dragleave.prevent="drag = false"
@@ -56,7 +56,7 @@
                     <div class="mt-5 flex flex-col gap-2 sm:flex-row">
                         <x-ui.button type="submit" icon="check" class="flex-1"
                                      x-bind:disabled="busy" x-bind:data-busy="busy ? 'true' : null">
-                            <span x-text="busy ? 'Sedang Memproses…' : 'Proses Import'">Proses Import</span>
+                            <span x-text="busy ? 'Sedang Memproses…' : 'Proses Berkas'">Proses Berkas</span>
                         </x-ui.button>
                         <x-ui.button :href="route('admin.imports.index')" variant="secondary" class="flex-1"
                                      x-bind:class="busy && 'pointer-events-none opacity-50'" x-bind:aria-disabled="busy">Batal</x-ui.button>

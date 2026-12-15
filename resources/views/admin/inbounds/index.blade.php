@@ -7,7 +7,7 @@
                 <x-ui.button :href="route('admin.inbounds.export', request()->query())"
                              variant="secondary" icon="document" data-no-ajax
                              title="Unduh daftar dan ringkasan sesuai filter yang aktif">
-                    Export Excel
+                    Unduh Excel
                 </x-ui.button>
             @endcan
             @can('inbounds.create')

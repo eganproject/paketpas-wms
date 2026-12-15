@@ -16,7 +16,7 @@
                 {{-- data-no-ajax: unduhan berkas tidak boleh lewat navigasi AJAX. --}}
                 <x-ui.button :href="route('admin.reports.restock.export', request()->query())"
                              variant="secondary" icon="document" data-no-ajax>
-                    Export Excel
+                    Unduh Excel
                 </x-ui.button>
             @endcan
         </x-slot>

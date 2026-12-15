@@ -105,6 +105,8 @@
 
     @include('layouts.command-palette')
 
+    @include('layouts.confirm-dialog')
+
     <div id="flash-slot"><x-ui.flash /></div>
 </div>
 

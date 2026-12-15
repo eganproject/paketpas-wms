@@ -22,7 +22,7 @@
             <x-ui.button :href="route('admin.reports.owner.export', request()->query() + ['tab' => $tab])"
                          variant="secondary" icon="document" data-no-ajax
                          title="Unduh isi tab {{ $current['label'] }} sesuai periode yang aktif">
-                Export Excel
+                Unduh Excel
             </x-ui.button>
         </x-slot>
     </x-ui.page-header>

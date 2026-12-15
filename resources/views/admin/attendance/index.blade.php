@@ -2,7 +2,7 @@
     <x-ui.page-header title="Absensi Harian" icon="clock"
                       subtitle="Siapa yang sudah masuk pada tanggal ini, dari mesin fingerprint maupun HP.">
         <x-slot name="actions">
-            <x-ui.button :href="route('admin.attendance.export', request()->query())" variant="secondary" icon="excel">Export Excel</x-ui.button>
+            <x-ui.button :href="route('admin.attendance.export', request()->query())" variant="secondary" icon="excel">Unduh Excel</x-ui.button>
             @can('leaves.create')
                 <x-ui.button :href="route('admin.attendance-leaves.create', ['date' => $date->format('Y-m-d')])" icon="plus">Catat Izin / Sakit / Cuti</x-ui.button>
             @endcan

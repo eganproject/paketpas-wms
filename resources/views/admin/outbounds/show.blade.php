@@ -11,8 +11,11 @@
                 @elseif (auth()->user()->can('outbounds.post'))
                     <form method="POST" action="{{ route('admin.outbounds.submit', $outbound) }}">
                         @csrf
-                        <x-ui.button type="submit" :icon="auth()->user()->can('outbounds.approve') ? 'check' : 'clock'">
-                            {{ auth()->user()->can('outbounds.approve') ? 'Setujui & Kirim' : 'Ajukan Persetujuan' }}
+                        <x-ui.button type="submit" :icon="auth()->user()->can('outbounds.approve') ? 'check' : 'clock'"
+                                     :data-confirm="auth()->user()->can('outbounds.approve') ? 'Setujui pengiriman ini?' : null"
+                                     data-confirm-text="Stok berkurang sekarang dan dokumen tidak bisa dibatalkan."
+                                     data-confirm-button="Ya, setujui">
+                            {{ auth()->user()->can('outbounds.approve') ? 'Setujui & Kurangi Stok' : 'Ajukan Persetujuan' }}
                         </x-ui.button>
                     </form>
                 @endif

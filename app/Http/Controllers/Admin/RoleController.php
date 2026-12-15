@@ -58,7 +58,7 @@ class RoleController extends Controller implements HasMiddleware
 
         return redirect()
             ->route('admin.roles.index')
-            ->with('success', 'Role berhasil ditambahkan.');
+            ->with('success', 'Peran berhasil ditambahkan.');
     }
 
     public function edit(Role $role): View
@@ -79,24 +79,24 @@ class RoleController extends Controller implements HasMiddleware
 
         return redirect()
             ->route('admin.roles.index')
-            ->with('success', 'Role berhasil diperbarui.');
+            ->with('success', 'Peran berhasil diperbarui.');
     }
 
     public function destroy(Role $role): RedirectResponse
     {
         if ($role->is_super_admin) {
-            return back()->with('error', 'Role super admin tidak dapat dihapus.');
+            return back()->with('error', 'Peran super admin tidak dapat dihapus.');
         }
 
         if ($role->users()->exists()) {
-            return back()->with('error', 'Role masih digunakan oleh pengguna lain.');
+            return back()->with('error', 'Peran masih digunakan oleh pengguna lain.');
         }
 
         $role->delete();
 
         return redirect()
             ->route('admin.roles.index')
-            ->with('success', 'Role berhasil dihapus.');
+            ->with('success', 'Peran berhasil dihapus.');
     }
 
     /**
