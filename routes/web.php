@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\ApprovalController;
 use App\Http\Controllers\Admin\Channels\ChannelAccountController;
 use App\Http\Controllers\Admin\Channels\ChannelListingController;
+use App\Http\Controllers\Admin\Channels\ChannelPriceController;
 use App\Http\Controllers\Admin\Channels\ChannelReturnController;
 use App\Http\Controllers\Admin\Channels\ChannelSyncLogController;
 use App\Http\Controllers\Admin\Channels\ShopeeConnectController;
@@ -266,6 +267,12 @@ Route::middleware('auth')
         Route::post('channels/listings/auto-match', [ChannelListingController::class, 'autoMatch'])->name('channels.listings.auto-match');
         Route::put('channels/listings/{listing}', [ChannelListingController::class, 'update'])->name('channels.listings.update');
         Route::delete('channels/listings/{listing}/manual', [ChannelListingController::class, 'reset'])->name('channels.listings.reset');
+        Route::get('channels/prices', [ChannelPriceController::class, 'index'])->name('channels.prices.index');
+        Route::put('channels/prices/base', [ChannelPriceController::class, 'updateBase'])->name('channels.prices.base');
+        Route::put('channels/prices/{account}/overrides', [ChannelPriceController::class, 'updateOverrides'])->whereNumber('account')->name('channels.prices.overrides');
+        Route::put('channels/prices/{account}/push', [ChannelPriceController::class, 'updatePush'])->whereNumber('account')->name('channels.prices.push');
+        Route::put('channels/prices/rules', [ChannelPriceController::class, 'updateRule'])->name('channels.prices.rules.update');
+        Route::delete('channels/prices/rules', [ChannelPriceController::class, 'destroyRule'])->name('channels.prices.rules.destroy');
         Route::get('channels/returns', [ChannelReturnController::class, 'index'])->name('channels.returns.index');
         Route::post('channels/returns/retry', [ChannelReturnController::class, 'retry'])->name('channels.returns.retry');
         Route::get('channels/logs', [ChannelSyncLogController::class, 'index'])->name('channels.logs.index');

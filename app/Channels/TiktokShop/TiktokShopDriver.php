@@ -5,6 +5,7 @@ namespace App\Channels\TiktokShop;
 use App\Channels\ChannelCredentialRefresher;
 use App\Channels\Contracts\ChannelDriver;
 use App\Channels\Contracts\SharesCredentials;
+use App\Channels\Contracts\SupportsPricePush;
 use App\Channels\Contracts\SupportsReturns;
 use App\Channels\Data\ChannelOrderData;
 use App\Channels\Data\ChannelReturnData;
@@ -12,6 +13,7 @@ use App\Channels\Data\CredentialSet;
 use App\Channels\Data\ListingData;
 use App\Channels\Data\ListingPage;
 use App\Channels\Data\OrderPage;
+use App\Channels\Data\PriceUpdate;
 use App\Channels\Data\RateLimitPolicy;
 use App\Channels\Data\StockPushResult;
 use App\Channels\Data\StockUpdate;
@@ -32,7 +34,7 @@ use Carbon\CarbonInterface;
  * di setiap panggilan toko), open_id (pengenal otorisasi; toko dengan
  * open_id sama berbagi token), warehouse_id (gudang TikTok tujuan stok).
  */
-class TiktokShopDriver implements ChannelDriver, SharesCredentials, SupportsReturns
+class TiktokShopDriver implements ChannelDriver, SharesCredentials, SupportsPricePush, SupportsReturns
 {
     /** Pesanan per halaman /orders/search (TikTok maks 100). */
     public const ORDER_PAGE_SIZE = 50;
@@ -345,6 +347,72 @@ class TiktokShopDriver implements ChannelDriver, SharesCredentials, SupportsRetu
             $failed = StockPushResult::failed($e->getMessage());
 
             return array_combine(array_map(fn (StockUpdate $u) => $u->listingId, $updates), array_fill(0, count($updates), $failed));
+        }
+
+        $failures = [];
+
+        foreach ($response['errors'] ?? [] as $error) {
+            if (is_array($error) && filled($skuId = $error['detail']['sku_id'] ?? $error['sku_id'] ?? null)) {
+                $failures[(string) $skuId] = (string) ($error['message'] ?? 'Ditolak TikTok Shop');
+            }
+        }
+
+        $results = [];
+
+        foreach ($updates as $update) {
+            $results[$update->listingId] = isset($failures[$update->externalVariantId])
+                ? StockPushResult::failed('TikTok Shop: '.mb_substr($failures[$update->externalVariantId], 0, 200))
+                : StockPushResult::ok();
+        }
+
+        return $results;
+    }
+
+    // ------------------------------------------------------------------ harga
+
+    public function maxPriceBatch(): int
+    {
+        return self::MAX_STOCK_BATCH;
+    }
+
+    /**
+     * Satu panggilan prices/update per produk, semua SKU produk itu
+     * sekaligus. Penolakan per produk/SKU dikembalikan sebagai hasil gagal.
+     */
+    public function pushPrices(ChannelAccount $account, array $updates): array
+    {
+        $byProduct = [];
+
+        foreach ($updates as $update) {
+            $byProduct[$update->externalProductId][] = $update;
+        }
+
+        $results = [];
+
+        foreach ($byProduct as $productId => $productUpdates) {
+            $results += $this->pushProductPrices($account, (string) $productId, $productUpdates);
+        }
+
+        return $results;
+    }
+
+    /**
+     * @param  list<PriceUpdate>  $updates
+     * @return array<int, StockPushResult>
+     */
+    private function pushProductPrices(ChannelAccount $account, string $productId, array $updates): array
+    {
+        $body = ['skus' => array_map(fn (PriceUpdate $u) => [
+            'id' => $u->externalVariantId,
+            'price' => ['amount' => $u->price, 'currency' => $u->currency],
+        ], $updates)];
+
+        try {
+            $response = $this->post($account, '/product/products/'.rawurlencode($productId).'/prices/update', $body);
+        } catch (TiktokShopRequestRejected $e) {
+            $failed = StockPushResult::failed($e->getMessage());
+
+            return array_combine(array_map(fn (PriceUpdate $u) => $u->listingId, $updates), array_fill(0, count($updates), $failed));
         }
 
         $failures = [];

@@ -43,6 +43,7 @@ return [
         'stock' => 4,
         'listings' => 1,
         'returns' => 1,
+        'prices' => 2,
     ],
 
     // Access token (± 4 jam) diperbarui oleh channels:dispatch bila sisa

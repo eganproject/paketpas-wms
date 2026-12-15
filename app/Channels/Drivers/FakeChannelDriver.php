@@ -3,6 +3,7 @@
 namespace App\Channels\Drivers;
 
 use App\Channels\Contracts\ChannelDriver;
+use App\Channels\Contracts\SupportsPricePush;
 use App\Channels\Data\ChannelOrderData;
 use App\Channels\Data\CredentialSet;
 use App\Channels\Data\ListingData;
@@ -21,7 +22,7 @@ use Throwable;
  * Marketplace tiruan di memori untuk tes. Tidak pernah memanggil jaringan.
  * Juga jadi contoh bentuk driver untuk Shopee/TikTok di tahap 3.
  */
-class FakeChannelDriver implements ChannelDriver
+class FakeChannelDriver implements ChannelDriver, SupportsPricePush
 {
     public const WEBHOOK_SECRET = 'fake-webhook-secret';
 
@@ -33,6 +34,12 @@ class FakeChannelDriver implements ChannelDriver
 
     /** @var list<array{account: int, updates: list<StockUpdate>}> */
     public array $stockPushes = [];
+
+    /** @var list<array{account: int, updates: list<\App\Channels\Data\PriceUpdate>}> */
+    public array $pricePushes = [];
+
+    /** @var array<int, string> listingId => galat harga yang ditolak marketplace */
+    public array $rejectPrice = [];
 
     /** @var list<array{method: string, account: int}> */
     public array $calls = [];
@@ -139,6 +146,26 @@ class FakeChannelDriver implements ChannelDriver
         foreach ($updates as $update) {
             $results[$update->listingId] = isset($this->rejectStock[$update->listingId])
                 ? StockPushResult::failed($this->rejectStock[$update->listingId])
+                : StockPushResult::ok();
+        }
+
+        return $results;
+    }
+
+    public function maxPriceBatch(): int
+    {
+        return $this->batchSize;
+    }
+
+    public function pushPrices(ChannelAccount $account, array $updates): array
+    {
+        $this->call('pushPrices', $account);
+        $this->pricePushes[] = ['account' => $account->id, 'updates' => $updates];
+
+        $results = [];
+        foreach ($updates as $update) {
+            $results[$update->listingId] = isset($this->rejectPrice[$update->listingId])
+                ? StockPushResult::failed($this->rejectPrice[$update->listingId])
                 : StockPushResult::ok();
         }
 

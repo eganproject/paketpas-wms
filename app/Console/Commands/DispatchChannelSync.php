@@ -3,10 +3,12 @@
 namespace App\Console\Commands;
 
 use App\Channels\ChannelRegistry;
+use App\Channels\Contracts\SupportsPricePush;
 use App\Channels\Contracts\SupportsReturns;
 use App\Jobs\Channels\PullChannelListings;
 use App\Jobs\Channels\PullChannelOrders;
 use App\Jobs\Channels\PullChannelReturns;
+use App\Jobs\Channels\PushChannelPrices;
 use App\Jobs\Channels\PushChannelStock;
 use App\Jobs\Channels\RefreshChannelCredentials;
 use App\Models\ChannelAccount;
@@ -28,6 +30,8 @@ use Illuminate\Support\Carbon;
  *  - tarik ulang katalog: sekali per channels.listings.pull_hours, atau
  *    lanjutan tarikan yang terhenti batas laju
  *  - tarik retur (bila sinkron pesanan aktif): sekali per channels.returns.pull_minutes
+ *  - kirim harga yang berubah (bila saklar harga toko menyala): tiap
+ *    channels.pricing.push_minutes, cadangan untuk perubahan dari halaman Harga
  *
  * Setiap pekerjaan membawa tenant_id tokonya.
  */
@@ -85,6 +89,12 @@ class DispatchChannelSync extends Command
                     } elseif ($account->last_stock_push_at === null || $account->last_stock_push_at->lte(now()->subMinutes(15))) {
                         $jobs[] = new PushChannelStock($tenantId, $account->id);
                     }
+                }
+
+                if ($account->price_push_enabled && $registry->for($account->channel) instanceof SupportsPricePush
+                    && ($account->last_price_push_at === null
+                        || $account->last_price_push_at->lte(now()->subMinutes((int) config('channels.pricing.push_minutes', 15))))) {
+                    $jobs[] = new PushChannelPrices($tenantId, $account->id);
                 }
 
                 foreach ($jobs as $job) {

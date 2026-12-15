@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\ChannelPricePush;
 use App\Models\ChannelStockSync;
 use App\Models\ChannelSyncRun;
 use App\Models\ChannelWebhookEvent;
@@ -21,6 +22,7 @@ if (config('channels.sync_enabled')) {
     Schedule::command('model:prune', ['--model' => [
         ChannelSyncRun::class,
         ChannelStockSync::class,
+        ChannelPricePush::class,
         ChannelWebhookEvent::class,
     ]])->dailyAt('02:40')->name('channels-prune');
 }

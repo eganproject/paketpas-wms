@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Channels\Shopee;
 
+use App\Channels\Data\PriceUpdate;
 use App\Channels\Data\StockUpdate;
 use App\Channels\Exceptions\ChannelAuthExpired;
 use App\Channels\Exceptions\ChannelRateLimited;
@@ -242,6 +243,59 @@ class ShopeeDriverTest extends TestCase
         $this->expectException(ChannelRateLimited::class);
 
         $this->driver->pushStock($account, [new StockUpdate(10, '1', '', 5), new StockUpdate(11, '2', '', 5)]);
+    }
+
+    // ------------------------------------------------------------------ harga
+
+    public function test_prices_are_pushed_once_per_item_with_model_ids_and_failures_per_model(): void
+    {
+        $account = $this->shopeeAccount();
+        $this->shopee('/api/v2/product/update_price', fn (Request $r) => $r['item_id'] === 2
+            ? ['response' => ['failure_list' => [['model_id' => 22, 'failed_reason' => 'Harga melewati batas']]]]
+            : ['response' => ['success_list' => []]]);
+
+        $results = $this->driver->pushPrices($account, [
+            new PriceUpdate(10, '1', '', '15000', 'IDR'),
+            new PriceUpdate(11, '2', '21', '27500', 'IDR'),
+            new PriceUpdate(12, '2', '22', '30000', 'IDR'),
+        ]);
+
+        $calls = $this->shopeeCalls('/api/v2/product/update_price');
+        $this->assertCount(2, $calls);
+        $this->assertEquals(['item_id' => 1, 'price_list' => [['model_id' => 0, 'original_price' => 15000]]], $calls[0]->data());
+        $this->assertEquals([
+            ['model_id' => 21, 'original_price' => 27500],
+            ['model_id' => 22, 'original_price' => 30000],
+        ], $calls[1]->data()['price_list']);
+        $this->assertSame('AT-700001-rahasia', $this->query($calls[0])['access_token']);
+
+        $this->assertTrue($results[10]->ok);
+        $this->assertTrue($results[11]->ok);
+        $this->assertFalse($results[12]->ok);
+        $this->assertStringContainsString('Harga melewati batas', $results[12]->error);
+    }
+
+    public function test_a_rejected_price_item_fails_only_its_own_listings(): void
+    {
+        $account = $this->shopeeAccount();
+        $this->shopee('/api/v2/product/update_price', fn (Request $r) => $r['item_id'] === 1
+            ? ['error' => 'product.error_param', 'message' => 'price invalid']
+            : ['response' => []]);
+
+        $results = $this->driver->pushPrices($account, [new PriceUpdate(10, '1', '', '1', 'IDR'), new PriceUpdate(11, '2', '', '5000', 'IDR')]);
+
+        $this->assertFalse($results[10]->ok);
+        $this->assertTrue($results[11]->ok);
+    }
+
+    public function test_a_rate_limit_while_pushing_prices_stops_the_batch(): void
+    {
+        $account = $this->shopeeAccount();
+        $this->shopee('/api/v2/product/update_price', ['error' => 'error_rate_limit', 'message' => 'slow down']);
+
+        $this->expectException(ChannelRateLimited::class);
+
+        $this->driver->pushPrices($account, [new PriceUpdate(10, '1', '', '5000', 'IDR'), new PriceUpdate(11, '2', '', '5000', 'IDR')]);
     }
 
     // ------------------------------------------------------------------ token

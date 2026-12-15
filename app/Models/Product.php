@@ -63,6 +63,7 @@ class Product extends Model
             'stock' => 'integer',
             'min_stock' => 'integer',
             'is_active' => 'boolean',
+            'base_price' => 'decimal:2',
         ];
     }
 

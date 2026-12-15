@@ -4,6 +4,7 @@ namespace App\Channels\Shopee;
 
 use App\Channels\ChannelCredentialRefresher;
 use App\Channels\Contracts\ChannelDriver;
+use App\Channels\Contracts\SupportsPricePush;
 use App\Channels\Contracts\SupportsReturns;
 use App\Channels\Data\ChannelOrderData;
 use App\Channels\Data\ChannelReturnData;
@@ -11,6 +12,7 @@ use App\Channels\Data\CredentialSet;
 use App\Channels\Data\ListingData;
 use App\Channels\Data\ListingPage;
 use App\Channels\Data\OrderPage;
+use App\Channels\Data\PriceUpdate;
 use App\Channels\Data\RateLimitPolicy;
 use App\Channels\Data\StockPushResult;
 use App\Channels\Data\StockUpdate;
@@ -28,7 +30,7 @@ use Carbon\CarbonInterface;
  * Diporting dari Optima (repo wmsxshopee), dengan pola panggilan yang
  * lebih hemat; lihat docs/SHOPEE.md.
  */
-class ShopeeDriver implements ChannelDriver, SupportsReturns
+class ShopeeDriver implements ChannelDriver, SupportsPricePush, SupportsReturns
 {
     /** get_order_detail menerima maks 50 nomor pesanan per panggilan. */
     public const ORDER_PAGE_SIZE = 50;
@@ -367,6 +369,77 @@ class ShopeeDriver implements ChannelDriver, SupportsReturns
             $modelId = (int) ($update->externalVariantId === '' ? 0 : $update->externalVariantId);
             $results[$update->listingId] = isset($failures[$modelId])
                 ? StockPushResult::failed('Shopee: '.mb_substr($failures[$modelId], 0, 200))
+                : StockPushResult::ok();
+        }
+
+        return $results;
+    }
+
+    // ------------------------------------------------------------------ harga
+
+    public function maxPriceBatch(): int
+    {
+        return self::MAX_MODELS;
+    }
+
+    /**
+     * product/update_price: satu item per panggilan, maks 50 model. Item
+     * tanpa variasi memakai model_id 0. Penolakan per model dikembalikan
+     * sebagai hasil gagal; batas laju dan token dilempar ke lapisan channel.
+     */
+    public function pushPrices(ChannelAccount $account, array $updates): array
+    {
+        $results = [];
+        $byItem = [];
+
+        foreach ($updates as $update) {
+            $byItem[$update->externalProductId][] = $update;
+        }
+
+        foreach ($byItem as $itemId => $itemUpdates) {
+            foreach (array_chunk($itemUpdates, self::MAX_MODELS) as $chunk) {
+                $results += $this->pushItemPrices($account, (string) $itemId, $chunk);
+            }
+        }
+
+        return $results;
+    }
+
+    /**
+     * @param  list<PriceUpdate>  $updates
+     * @return array<int, StockPushResult>
+     */
+    private function pushItemPrices(ChannelAccount $account, string $itemId, array $updates): array
+    {
+        $modelId = fn (PriceUpdate $u) => (int) ($u->externalVariantId === '' ? 0 : $u->externalVariantId);
+
+        try {
+            $response = $this->post($account, '/api/v2/product/update_price', [
+                'item_id' => (int) $itemId,
+                'price_list' => array_map(fn (PriceUpdate $u) => [
+                    'model_id' => $modelId($u),
+                    'original_price' => (float) $u->price,
+                ], $updates),
+            ])['response'] ?? [];
+        } catch (ShopeeRequestRejected $e) {
+            $failed = StockPushResult::failed($e->getMessage());
+
+            return array_combine(array_map(fn (PriceUpdate $u) => $u->listingId, $updates), array_fill(0, count($updates), $failed));
+        }
+
+        $failures = [];
+
+        foreach ($response['failure_list'] ?? [] as $failure) {
+            if (is_array($failure)) {
+                $failures[(int) ($failure['model_id'] ?? 0)] = (string) ($failure['failed_reason'] ?? 'Ditolak Shopee');
+            }
+        }
+
+        $results = [];
+
+        foreach ($updates as $update) {
+            $results[$update->listingId] = isset($failures[$modelId($update)])
+                ? StockPushResult::failed('Shopee: '.mb_substr($failures[$modelId($update)], 0, 200))
                 : StockPushResult::ok();
         }
 
