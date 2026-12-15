@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureModuleEnabled;
 use App\Http\Middleware\EnsureTenantWritable;
 use App\Http\Middleware\StockApiAccess;
 use Illuminate\Foundation\Application;
@@ -21,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'stock.api.access' => StockApiAccess::class,
             'tenant.writable' => EnsureTenantWritable::class,
+            'module' => EnsureModuleEnabled::class,
         ]);
 
         // Langganan ditangguhkan/berhenti: hanya baca (lihat docs/BILLING.md).

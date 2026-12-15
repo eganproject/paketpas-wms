@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Mobile;
 
+use App\Billing\ModuleAccess;
 use App\Http\Controllers\Controller;
 use App\Models\MobileToken;
 use App\Models\User;
@@ -111,7 +112,9 @@ class AuthController extends Controller
                 // Menerima retur (stok bertambah / diajukan): returns.post.
                 'retur_terima' => $user->can('returns.post'),
                 // Absen dari HP: akun terhubung ke karyawan aktif bermetode HP.
-                'absen' => $employee !== null && $employee->is_active && $employee->allowsPhone(),
+                // Juga tertutup bila paket klien tidak menyertakan Absensi & Karyawan.
+                'absen' => $employee !== null && $employee->is_active && $employee->allowsPhone()
+                    && app(ModuleAccess::class)->enabled($user->tenant_id, ModuleAccess::ATTENDANCE),
             ],
         ];
     }

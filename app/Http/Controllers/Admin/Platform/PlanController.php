@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin\Platform;
 
+use App\Billing\ModuleAccess;
 use App\Http\Controllers\Controller;
 use App\Models\Plan;
 use Illuminate\Http\RedirectResponse;
@@ -61,7 +62,12 @@ class PlanController extends Controller implements HasMiddleware
             'max_orders_per_month' => $limit,
             'max_skus' => $limit,
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:1000'],
+            'modules' => ['nullable', 'array'],
+            'modules.*' => ['string', Rule::in(ModuleAccess::codes())],
         ]);
+
+        // Modul yang dibuka paket ini. Tidak ada yang dicentang = tanpa modul.
+        $data['modules'] = array_values(array_unique($data['modules'] ?? []));
 
         $data['is_active'] = $request->boolean('is_active');
         $data['sort_order'] = (int) ($data['sort_order'] ?? 0);

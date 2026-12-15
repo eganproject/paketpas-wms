@@ -22,7 +22,9 @@ class PlanSeeder extends Seeder
             ['code' => 'bisnis', 'name' => 'Bisnis (contoh)', 'sort_order' => 2,
                 'max_stores' => 5, 'max_users' => 15, 'max_orders_per_month' => 15000, 'max_skus' => 3000],
             ['code' => 'pro', 'name' => 'Pro (contoh)', 'sort_order' => 3,
-                'max_stores' => null, 'max_users' => null, 'max_orders_per_month' => null, 'max_skus' => null],
+                'max_stores' => null, 'max_users' => null, 'max_orders_per_month' => null, 'max_skus' => null,
+                // Contoh: hanya paket teratas yang membuka Absensi & Karyawan.
+                'modules' => ['attendance']],
         ];
 
         foreach ($plans as $plan) {

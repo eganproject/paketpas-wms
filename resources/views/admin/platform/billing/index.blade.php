@@ -82,7 +82,7 @@
                                         @if ($sub) @method('PUT') @endif
                                         <x-ui.select name="plan_id" class="w-36">
                                             @foreach ($sub ? $plans : $activePlans as $plan)
-                                                <option value="{{ $plan->id }}" @selected($sub?->plan_id === $plan->id)>{{ $plan->name }}</option>
+                                                <option value="{{ $plan->id }}" @selected($sub?->plan_id === $plan->id)>{{ $plan->name }}{{ $plan->moduleCodes() ? ' + '.collect($plan->moduleCodes())->map(fn ($m) => \App\Billing\ModuleAccess::label($m))->implode(', ') : '' }}</option>
                                             @endforeach
                                         </x-ui.select>
                                         <x-ui.select name="billing_cycle" class="w-28">

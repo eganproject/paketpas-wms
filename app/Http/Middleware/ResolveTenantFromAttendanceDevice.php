@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Billing\ModuleAccess;
 use App\Models\AttendanceDevice;
 use App\Models\Tenant;
 use App\Tenancy\TenantContext;
@@ -30,7 +31,9 @@ class ResolveTenantFromAttendanceDevice
             ->whereIn('tenant_id', Tenant::query()->where('is_active', true)->select('id'))
             ->value('tenant_id');
 
-        if ($tenantId === null) {
+        // Paket klien tanpa modul Absensi & Karyawan: mesinnya diperlakukan
+        // seperti mesin tak dikenal (ditolak), tap tidak disimpan.
+        if ($tenantId === null || ! app(ModuleAccess::class)->enabled((int) $tenantId, ModuleAccess::ATTENDANCE)) {
             return $next($request);
         }
 

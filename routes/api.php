@@ -76,10 +76,12 @@ Route::prefix('mobile')
             Route::get('/orders', [MobileOrderController::class, 'index'])->name('orders.index');
             Route::get('/orders/{order}', [MobileOrderController::class, 'show'])->name('orders.show');
 
-            // Absen lewat HP (selfie + lokasi).
-            Route::get('/absen', [MobileAttendanceController::class, 'today'])->name('absen.today');
-            Route::post('/absen', [MobileAttendanceController::class, 'store'])->name('absen.store');
-            Route::get('/absen/riwayat', [MobileAttendanceController::class, 'history'])->name('absen.history');
+            // Absen lewat HP (selfie + lokasi). Modul berbayar Absensi & Karyawan.
+            Route::middleware('module:attendance,mobile')->group(function (): void {
+                Route::get('/absen', [MobileAttendanceController::class, 'today'])->name('absen.today');
+                Route::post('/absen', [MobileAttendanceController::class, 'store'])->name('absen.store');
+                Route::get('/absen/riwayat', [MobileAttendanceController::class, 'history'])->name('absen.history');
+            });
         });
     });
 
