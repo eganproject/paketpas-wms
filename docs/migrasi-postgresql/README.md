@@ -13,7 +13,8 @@ disalin dari MySQL dengan [pgloader](https://pgloader.io).
 
 - Server PostgreSQL 14 ke atas (diuji di 16), dengan akun superuser untuk
   proses salin. Shared hosting Hostinger umumnya tidak menyediakan
-  PostgreSQL, jadi ini VPS atau layanan PostgreSQL terkelola.
+  PostgreSQL, jadi ini VPS atau layanan PostgreSQL terkelola. Cara
+  memasangnya di VPS ada di `VPS.md`.
 - PHP di server aplikasi punya ekstensi `pdo_pgsql`.
 - `pgloader` terpasang di mesin yang bisa menjangkau kedua database
   (`apt install pgloader` di Ubuntu/Debian).
@@ -29,8 +30,9 @@ disalin dari MySQL dengan [pgloader](https://pgloader.io).
    ```sql
    CREATE DATABASE paketpas_gladi
      TEMPLATE template0 ENCODING 'UTF8'
-     LC_COLLATE 'en_US.UTF-8' LC_CTYPE 'en_US.UTF-8';
+     LOCALE_PROVIDER icu ICU_LOCALE 'und' LOCALE 'C.UTF-8';
    ```
+   (Penjelasan pilihan urutan huruf ini ada di `VPS.md`.)
 4. Arahkan `.env` ke database itu (`DB_CONNECTION=pgsql`), lalu
    `php artisan migrate --force`. **Jangan** jalankan seeder: isinya ikut
    tersalin dari MySQL.
