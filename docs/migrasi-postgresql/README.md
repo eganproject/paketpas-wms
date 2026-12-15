@@ -14,18 +14,32 @@ disalin dari MySQL dengan [pgloader](https://pgloader.io).
 - Server PostgreSQL 14 ke atas (diuji di 16), dengan akun superuser untuk
   proses salin. Shared hosting Hostinger umumnya tidak menyediakan
   PostgreSQL, jadi ini VPS atau layanan PostgreSQL terkelola. Cara
-  memasangnya di VPS ada di `VPS.md`.
+  memasangnya di VPS ada di `VPS.md`, dan aplikasinya di
+  `APLIKASI-VPS.md`.
 - PHP di server aplikasi punya ekstensi `pdo_pgsql`.
-- `pgloader` terpasang di mesin yang bisa menjangkau kedua database
-  (`apt install pgloader` di Ubuntu/Debian).
+- `pgloader` dan MariaDB sementara di VPS
+  (`sudo apt install -y pgloader mariadb-server`). Cadangan MySQL dari
+  hosting dipulihkan ke MariaDB itu, lalu pgloader menyalin dari sana.
+  Dengan begitu MySQL di hosting tidak perlu dibuka untuk akses dari luar.
+  Setelah pindah selesai dan dua minggu berlalu, MariaDB ini boleh dihapus.
 - Waktu henti singkat. Untuk data sebesar sekarang, penyalinan butuh
   hitungan menit.
 
 ## 1. Gladi bersih (tanpa menyentuh live)
 
-1. Ambil cadangan MySQL live:
+1. Ambil cadangan MySQL live. Lewat SSH hosting:
    `mysqldump --single-transaction --routines --default-character-set=utf8mb4 NAMA_DB > paketpas-mysql-YYYYMMDD.sql`
-2. Pulihkan cadangan itu ke MySQL lokal atau di VPS.
+   Tanpa SSH: hPanel → Databases → phpMyAdmin → Export, format SQL.
+2. Salin berkas itu ke VPS dan pulihkan ke MariaDB sementara:
+   ```bash
+   sudo mysql -e "CREATE DATABASE paketpas_lama CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+     CREATE USER 'salin'@'127.0.0.1' IDENTIFIED BY 'SANDI_SEMENTARA';
+     GRANT SELECT ON paketpas_lama.* TO 'salin'@'127.0.0.1';"
+   sudo mysql --default-character-set=utf8mb4 paketpas_lama < paketpas-mysql-YYYYMMDD.sql
+   ```
+   Di `paketpas.load`, `FROM` menjadi
+   `mysql://salin:SANDI_SEMENTARA@127.0.0.1:3306/paketpas_lama`, dan
+   `ALTER SCHEMA 'paketpas_lama' RENAME TO 'public'`.
 3. Buat database PostgreSQL kosong dengan urutan huruf yang wajar:
    ```sql
    CREATE DATABASE paketpas_gladi
@@ -46,35 +60,47 @@ disalin dari MySQL dengan [pgloader](https://pgloader.io).
    Cocokkan beberapa angka (total stok, jumlah pesanan terbuka) dengan
    aplikasi live.
 
-## 2. Hari pindah
+## 2. Sehari sebelum pindah
 
-1. Pasang mode perawatan di live: `php artisan down`.
+- Turunkan TTL catatan DNS domain ke 300 detik (5 menit) di pengelola
+  domain, supaya perpindahan ke VPS cepat tersebar dan cepat dibatalkan.
+- Pastikan VPS sudah siap sampai langkah 6 di `APLIKASI-VPS.md`, dan gladi
+  di langkah 1 berhasil.
+
+## 3. Hari pindah
+
+1. Pasang mode perawatan di hosting: `php artisan down`. Mulai dari sini
+   tidak ada data baru yang masuk.
 2. Ambil cadangan MySQL terakhir (perintah di langkah 1.1) dan simpan di
    dua tempat. Ini titik kembali.
-3. Ulangi langkah 1.3 sampai 1.6 untuk database `paketpas` yang sungguhan.
-4. Deploy kode dari branch PostgreSQL, ubah `.env` di server:
-   `DB_CONNECTION=pgsql`, `DB_HOST`, `DB_PORT=5432`, `DB_DATABASE`,
-   `DB_USERNAME`, `DB_PASSWORD`, `DB_SSLMODE`.
-5. `php artisan config:cache && php artisan route:cache && php artisan view:cache`
-6. `php artisan up`, lalu periksa halaman yang sama seperti langkah 1.7
-   dan coba satu scan resi dan satu login dari aplikasi HP.
-7. Biarkan database MySQL lama tetap ada (hanya baca) setidaknya dua
-   minggu.
+3. Di VPS, pulihkan cadangan terakhir itu ke MariaDB sementara
+   (`DROP DATABASE paketpas_lama` lalu langkah 1.2 lagi). Kosongkan
+   database `paketpas` dan isi ulang: `php artisan migrate:fresh --force`,
+   lalu `pgloader paketpas.load` dan `cek-jumlah-baris.sh`. Semua harus
+   `ok`.
+4. Salin folder `storage/app` dari hosting ke VPS (`APLIKASI-VPS.md`,
+   bagian "Berkas unggahan").
+5. Ubah catatan DNS domain ke IP VPS.
+6. Setelah domain mengarah ke VPS (cek dengan `nslookup domain-anda.com`),
+   jalankan certbot dan cache (`APLIKASI-VPS.md`, langkah 7).
+7. Periksa halaman yang sama seperti langkah 1.7, coba satu scan resi,
+   satu login dari aplikasi HP, dan satu absen.
+8. Biarkan aplikasi di hosting tetap dalam mode perawatan dan database
+   MySQL lama tetap ada setidaknya dua minggu.
 
-## 3. Kalau harus kembali ke MySQL
+## 4. Kalau harus kembali ke hosting
 
-Selama belum ada transaksi baru yang penting di PostgreSQL:
+Selama belum ada transaksi baru yang penting di VPS:
 
-1. `php artisan down`
-2. Deploy ulang kode versi sebelumnya (commit sebelum branch ini digabung).
-3. Kembalikan `.env` ke `DB_CONNECTION=mysql` dengan isian lama, lalu
-   `php artisan config:cache`.
-4. `php artisan up`.
+1. Kembalikan catatan DNS ke IP hosting.
+2. Di hosting: `php artisan up`. Kode dan `.env` di hosting tidak pernah
+   diubah, jadi aplikasi lama langsung jalan dengan MySQL seperti semula.
+3. Di VPS: `php artisan down`.
 
-Database MySQL lama tidak berubah selama pindah, jadi tidak ada yang perlu
-dipulihkan. Bila PostgreSQL sudah dipakai beberapa jam, transaksi di
-rentang itu harus dicatat ulang di MySQL secara manual; karena itu
-putuskan kembali atau lanjut dalam jam pertama.
+`pgloader` hanya membaca MySQL, jadi tidak ada yang perlu dipulihkan di
+sana. Bila VPS sudah dipakai beberapa jam, transaksi di rentang itu harus
+dicatat ulang di aplikasi lama; karena itu putuskan kembali atau lanjut
+dalam jam pertama.
 
 ## Beda perilaku yang perlu diingat
 
