@@ -1,0 +1,25 @@
+<?php
+
+namespace App\Providers;
+
+use App\Billing\BillingState;
+use App\Billing\PlanLimitGuard;
+use App\Models\Subscription;
+use Illuminate\Support\ServiceProvider;
+
+class BillingServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->app->singleton(BillingState::class);
+    }
+
+    public function boot(): void
+    {
+        $forget = fn (Subscription $s) => $this->app->make(BillingState::class)->forget((int) $s->tenant_id);
+        Subscription::saved($forget);
+        Subscription::deleted($forget);
+
+        PlanLimitGuard::register();
+    }
+}

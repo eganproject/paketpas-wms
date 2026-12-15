@@ -79,6 +79,11 @@ polling pesanan, dan kirim stok.
 untuk `ChannelSyncRun`, `ChannelStockSync`, `ChannelWebhookEvent` (30 hari)
 bila `CHANNEL_SYNC_ENABLED=true`. Webhook tetap diterima walau penjadwal mati.
 
+Tenant yang langganannya ditangguhkan atau berhenti (tahap 5, lihat
+`docs/BILLING.md`) dilewati: tidak ada dispatch, pekerjaan antrean selesai
+tanpa memanggil marketplace, dan webhook diabaikan. Setelah aktif lagi,
+sinkron melanjutkan dari kursor terakhir.
+
 Dua jenis "tunggu dulu":
 
 - `ChannelRateLimited` dari marketplace: toko diistirahatkan dengan jeda

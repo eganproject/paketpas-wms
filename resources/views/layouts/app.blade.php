@@ -89,6 +89,7 @@
         <main data-app-main class="px-4 pb-28 pt-5 sm:px-6 lg:pb-10">
             <div id="page-content" class="mx-auto w-full max-w-7xl">
                 @include('layouts.page-tabs')
+                <x-billing.banner />
                 {{ $slot }}
             </div>
         </main>

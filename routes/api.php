@@ -2,8 +2,10 @@
 
 use App\Http\Controllers\Admin\OutboundHandoverController;
 use App\Http\Controllers\Admin\OutboundMarketplaceController;
-use App\Http\Controllers\Admin\ReturnMarketplaceController;
 use App\Http\Controllers\Admin\OutboundScanController;
+use App\Http\Controllers\Admin\ReturnMarketplaceController;
+use App\Http\Controllers\Api\BillingWebhookController;
+use App\Http\Controllers\Api\ChannelWebhookController;
 use App\Http\Controllers\Api\Mobile\AppReleaseController;
 use App\Http\Controllers\Api\Mobile\AppVersionController;
 use App\Http\Controllers\Api\Mobile\AttendanceController as MobileAttendanceController;
@@ -48,7 +50,7 @@ Route::prefix('mobile')
             ->middleware('throttle:10,1')
             ->name('app-releases.store');
 
-        Route::middleware(['auth:mobile', 'throttle:240,1'])->group(function (): void {
+        Route::middleware(['auth:mobile', 'throttle:240,1', 'tenant.writable:mobile'])->group(function (): void {
             Route::get('/me', [MobileAuthController::class, 'me'])->name('me');
             Route::post('/logout', [MobileAuthController::class, 'logout'])->name('logout');
 
@@ -85,7 +87,13 @@ Route::prefix('mobile')
  * Webhook marketplace (Shopee, TikTok Shop, ...). Tanpa login; keaslian
  * dari tanda tangan marketplace, tenant dari toko pengirim.
  */
-Route::post('/webhooks/channels/{channel}', \App\Http\Controllers\Api\ChannelWebhookController::class)
+// Gateway pembayaran langganan (kelak). Transfer manual tidak memakainya.
+Route::post('/webhooks/billing/{gateway}', BillingWebhookController::class)
+    ->where('gateway', '[a-z_]{1,30}')
+    ->middleware('throttle:120,1')
+    ->name('webhooks.billing');
+
+Route::post('/webhooks/channels/{channel}', ChannelWebhookController::class)
     ->where('channel', '[a-z_]+')
     ->middleware('throttle:channel-webhooks')
     ->name('channels.webhook');

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureTenantWritable;
 use App\Http\Middleware\StockApiAccess;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -19,7 +20,11 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'stock.api.access' => StockApiAccess::class,
+            'tenant.writable' => EnsureTenantWritable::class,
         ]);
+
+        // Langganan ditangguhkan/berhenti: hanya baca (lihat docs/BILLING.md).
+        $middleware->appendToGroup('web', EnsureTenantWritable::class);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         // Semua alamat /api/* (termasuk aplikasi Android) selalu dijawab

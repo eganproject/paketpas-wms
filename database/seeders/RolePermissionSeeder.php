@@ -129,6 +129,10 @@ class RolePermissionSeeder extends Seeder
             'prices.update' => 'Mengubah harga dasar, harga tetap toko, aturan harga & saklar kirim harga',
             'prices.view_cost' => 'Melihat HPP, batas bawah & margin di halaman harga',
         ],
+        'Langganan' => [
+            'billing.view' => 'Melihat paket, pemakaian & invoice langganan Paketpas',
+            'billing.pay' => 'Mengirim konfirmasi pembayaran invoice langganan',
+        ],
         'API Stok' => [
             'stock-api-access.view' => 'Melihat daftar IP API stok',
             'stock-api-access.update' => 'Menambah dan mengubah IP API stok',

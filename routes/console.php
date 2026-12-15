@@ -26,3 +26,9 @@ if (config('channels.sync_enabled')) {
         ChannelWebhookEvent::class,
     ]])->dailyAt('02:40')->name('channels-prune');
 }
+
+// Langganan & tagihan: invoice, perpanjangan, tunggakan, penangguhan.
+// Mati sampai BILLING_SCHEDULER_ENABLED=true (lihat docs/BILLING.md).
+if (config('billing.scheduler_enabled')) {
+    Schedule::command('billing:run')->dailyAt('01:00')->withoutOverlapping(60)->onOneServer()->name('billing-run');
+}
