@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Billing\BillingState;
 use App\Channels\ChannelRegistry;
 use App\Channels\Contracts\SupportsPricePush;
 use App\Channels\Contracts\SupportsReturns;
@@ -61,6 +62,12 @@ class DispatchChannelSync extends Command
 
         foreach ($accounts as $account) {
             $tenantId = (int) $account->tenant_id;
+
+            // Langganan ditangguhkan/berhenti: tidak ada sinkron. Toko
+            // mengejar lagi dari kursor terakhir begitu aktif kembali.
+            if (app(BillingState::class)->isReadOnly($tenantId)) {
+                continue;
+            }
 
             $queued += $context->run($tenantId, function () use ($account, $tenantId, $registry) {
                 $jobs = [];

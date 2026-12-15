@@ -1,6 +1,11 @@
 <?php
 
 use App\Http\Controllers\Admin\ApprovalController;
+use App\Http\Controllers\Admin\AttendanceController;
+use App\Http\Controllers\Admin\AttendanceLeaveController;
+use App\Http\Controllers\Admin\AttendanceReportController;
+use App\Http\Controllers\Admin\AttendanceSettingController;
+use App\Http\Controllers\Admin\BillingController;
 use App\Http\Controllers\Admin\Channels\ChannelAccountController;
 use App\Http\Controllers\Admin\Channels\ChannelListingController;
 use App\Http\Controllers\Admin\Channels\ChannelPriceController;
@@ -8,17 +13,28 @@ use App\Http\Controllers\Admin\Channels\ChannelReturnController;
 use App\Http\Controllers\Admin\Channels\ChannelSyncLogController;
 use App\Http\Controllers\Admin\Channels\ShopeeConnectController;
 use App\Http\Controllers\Admin\Channels\TiktokShopConnectController;
-use App\Http\Controllers\Admin\JobPositionController;
 use App\Http\Controllers\Admin\CourierReportController;
 use App\Http\Controllers\Admin\DailyWaybillReportController;
 use App\Http\Controllers\Admin\DamagedStockController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\EmployeeController;
 use App\Http\Controllers\Admin\InboundController;
+use App\Http\Controllers\Admin\JobPositionController;
+use App\Http\Controllers\Admin\MobileAppReleaseController;
+use App\Http\Controllers\Admin\OrderController;
+use App\Http\Controllers\Admin\OrderPriorityController;
 use App\Http\Controllers\Admin\OutboundController;
 use App\Http\Controllers\Admin\OutboundHandoverController;
 use App\Http\Controllers\Admin\OutboundMarketplaceController;
 use App\Http\Controllers\Admin\OutboundScanController;
+use App\Http\Controllers\Admin\OwnerReportController;
+use App\Http\Controllers\Admin\PackingListController;
 use App\Http\Controllers\Admin\PermissionController;
+use App\Http\Controllers\Admin\Platform\BillingController as PlatformBillingController;
+use App\Http\Controllers\Admin\Platform\PlanController as PlatformPlanController;
+use App\Http\Controllers\Admin\Platform\TenantController as PlatformTenantController;
+use App\Http\Controllers\Admin\PoDeadlineController;
+use App\Http\Controllers\Admin\PoPeriodController;
 use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\ProductGroupController;
 use App\Http\Controllers\Admin\ProductImportController;
@@ -30,10 +46,9 @@ use App\Http\Controllers\Admin\ReturnScanController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\ShipmentImportController;
 use App\Http\Controllers\Admin\ShipmentOrderCancellationController;
+use App\Http\Controllers\Admin\ShipmentOrderDeadlineController;
 use App\Http\Controllers\Admin\ShipmentSkuMatchController;
 use App\Http\Controllers\Admin\StockAdjustmentController;
-use App\Http\Controllers\Admin\MobileAppReleaseController;
-use App\Http\Controllers\Admin\Platform\TenantController as PlatformTenantController;
 use App\Http\Controllers\Admin\StockApiAllowedIpController;
 use App\Http\Controllers\Admin\StockMovementController;
 use App\Http\Controllers\Admin\StockOpnameController;
@@ -41,23 +56,13 @@ use App\Http\Controllers\Admin\StockOpnameStationController;
 use App\Http\Controllers\Admin\StockReportController;
 use App\Http\Controllers\Admin\SupplierController;
 use App\Http\Controllers\Admin\UserController;
-use App\Http\Controllers\Admin\OrderPriorityController;
-use App\Http\Controllers\Admin\PoDeadlineController;
-use App\Http\Controllers\Admin\PoPeriodController;
-use App\Http\Controllers\Admin\ShipmentOrderDeadlineController;
-use App\Http\Controllers\Admin\OrderController;
-use App\Http\Controllers\Admin\OwnerReportController;
-use App\Http\Controllers\Admin\PackingListController;
-use App\Http\Controllers\Admin\AttendanceController;
-use App\Http\Controllers\Admin\AttendanceLeaveController;
-use App\Http\Controllers\Admin\AttendanceReportController;
-use App\Http\Controllers\Admin\AttendanceSettingController;
-use App\Http\Controllers\Admin\EmployeeController;
 use App\Http\Controllers\Admin\WorkShiftController;
-use App\Http\Controllers\Attendance\IclockController;
 use App\Http\Controllers\AppDownloadPageController;
+use App\Http\Controllers\Attendance\IclockController;
 use App\Http\Controllers\LandingPageController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Middleware\ResolveTenantFromAttendanceDevice;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 // Halaman depan publik: landing page Paketpas. Panel admin tetap di /admin.
@@ -71,7 +76,7 @@ Route::get('unduh-aplikasi', AppDownloadPageController::class)
 
 // Mesin fingerprint ZKTeco (protokol push iclock). Tanpa login: yang dilayani
 // hanya nomor seri yang terdaftar di Lokasi & Mesin Absen.
-Route::middleware(['throttle:iclock', \App\Http\Middleware\ResolveTenantFromAttendanceDevice::class])->group(function () {
+Route::middleware(['throttle:iclock', ResolveTenantFromAttendanceDevice::class])->group(function () {
     Route::get('iclock/cdata', [IclockController::class, 'handshake']);
     Route::post('iclock/cdata', [IclockController::class, 'receive']);
     Route::get('iclock/getrequest', [IclockController::class, 'getrequest']);
@@ -223,7 +228,7 @@ Route::middleware('auth')
         Route::get('orders/packing-list/pdf', [PackingListController::class, 'pdf'])->name('orders.packing.pdf');
         Route::get('orders/packing-list', [PackingListController::class, 'index'])->name('orders.packing');
         // Status Resi sudah digabung ke Pesanan; alamat lamanya tetap jalan.
-        Route::get('imports/status', fn (\Illuminate\Http\Request $request) => redirect()->route('admin.orders.index', $request->query(), 301))->name('imports.status');
+        Route::get('imports/status', fn (Request $request) => redirect()->route('admin.orders.index', $request->query(), 301))->name('imports.status');
         Route::get('imports/daily/export', [DailyWaybillReportController::class, 'export'])->name('imports.daily.export');
         Route::get('imports/daily', [DailyWaybillReportController::class, 'index'])->name('imports.daily');
         Route::get('imports/couriers/export', [CourierReportController::class, 'export'])->name('imports.couriers.export');
@@ -253,6 +258,25 @@ Route::middleware('auth')
         Route::post('platform/tenants', [PlatformTenantController::class, 'store'])->name('platform.tenants.store');
         Route::put('platform/tenants/{tenant}', [PlatformTenantController::class, 'update'])->name('platform.tenants.update');
         Route::post('platform/tenants/{tenant}/stock-api-token', [PlatformTenantController::class, 'rotateStockApiToken'])->name('platform.tenants.stock-api-token');
+
+        Route::get('platform/plans', [PlatformPlanController::class, 'index'])->name('platform.plans.index');
+        Route::post('platform/plans', [PlatformPlanController::class, 'store'])->name('platform.plans.store');
+        Route::put('platform/plans/{plan}', [PlatformPlanController::class, 'update'])->name('platform.plans.update');
+        Route::get('platform/billing', [PlatformBillingController::class, 'index'])->name('platform.billing.index');
+        Route::post('platform/billing/{tenant}/trial', [PlatformBillingController::class, 'startTrial'])->name('platform.billing.trial');
+        Route::put('platform/billing/{tenant}/plan', [PlatformBillingController::class, 'changePlan'])->name('platform.billing.plan');
+        Route::post('platform/billing/{tenant}/cancel', [PlatformBillingController::class, 'cancel'])->name('platform.billing.cancel');
+        Route::post('platform/billing/{tenant}/reactivate', [PlatformBillingController::class, 'reactivate'])->name('platform.billing.reactivate');
+        Route::post('platform/billing/payments/{payment}/confirm', [PlatformBillingController::class, 'confirmPayment'])->whereNumber('payment')->name('platform.billing.payments.confirm');
+        Route::post('platform/billing/payments/{payment}/reject', [PlatformBillingController::class, 'rejectPayment'])->whereNumber('payment')->name('platform.billing.payments.reject');
+        Route::post('platform/billing/invoices/{invoice}/record', [PlatformBillingController::class, 'recordPayment'])->whereNumber('invoice')->name('platform.billing.invoices.record');
+        Route::post('platform/billing/invoices/{invoice}/void', [PlatformBillingController::class, 'voidInvoice'])->whereNumber('invoice')->name('platform.billing.invoices.void');
+        Route::get('platform/billing/invoices/{invoice}/pdf', [PlatformBillingController::class, 'invoicePdf'])->whereNumber('invoice')->name('platform.billing.invoices.pdf');
+
+        // Langganan milik klien sendiri
+        Route::get('billing', [BillingController::class, 'index'])->name('billing.index');
+        Route::get('billing/invoices/{invoice}/pdf', [BillingController::class, 'invoice'])->name('billing.invoices.pdf');
+        Route::post('billing/invoices/{invoice}/pay', [BillingController::class, 'pay'])->name('billing.invoices.pay');
 
         // Hubungkan toko marketplace (otorisasi di situs marketplace).
         Route::get('channels/shopee/connect', [ShopeeConnectController::class, 'redirect'])->name('channels.shopee.connect');

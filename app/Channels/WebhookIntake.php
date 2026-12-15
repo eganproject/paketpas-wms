@@ -2,6 +2,7 @@
 
 namespace App\Channels;
 
+use App\Billing\BillingState;
 use App\Channels\Exceptions\InvalidWebhookSignature;
 use App\Jobs\Channels\ProcessChannelWebhook;
 use App\Models\ChannelAccount;
@@ -17,9 +18,7 @@ use App\Tenancy\TenantContext;
  */
 class WebhookIntake
 {
-    public function __construct(private readonly ChannelRegistry $registry)
-    {
-    }
+    public function __construct(private readonly ChannelRegistry $registry) {}
 
     /**
      * @return ChannelWebhookEvent|null null = toko tidak dikenal/nonaktif (diabaikan)
@@ -44,7 +43,8 @@ class WebhookIntake
             ->first());
 
         if ($account === null || ! $account->is_active
-            || ! Tenant::query()->whereKey($account->tenant_id)->where('is_active', true)->exists()) {
+            || ! Tenant::query()->whereKey($account->tenant_id)->where('is_active', true)->exists()
+            || app(BillingState::class)->isReadOnly((int) $account->tenant_id)) {
             return null;
         }
 

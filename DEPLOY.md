@@ -339,3 +339,24 @@ Detail di `docs/PRICING.md`. Ringkasnya:
    cek di sandbox dulu sebelum menyalakan saklar di toko asli.
 5. Jangan biarkan Optima atau Seller Center lain mengubah harga toko yang
    sama secara otomatis bersamaan.
+
+## 13. Langganan & tagihan
+
+Detail di `docs/BILLING.md`. Ringkasnya:
+
+1. `php artisan migrate`, lalu
+   `php artisan db:seed --class=RolePermissionSeeder` (izin `billing.view`,
+   `billing.pay`) dan, bila mau contoh paket,
+   `php artisan db:seed --class=PlanSeeder` (harga Rp 0, nonaktif).
+2. Isi harga dan batas paket di Langganan > Paket, lalu aktifkan.
+3. Isi `.env`: `BILLING_SELLER_NAME/ADDRESS/TAX_ID/EMAIL`,
+   `BILLING_BANK_NAME/ACCOUNT_NUMBER/ACCOUNT_NAME`, dan pajak
+   (`BILLING_TAX_ENABLED`, `BILLING_TAX_RATE`, `BILLING_TAX_LABEL`) bila
+   dipakai. Jalankan `php artisan config:cache` setelahnya.
+4. Mulai uji coba per klien di Langganan > Tagihan Klien. Klien tanpa
+   langganan (termasuk tenant 1) tidak dibatasi.
+5. Penjadwal perpanjangan & invoice mati sampai
+   `BILLING_SCHEDULER_ENABLED=true`. Coba dulu dengan
+   `php artisan billing:run --tenant=ID` di satu klien.
+6. Tenant yang ditangguhkan hanya-baca dan sinkron marketplacenya berhenti;
+   datanya tidak dihapus.

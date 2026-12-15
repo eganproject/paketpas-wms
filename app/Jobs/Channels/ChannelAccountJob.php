@@ -2,6 +2,7 @@
 
 namespace App\Jobs\Channels;
 
+use App\Billing\BillingState;
 use App\Channels\ChannelRegistry;
 use App\Channels\ChannelSyncRecorder;
 use App\Channels\ChannelThrottle;
@@ -54,6 +55,11 @@ abstract class ChannelAccountJob implements ShouldQueue
         $account = ChannelAccount::query()->find($this->accountId);
 
         if ($account === null || ! $account->isUsable() || ($needsStockPush && ! $account->stock_push_enabled)) {
+            return null;
+        }
+
+        // Langganan ditangguhkan/berhenti: pekerjaan yang terlanjur antre dibuang.
+        if (app(BillingState::class)->isReadOnly((int) $account->tenant_id)) {
             return null;
         }
 

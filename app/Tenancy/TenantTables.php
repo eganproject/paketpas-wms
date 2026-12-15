@@ -26,6 +26,7 @@ final class TenantTables
         'channel_accounts', 'channel_listings', 'channel_orders', 'channel_order_items',
         'channel_stock_syncs', 'channel_sync_runs', 'channel_webhook_events', 'channel_returns',
         'channel_price_rules', 'channel_price_overrides', 'channel_price_changes', 'channel_price_pushes',
+        'subscriptions', 'subscription_events', 'invoices', 'invoice_items', 'payments',
     ];
 
     /** Tabel global yang sengaja TIDAK dipisah per tenant. */
@@ -33,5 +34,6 @@ final class TenantTables
         'tenants', 'permissions', 'permission_role', 'mobile_tokens', 'mobile_app_releases',
         'migrations', 'sessions', 'password_reset_tokens', 'cache', 'cache_locks',
         'jobs', 'job_batches', 'failed_jobs',
+        'plans', 'billing_sequences',
     ];
 }

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Outbound;
 use Illuminate\Support\Collection;
 
 /**
@@ -255,6 +256,17 @@ class Navigation
                             'match' => 'admin.platform.tenants.*', 'can' => 'platform.tenants',
                             'keywords' => 'tenant klien perusahaan platform'],
                     ]],
+                    ['label' => 'Langganan', 'icon' => 'calendar', 'tabs' => [
+                        ['label' => 'Langganan Saya', 'icon' => 'calendar', 'route' => 'admin.billing.index',
+                            'match' => 'admin.billing.*', 'can' => 'billing.view',
+                            'keywords' => 'langganan paket tagihan invoice bayar pemakaian batas'],
+                        ['label' => 'Tagihan Klien', 'icon' => 'report', 'route' => 'admin.platform.billing.index',
+                            'match' => 'admin.platform.billing.*', 'can' => 'platform.billing',
+                            'keywords' => 'tagihan klien invoice pembayaran transfer konfirmasi langganan platform'],
+                        ['label' => 'Paket', 'icon' => 'layers', 'route' => 'admin.platform.plans.index',
+                            'match' => 'admin.platform.plans.*', 'can' => 'platform.billing',
+                            'keywords' => 'paket harga plan batas platform'],
+                    ]],
                 ],
             ],
         ];
@@ -369,7 +381,7 @@ class Navigation
 
         $outbound = request()->route('outbound');
 
-        return $outbound instanceof \App\Models\Outbound && $outbound->isMarketplace();
+        return $outbound instanceof Outbound && $outbound->isMarketplace();
     }
 
     /**
