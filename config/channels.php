@@ -87,6 +87,15 @@ return [
         ],
     ],
 
+    // Laba per pesanan: rincian potongan & dana diterima dibaca sekali per
+    // pesanan yang sudah selesai (status completed), sedikit demi sedikit.
+    'finance' => [
+        'pull_minutes' => (int) env('CHANNEL_FINANCE_PULL_MINUTES', 60),
+        'per_run' => (int) env('CHANNEL_FINANCE_PER_RUN', 30),
+        // Pesanan selesai yang lebih tua dari ini tidak dibaca lagi.
+        'max_age_days' => 60,
+    ],
+
     'backoff' => [
         'base_seconds' => 60,
         'max_seconds' => 3600,

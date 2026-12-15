@@ -105,11 +105,69 @@ harus mendukung lock (database, redis, file; bukan array).
 ```
 barang biasa = stok rak − unit di dokumen keluar belum diproses
              − unit pesanan marketplace unpaid/to_ship tanpa dokumen gudang
-paket        = paket utuh dari sisa komponennya
+jatah toko   = bagian toko ini dari angka di atas (lihat Alokasi stok)
+paket        = paket utuh dari jatah komponennya di toko itu
 hasil        = max(0, angka di atas − settings.stock_buffer toko)
 ```
 
 Barang/paket nonaktif = 0.
+
+### Paket (bundling)
+
+Paket (`products.type = bundle`, resep di `product_bundle_items`) sudah ada
+sebelum lapisan channel: stoknya = paket utuh dari komponen, dan dokumen
+keluar memecah paket ke komponennya (`BundleExploder`) sehingga stok yang
+terpotong adalah komponennya. Listing marketplace boleh dipetakan ke paket;
+stok yang dikirim adalah jumlah paket hasil hitung. Perubahan stok komponen
+atau perubahan resep paket mengirim ulang listing paket yang terdampak
+(hanya yang berubah, lewat jeda `channels.stock.debounce_seconds`).
+
+## Alokasi stok
+
+Halaman Toko Marketplace > Alokasi Stok. Tidak ada stok cadangan khusus.
+
+- Jatah bawaan per toko: persen dari stok tersedia (dibulatkan ke bawah)
+  atau jumlah tetap. Jatah per SKU (tabel `channel_stock_allocations`)
+  mengalahkan jatah bawaan. Paket tidak diberi jatah sendiri: jumlahnya
+  dihitung dari jatah komponennya di toko itu.
+- Bila total jatah melebihi stok tersedia, semua jatah dipotong sebanding.
+  Total jatah tidak pernah melebihi stok tersedia.
+- Sisa untuk toko tanpa jatah (`AppSetting channel_stock_remainder`):
+  `shared` (bawaan, sama seperti sebelum ada fitur ini: tiap toko tanpa
+  jatah melihat seluruh sisa), `split` (dibagi rata; total semua toko tidak
+  pernah melebihi stok), atau `hold` (toko tanpa jatah melihat 0).
+  Pilih `split` bila tidak boleh ada oversell sama sekali.
+- Hanya toko yang tersambung dan kirim stoknya menyala yang ikut dibagi.
+- Setiap perubahan jatah mengirim ulang stok semua toko (yang tidak berubah
+  tidak dikirim).
+
+## Laba per pesanan
+
+Halaman Toko Marketplace > Laba per Pesanan (izin `channels.view`; HPP dan
+laba hanya untuk `prices.view_cost`; isian manual butuh `channels.update`).
+
+```
+laba = penjualan − potongan marketplace − ongkir ditanggung penjual
+       − biaya lain − HPP
+```
+
+- Penjualan: Σ (harga × jumlah − diskon) per baris pesanan.
+- HPP: dicatat per baris saat pesanan pertama masuk
+  (`channel_order_items.unit_cost`; paket = jumlah HPP isinya) dan tidak
+  berubah walau HPP master diubah kemudian. Baris tanpa HPP membuat laba
+  pesanan itu kosong, bukan nol.
+- Potongan, ongkir, dana diterima: dibaca dari marketplace untuk pesanan
+  `completed` oleh `PullChannelOrderFinance` (Shopee
+  `payment/get_escrow_detail`, TikTok `finance/.../statement_transactions`),
+  sekali per pesanan, paling banyak `CHANNEL_FINANCE_PER_RUN` (30) per jalan
+  tiap `CHANNEL_FINANCE_PULL_MINUTES` (60), pesanan sampai 60 hari. Ikut
+  saklar sinkron pesanan toko. Nama kolom dari dokumentasi, belum diuji ke
+  API sungguhan: uji di sandbox dulu.
+- Bila dana diterima diketahui, selisih yang tersisa (voucher penjual dll.)
+  masuk "biaya lain", sehingga laba = dana diterima − HPP.
+- Isian manual (potongan, ongkir, biaya lain) mengalahkan data marketplace
+  dan tidak pernah ditimpa. Tanpa data apa pun, potongan diperkirakan dari
+  persen potongan di Ringkasan Bisnis (ditandai "Perkiraan").
 
 ## Rahasia
 

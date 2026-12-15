@@ -6,6 +6,7 @@ use App\Channels\ChannelRegistry;
 use App\Channels\ChannelStockNotifier;
 use App\Models\MobileToken;
 use App\Models\Product;
+use App\Models\ProductBundleItem;
 use App\Models\User;
 use App\Services\StockApiSyncService;
 use App\Tenancy\TenantAgnosticUserProvider;
@@ -56,6 +57,9 @@ class AppServiceProvider extends ServiceProvider
                 app(ChannelStockNotifier::class)->productsChanged([$product->id]);
             }
         });
+        // Isi paket berubah: jumlah paket di marketplace ikut berubah.
+        ProductBundleItem::saved(fn (ProductBundleItem $item) => app(ChannelStockNotifier::class)->productsChanged([(int) $item->bundle_id]));
+        ProductBundleItem::deleted(fn (ProductBundleItem $item) => app(ChannelStockNotifier::class)->productsChanged([(int) $item->bundle_id]));
         Product::deleting(fn (Product $product) => StockApiSyncService::markDeleted($product));
     }
 

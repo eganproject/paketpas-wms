@@ -16,13 +16,17 @@ use Illuminate\Support\Collection;
  *   barang biasa = saldo rak − unit di dokumen keluar yang belum diproses
  *                  − unit pesanan marketplace terbuka yang belum punya
  *                    dokumen gudang (belum bayar / siap kirim)
+ *   lalu dibagi per toko bila ada jatah alokasi (StockAllocator)
  *   paket        = jumlah paket utuh yang bisa dibentuk dari sisa komponennya
+ *                  (jatah komponen di toko itu)
  *   lalu dikurangi penyangga toko (settings.stock_buffer), tidak pernah < 0.
  *
  * Barang/paket nonaktif selalu 0.
  */
 class ChannelStockCalculator
 {
+    public function __construct(private readonly StockAllocator $allocator) {}
+
     /**
      * @param  Collection<int, ChannelListing>  $listings  milik satu toko
      * @return array<int, int> listing_id => jumlah
@@ -45,13 +49,10 @@ class ChannelStockCalculator
             ->merge($recipes->flatten(1)->pluck('component_id'))
             ->unique()->values();
 
-        $singles = Product::query()->whereKey($singleIds)->get()->keyBy('id');
-        $committed = Product::committedUnits($singleIds);
-        $reserved = $this->reservedUnits($singleIds);
+        $free = $this->available($singleIds);
 
-        $free = $singles->map(fn (Product $p) => $p->is_active
-            ? max(0, (int) $p->stock - ($committed[$p->id] ?? 0) - ($reserved[$p->id] ?? 0))
-            : 0);
+        // Jatah per toko (bila diatur). Paket dihitung dari jatah komponennya.
+        $free = collect($this->allocator->forAccount($account, $free->all()));
 
         $buffer = max(0, (int) $account->setting('stock_buffer', 0));
         $result = [];
@@ -71,6 +72,51 @@ class ChannelStockCalculator
         }
 
         return $result;
+    }
+
+    /**
+     * Stok tersedia barang biasa sebelum dibagi ke toko.
+     *
+     * @param  Collection<int, int>  $singleIds
+     * @return Collection<int, int> product_id => unit
+     */
+    public function available(Collection $singleIds): Collection
+    {
+        $singles = Product::query()->whereKey($singleIds)->get()->keyBy('id');
+        $committed = Product::committedUnits($singleIds);
+        $reserved = $this->reservedUnits($singleIds);
+
+        return $singles->map(fn (Product $p) => $p->is_active
+            ? max(0, (int) $p->stock - ($committed[$p->id] ?? 0) - ($reserved[$p->id] ?? 0))
+            : 0);
+    }
+
+    /**
+     * Pratinjau: berapa unit satu barang/paket yang akan ditawarkan tiap toko
+     * peserta alokasi (sebelum penyangga).
+     *
+     * @return array{available: int, shares: array<int, int>}
+     */
+    public function preview(Product $product): array
+    {
+        $recipe = $product->isBundle()
+            ? ProductBundleItem::query()->where('bundle_id', $product->id)->get()
+            : collect();
+        $ids = $product->isBundle() ? $recipe->pluck('component_id')->unique()->values() : collect([$product->id]);
+        $free = $this->available($ids);
+        $shares = [];
+
+        foreach ($this->allocator->participants() as $account) {
+            $mine = collect($this->allocator->forAccount($account, $free->all()));
+            $shares[$account->id] = $product->isBundle()
+                ? $this->bundleSets($product, $recipe, $mine)
+                : (int) ($mine[$product->id] ?? 0);
+        }
+
+        return [
+            'available' => $product->isBundle() ? $this->bundleSets($product, $recipe, $free) : (int) ($free[$product->id] ?? 0),
+            'shares' => $shares,
+        ];
     }
 
     private function bundleSets(Product $bundle, Collection $recipe, Collection $free): int

@@ -3,11 +3,13 @@
 namespace App\Channels\Drivers;
 
 use App\Channels\Contracts\ChannelDriver;
+use App\Channels\Contracts\SupportsOrderFinance;
 use App\Channels\Contracts\SupportsPricePush;
 use App\Channels\Data\ChannelOrderData;
 use App\Channels\Data\CredentialSet;
 use App\Channels\Data\ListingData;
 use App\Channels\Data\ListingPage;
+use App\Channels\Data\OrderFinanceData;
 use App\Channels\Data\OrderPage;
 use App\Channels\Data\RateLimitPolicy;
 use App\Channels\Data\StockPushResult;
@@ -22,7 +24,7 @@ use Throwable;
  * Marketplace tiruan di memori untuk tes. Tidak pernah memanggil jaringan.
  * Juga jadi contoh bentuk driver untuk Shopee/TikTok di tahap 3.
  */
-class FakeChannelDriver implements ChannelDriver, SupportsPricePush
+class FakeChannelDriver implements ChannelDriver, SupportsOrderFinance, SupportsPricePush
 {
     public const WEBHOOK_SECRET = 'fake-webhook-secret';
 
@@ -46,6 +48,9 @@ class FakeChannelDriver implements ChannelDriver, SupportsPricePush
 
     /** @var array<int, string> listingId => galat yang ditolak marketplace */
     public array $rejectStock = [];
+
+    /** @var array<string, OrderFinanceData> "shopId|orderId" => rincian dana */
+    public array $finance = [];
 
     public int $pageSize = 50;
 
@@ -119,6 +124,13 @@ class FakeChannelDriver implements ChannelDriver, SupportsPricePush
         }
 
         return null;
+    }
+
+    public function fetchOrderFinance(ChannelAccount $account, string $externalOrderId): ?OrderFinanceData
+    {
+        $this->call('fetchOrderFinance', $account);
+
+        return $this->finance[$account->external_shop_id.'|'.$externalOrderId] ?? null;
     }
 
     public function fetchListings(ChannelAccount $account, ?string $cursor = null): ListingPage

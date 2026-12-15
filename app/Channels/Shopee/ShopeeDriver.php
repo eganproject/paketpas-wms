@@ -4,6 +4,7 @@ namespace App\Channels\Shopee;
 
 use App\Channels\ChannelCredentialRefresher;
 use App\Channels\Contracts\ChannelDriver;
+use App\Channels\Contracts\SupportsOrderFinance;
 use App\Channels\Contracts\SupportsPricePush;
 use App\Channels\Contracts\SupportsReturns;
 use App\Channels\Data\ChannelOrderData;
@@ -11,6 +12,7 @@ use App\Channels\Data\ChannelReturnData;
 use App\Channels\Data\CredentialSet;
 use App\Channels\Data\ListingData;
 use App\Channels\Data\ListingPage;
+use App\Channels\Data\OrderFinanceData;
 use App\Channels\Data\OrderPage;
 use App\Channels\Data\PriceUpdate;
 use App\Channels\Data\RateLimitPolicy;
@@ -30,7 +32,7 @@ use Carbon\CarbonInterface;
  * Diporting dari Optima (repo wmsxshopee), dengan pola panggilan yang
  * lebih hemat; lihat docs/SHOPEE.md.
  */
-class ShopeeDriver implements ChannelDriver, SupportsPricePush, SupportsReturns
+class ShopeeDriver implements ChannelDriver, SupportsPricePush, SupportsReturns, SupportsOrderFinance
 {
     /** get_order_detail menerima maks 50 nomor pesanan per panggilan. */
     public const ORDER_PAGE_SIZE = 50;
@@ -566,6 +568,15 @@ class ShopeeDriver implements ChannelDriver, SupportsPricePush, SupportsReturns
             (string) preg_replace('#^http://#', 'https://', $url),
             (string) preg_replace('#^https://#', 'http://', $url),
         ]));
+    }
+
+    // ---------------------------------------------------------------- keuangan
+
+    public function fetchOrderFinance(ChannelAccount $account, string $externalOrderId): ?OrderFinanceData
+    {
+        $response = $this->get($account, ShopeeFinance::PATH, ['order_sn' => $externalOrderId])['response'] ?? null;
+
+        return is_array($response) ? ShopeeFinance::map($response) : null;
     }
 
     // -------------------------------------------------------- panggilan toko

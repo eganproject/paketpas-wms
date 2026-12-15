@@ -20,7 +20,7 @@ class ChannelOrderItem extends Model
 
     protected $fillable = [
         'channel_order_id', 'channel_listing_id', 'external_item_id', 'external_product_id',
-        'external_variant_id', 'external_sku', 'name', 'quantity', 'unit_price', 'discount_amount', 'product_id',
+        'external_variant_id', 'external_sku', 'name', 'quantity', 'unit_price', 'discount_amount', 'product_id', 'unit_cost',
     ];
 
     protected $attributes = ['external_variant_id' => ''];
@@ -31,6 +31,7 @@ class ChannelOrderItem extends Model
             'quantity' => 'integer',
             'unit_price' => 'decimal:2',
             'discount_amount' => 'decimal:2',
+            'unit_cost' => 'decimal:2',
         ];
     }
 

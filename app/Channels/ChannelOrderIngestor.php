@@ -4,6 +4,7 @@ namespace App\Channels;
 
 use App\Channels\Data\ChannelOrderData;
 use App\Channels\Data\ChannelOrderItemData;
+use App\Channels\Pricing\ChannelPriceCalculator;
 use App\Models\ChannelAccount;
 use App\Models\ChannelListing;
 use App\Models\ChannelOrder;
@@ -18,6 +19,8 @@ use Illuminate\Support\Facades\DB;
  */
 class ChannelOrderIngestor
 {
+    public function __construct(private readonly ChannelPriceCalculator $costs) {}
+
     public function ingest(ChannelAccount $account, ChannelOrderData $data): ChannelOrder
     {
         return DB::transaction(function () use ($account, $data) {
@@ -68,6 +71,9 @@ class ChannelOrderIngestor
     /** @param  list<ChannelOrderItemData>  $items */
     private function replaceItems(ChannelAccount $account, ChannelOrder $order, array $items): void
     {
+        // HPP yang sudah tercatat dipertahankan: pembaruan status pesanan
+        // tidak boleh mengubah laba hanya karena HPP master berubah.
+        $previousCosts = $order->items()->whereNotNull('unit_cost')->pluck('unit_cost', 'product_id');
         $order->items()->delete();
 
         $listings = ChannelListing::query()
@@ -87,6 +93,11 @@ class ChannelOrderIngestor
         $skus = collect($items)->pluck('externalSku')->filter()->unique()->values();
         $bySku = $skus->isEmpty() ? collect() : Product::query()->whereIn('sku', $skus)->pluck('id', 'sku');
 
+        $products = Product::query()
+            ->with('bundleComponents.component:id,cost')
+            ->whereKey(collect($listings)->pluck('product_id')->merge($bySku->values())->filter()->unique()->values())
+            ->get()
+            ->keyBy('id');
         $unmapped = [];
 
         foreach ($items as $item) {
@@ -110,6 +121,8 @@ class ChannelOrderIngestor
                 'unit_price' => $item->unitPrice,
                 'discount_amount' => $item->discountAmount,
                 'product_id' => $productId,
+                'unit_cost' => $productId === null ? null : ($previousCosts[$productId]
+                    ?? ($products->has($productId) ? $this->costs->cost($products[$productId]) : null)),
             ]);
         }
 
