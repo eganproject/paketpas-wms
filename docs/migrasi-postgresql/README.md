@@ -47,9 +47,15 @@ disalin dari MySQL dengan [pgloader](https://pgloader.io).
      LOCALE_PROVIDER icu ICU_LOCALE 'und' LOCALE 'C.UTF-8';
    ```
    (Penjelasan pilihan urutan huruf ini ada di `VPS.md`.)
-4. Arahkan `.env` ke database itu (`DB_CONNECTION=pgsql`), lalu
-   `php artisan migrate --force`. **Jangan** jalankan seeder: isinya ikut
-   tersalin dari MySQL.
+4. Arahkan `.env` ke database itu (`DB_CONNECTION=pgsql`). Skema harus
+   sama persis dengan MySQL live, jadi jalankan migrasi dari versi sebelum
+   multi-tenant: `git checkout 406c358`, lalu `php artisan migrate --force`.
+   **Jangan** jalankan seeder: isinya ikut tersalin dari MySQL. Kalau
+   migrasi dijalankan dari versi terbaru, kolom `tenant_id` sudah ada dan
+   wajib diisi, sehingga penyalinan pgloader gagal.
+   Setelah langkah 5 dan 6 selesai: `git checkout main`, lalu
+   `php artisan migrate --force` untuk menambah tenant, channel, harga, dan
+   langganan (data lama otomatis menjadi tenant 1).
 5. Isi `paketpas.load` dengan alamat dan sandi, lalu `pgloader paketpas.load`.
    Kolom `errors` di ringkasan akhir harus 0 semua.
 6. Bandingkan jumlah baris:
@@ -75,9 +81,10 @@ disalin dari MySQL dengan [pgloader](https://pgloader.io).
    dua tempat. Ini titik kembali.
 3. Di VPS, pulihkan cadangan terakhir itu ke MariaDB sementara
    (`DROP DATABASE paketpas_lama` lalu langkah 1.2 lagi). Kosongkan
-   database `paketpas` dan isi ulang: `php artisan migrate:fresh --force`,
-   lalu `pgloader paketpas.load` dan `cek-jumlah-baris.sh`. Semua harus
-   `ok`.
+   database `paketpas` dan isi ulang dari versi sebelum multi-tenant:
+   `git checkout 406c358`, `php artisan migrate:fresh --force`, lalu
+   `pgloader paketpas.load` dan `cek-jumlah-baris.sh`. Semua harus `ok`.
+   Setelah itu `git checkout main` dan `php artisan migrate --force`.
 4. Salin folder `storage/app` dari hosting ke VPS (`APLIKASI-VPS.md`,
    bagian "Berkas unggahan").
 5. Ubah catatan DNS domain ke IP VPS.

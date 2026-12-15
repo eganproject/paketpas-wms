@@ -27,6 +27,11 @@ class GatewayManager
     {
         $class = config("billing.gateways.{$key}");
 
+        // Gateway palsu hanya ada di tes; di produksi dianggap tidak ada (404).
+        if ($key === 'fake' && ! app()->environment('testing')) {
+            return false;
+        }
+
         return is_string($class) && is_subclass_of($class, PaymentGateway::class);
     }
 }

@@ -6,8 +6,8 @@ use App\Billing\Gateways\FakeGateway;
 use App\Billing\Payments;
 use App\Models\Invoice;
 use App\Models\Payment;
+use App\Models\Permission;
 use App\Models\Plan;
-use App\Models\Product;
 use App\Models\Role;
 use App\Models\Subscription;
 use App\Models\Tenant;
@@ -59,9 +59,9 @@ class BillingPagesTest extends TestCase
 
         [$this->adminA, $this->staffA] = $this->as($this->tenantA, function () {
             $admin = Role::create(['name' => 'Admin', 'slug' => 'admin', 'is_super_admin' => false]);
-            $admin->permissions()->sync(\App\Models\Permission::whereIn('slug', ['billing.view', 'billing.pay', 'products.view'])->pluck('id'));
+            $admin->permissions()->sync(Permission::whereIn('slug', ['billing.view', 'billing.pay', 'products.view'])->pluck('id'));
             $staff = Role::create(['name' => 'Staff', 'slug' => 'staff', 'is_super_admin' => false]);
-            $staff->permissions()->sync(\App\Models\Permission::whereIn('slug', ['products.view'])->pluck('id'));
+            $staff->permissions()->sync(Permission::whereIn('slug', ['products.view'])->pluck('id'));
 
             return [
                 User::factory()->create(['email' => 'admin@klien-a.test', 'role_id' => $admin->id]),
@@ -265,5 +265,16 @@ class BillingPagesTest extends TestCase
         $this->assertFalse(Schema::hasTable('plans'));
         Artisan::call('migrate');
         $this->assertTrue(Schema::hasTable('invoices'));
+    }
+
+    public function test_fake_gateway_webhook_does_not_exist_outside_tests(): void
+    {
+        $this->app['env'] = 'production';
+
+        try {
+            $this->postJson('/api/webhooks/billing/fake', ['id' => 'x', 'status' => 'paid'])->assertNotFound();
+        } finally {
+            $this->app['env'] = 'testing';
+        }
     }
 }

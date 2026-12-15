@@ -21,6 +21,8 @@ class ChannelWebhookTest extends TestCase
     {
         parent::setUp();
         $this->setUpFakeChannel();
+        // Kirim stok & proses webhook hanya jalan bila saklar utama menyala.
+        config(['channels.sync_enabled' => true]);
 
         // Tes webhook berjalan seperti produksi: tanpa tenant cadangan.
         $this->account('SHOP-A');
@@ -113,5 +115,28 @@ class ChannelWebhookTest extends TestCase
         $event = DB::table('channel_webhook_events')->first();
         $this->assertSame('pending', $event->status);
         $this->assertNotNull(DB::table('channel_accounts')->where('external_shop_id', 'SHOP-A')->value('throttled_until'));
+    }
+
+    public function test_order_webhooks_are_ignored_while_order_sync_is_off_for_the_shop(): void
+    {
+        DB::table('channel_accounts')->where('external_shop_id', 'SHOP-A')->update(['order_sync_enabled' => false]);
+        $this->fake->addOrder('SHOP-A', $this->orderData('O-1'));
+
+        $this->push(['shop_id' => 'SHOP-A', 'type' => 'order', 'order_id' => 'O-1'])->assertOk();
+
+        $this->assertSame('ignored', DB::table('channel_webhook_events')->value('status'));
+        $this->assertSame(0, $this->fake->callCount('fetchOrder'));
+        $this->assertSame(0, DB::table('channel_orders')->count());
+    }
+
+    public function test_order_webhooks_are_ignored_while_the_master_switch_is_off(): void
+    {
+        config(['channels.sync_enabled' => false]);
+        $this->fake->addOrder('SHOP-A', $this->orderData('O-1'));
+
+        $this->push(['shop_id' => 'SHOP-A', 'type' => 'order', 'order_id' => 'O-1'])->assertOk();
+
+        $this->assertSame(0, $this->fake->callCount('fetchOrder'));
+        $this->assertSame(0, DB::table('channel_orders')->count());
     }
 }

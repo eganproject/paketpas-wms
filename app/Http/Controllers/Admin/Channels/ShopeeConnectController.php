@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Admin\Channels;
 
+use App\Billing\BillingState;
+use App\Billing\TenantReadOnly;
 use App\Channels\Exceptions\ChannelException;
 use App\Channels\SecretRedactor;
 use App\Channels\Shopee\ShopeeConnector;
@@ -31,6 +33,11 @@ class ShopeeConnectController extends Controller implements HasMiddleware
 
     public function redirect(Request $request, ShopeeConnector $connector): RedirectResponse
     {
+        // Klien yang ditangguhkan hanya-baca: tidak boleh menambah toko.
+        if (app(BillingState::class)->isReadOnly(TenantContext::current()->id())) {
+            return redirect()->route('admin.dashboard')->with('error', TenantReadOnly::MESSAGE);
+        }
+
         $state = Str::random(40);
 
         $request->session()->put(self::SESSION_KEY, [
@@ -48,6 +55,11 @@ class ShopeeConnectController extends Controller implements HasMiddleware
 
     public function callback(Request $request, ShopeeConnector $connector): RedirectResponse
     {
+        // Klien yang ditangguhkan hanya-baca: tidak boleh menambah toko.
+        if (app(BillingState::class)->isReadOnly(TenantContext::current()->id())) {
+            return redirect()->route('admin.dashboard')->with('error', TenantReadOnly::MESSAGE);
+        }
+
         $pending = $request->session()->pull(self::SESSION_KEY);
         $state = (string) $request->query('state', '');
 

@@ -46,6 +46,11 @@ class PushChannelStock extends ChannelAccountJob implements ShouldBeUnique
 
     public function process(ChannelRegistry $registry, ChannelStockCalculator $calculator): void
     {
+        // Saklar utama: tanpa CHANNEL_SYNC_ENABLED tidak ada stok yang dikirim.
+        if (! config('channels.sync_enabled')) {
+            return;
+        }
+
         $this->runForAccount(function (ChannelAccount $account, ChannelSyncRun $run) use ($registry, $calculator) {
             $listings = ChannelListing::query()
                 ->where('channel_account_id', $account->id)

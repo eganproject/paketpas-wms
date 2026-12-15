@@ -122,6 +122,7 @@ class ShopeeSyncTest extends TestCase
 
     public function test_stock_push_for_one_tenant_never_touches_another_tenants_shop_or_stock(): void
     {
+        config(['channels.sync_enabled' => true]);
         $shopA = $this->shopeeAccount('700001', ['stock_push_enabled' => true]);
         $this->listing($shopA, '9001', $this->product('SKU-SAMA', 5));
 

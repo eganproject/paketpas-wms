@@ -2,9 +2,13 @@
 
 namespace Tests\Feature\Billing;
 
+use App\Billing\BillingState;
+use App\Billing\Payments;
 use App\Billing\PlanLimitReached;
 use App\Billing\UsageMeter;
+use App\Channels\Drivers\FakeChannelDriver;
 use App\Models\ChannelAccount;
+use App\Models\ChannelWebhookEvent;
 use App\Models\Invoice;
 use App\Models\MobileToken;
 use App\Models\Product;
@@ -92,7 +96,7 @@ class ReadOnlyAndLimitsTest extends TestCase
         $this->actingAs($this->admin)->put(route('admin.products.update', $product), ['name' => 'X'])->assertSessionHas('error');
 
         $invoice = $this->manager()->reactivate($this->sub($this->tenant));
-        app(\App\Billing\Payments::class)->recordManual($invoice, 'TRF-2', $this->admin);
+        app(Payments::class)->recordManual($invoice, 'TRF-2', $this->admin);
 
         $this->assertFalse($this->sub($this->tenant)->isReadOnly());
         $this->actingAs($this->admin)->get(route('admin.products.index'))->assertOk()->assertDontSee('data-billing-read-only', false);
@@ -106,7 +110,7 @@ class ReadOnlyAndLimitsTest extends TestCase
         $this->assertSame(Subscription::PAST_DUE, $this->sub($this->tenant)->status);
 
         $this->actingAs($this->admin)->get(route('admin.products.index'))->assertOk()->assertSee('lewat jatuh tempo');
-        $this->assertFalse(app(\App\Billing\BillingState::class)->isReadOnly(1));
+        $this->assertFalse(app(BillingState::class)->isReadOnly(1));
     }
 
     public function test_suspended_tenant_is_skipped_by_channel_sync_and_webhooks(): void
@@ -122,9 +126,9 @@ class ReadOnlyAndLimitsTest extends TestCase
         $body = json_encode(['shop_id' => 'SHOP-1', 'type' => 'order_status', 'order_id' => 'O-1']);
         $this->call('POST', '/api/webhooks/channels/fake', [], [], [], [
             'CONTENT_TYPE' => 'application/json',
-            'HTTP_X_FAKE_SIGNATURE' => \App\Channels\Drivers\FakeChannelDriver::sign($body),
+            'HTTP_X_FAKE_SIGNATURE' => FakeChannelDriver::sign($body),
         ], $body)->assertSuccessful();
-        $this->assertSame(0, \App\Models\ChannelWebhookEvent::query()->count());
+        $this->assertSame(0, ChannelWebhookEvent::query()->count());
     }
 
     public function test_hard_limits_block_new_skus_users_and_stores_but_not_existing_data(): void
@@ -193,6 +197,19 @@ class ReadOnlyAndLimitsTest extends TestCase
         }
 
         $this->assertSame([], app(UsageMeter::class)->warnings(1));
-        $this->assertFalse(app(\App\Billing\BillingState::class)->isReadOnly(1));
+        $this->assertFalse(app(BillingState::class)->isReadOnly(1));
+    }
+
+    public function test_suspended_tenant_cannot_connect_new_marketplace_shops(): void
+    {
+        $this->suspend();
+
+        foreach (['shopee', 'tiktok_shop'] as $channel) {
+            $this->actingAs($this->admin)->get(route("admin.channels.{$channel}.connect"))
+                ->assertRedirect(route('admin.dashboard'))->assertSessionHas('error');
+            $this->actingAs($this->admin)->get(route("admin.channels.{$channel}.callback", ['code' => 'x', 'state' => 'y']))
+                ->assertRedirect(route('admin.dashboard'))->assertSessionHas('error');
+        }
+        $this->assertSame(0, ChannelAccount::query()->withoutGlobalScopes()->count());
     }
 }

@@ -29,6 +29,8 @@ class ShopeeWebhookTest extends TestCase
     {
         parent::setUp();
         $this->setUpShopee();
+        // Kirim stok & proses webhook hanya jalan bila saklar utama menyala.
+        config(['channels.sync_enabled' => true]);
 
         $this->shopA = $this->shopeeAccount('700001');
         $this->tenantB = $this->makeTenant('klien-b');
