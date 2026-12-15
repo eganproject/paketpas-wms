@@ -15,8 +15,18 @@ class ChannelMigrationTest extends TestCase
     {
         $tables = 'database/migrations/2026_12_15_000004_create_channel_tables.php';
         $returns = 'database/migrations/2026_12_15_000005_create_channel_returns_table.php';
+        $pricing = 'database/migrations/2026_12_15_000006_create_channel_pricing_tables.php';
 
         // Urutan sama seperti migrate:rollback biasa: yang terbaru dulu.
+        Artisan::call('migrate:rollback', ['--path' => $pricing, '--force' => true]);
+        foreach (['channel_price_rules', 'channel_price_overrides', 'channel_price_changes', 'channel_price_pushes'] as $table) {
+            $this->assertFalse(Schema::hasTable($table), "{$table} masih ada setelah rollback.");
+        }
+        $this->assertFalse(Schema::hasColumn('products', 'base_price'));
+        $this->assertFalse(Schema::hasColumn('channel_listings', 'price_pushed'));
+        $this->assertFalse(Schema::hasColumn('channel_accounts', 'price_push_enabled'));
+        $this->assertTrue(Schema::hasColumn('products', 'cost'));
+
         Artisan::call('migrate:rollback', ['--path' => $returns, '--force' => true]);
         $this->assertFalse(Schema::hasTable('channel_returns'));
         $this->assertFalse(Schema::hasColumn('channel_accounts', 'returns_synced_until'));
@@ -30,8 +40,12 @@ class ChannelMigrationTest extends TestCase
 
         Artisan::call('migrate', ['--path' => $tables, '--force' => true]);
         Artisan::call('migrate', ['--path' => $returns, '--force' => true]);
+        Artisan::call('migrate', ['--path' => $pricing, '--force' => true]);
         $this->assertTrue(Schema::hasTable('channel_accounts'));
         $this->assertTrue(Schema::hasTable('channel_returns'));
         $this->assertTrue(Schema::hasColumn('channel_accounts', 'returns_synced_until'));
+        $this->assertTrue(Schema::hasTable('channel_price_rules'));
+        $this->assertTrue(Schema::hasColumn('products', 'base_price'));
+        $this->assertTrue(Schema::hasColumn('channel_accounts', 'price_push_enabled'));
     }
 }

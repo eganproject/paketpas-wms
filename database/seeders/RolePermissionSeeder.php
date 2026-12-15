@@ -124,6 +124,11 @@ class RolePermissionSeeder extends Seeder
             'channels.update' => 'Mengatur toko marketplace (kirim stok, sinkron pesanan, aktif/nonaktif)',
             'channels.map' => 'Memetakan listing marketplace ke SKU internal',
         ],
+        'Harga Marketplace' => [
+            'prices.view' => 'Melihat harga jual per toko marketplace & pratinjau kirim harga',
+            'prices.update' => 'Mengubah harga dasar, harga tetap toko, aturan harga & saklar kirim harga',
+            'prices.view_cost' => 'Melihat HPP, batas bawah & margin di halaman harga',
+        ],
         'API Stok' => [
             'stock-api-access.view' => 'Melihat daftar IP API stok',
             'stock-api-access.update' => 'Menambah dan mengubah IP API stok',

@@ -4,6 +4,7 @@ namespace Tests\Feature\Channels\Shopee;
 
 use App\Jobs\Channels\PullChannelListings;
 use App\Jobs\Channels\PullChannelOrders;
+use App\Jobs\Channels\PushChannelPrices;
 use App\Jobs\Channels\PushChannelStock;
 use App\Jobs\Channels\RefreshChannelCredentials;
 use App\Models\ChannelAccount;
@@ -144,6 +145,29 @@ class ShopeeSyncTest extends TestCase
         $this->assertSame('AT-700001-rahasia', $this->query($calls[0])['access_token']);
         $this->assertSame(5, $calls[0]->data()['stock_list'][0]['seller_stock'][0]['stock']);
         $this->assertNull($this->as($tenantB, fn () => ChannelListing::first()->stock_pushed));
+    }
+
+    public function test_price_push_sends_only_changed_prices_above_the_floor_to_shopee(): void
+    {
+        config(['channels.sync_enabled' => true]);
+        $shop = $this->shopeeAccount('700001');
+        $shop->forceFill(['price_push_enabled' => true])->save();
+        $ok = $this->product('SKU-OK', 0, ['cost' => 10000]);
+        $ok->forceFill(['base_price' => 15000])->save();
+        $low = $this->product('SKU-RUGI', 0, ['cost' => 10000]);
+        $low->forceFill(['base_price' => 9000])->save();
+        $this->listing($shop, '9001', $ok, '91');
+        $this->listing($shop, '9002', $low);
+
+        $this->shopee('/api/v2/product/update_price', ['response' => ['success_list' => []]]);
+
+        (new PushChannelPrices(1, $shop->id))->handle();
+        (new PushChannelPrices(1, $shop->id))->handle();
+
+        $calls = $this->shopeeCalls('/api/v2/product/update_price');
+        $this->assertCount(1, $calls);
+        $this->assertEquals(['item_id' => 9001, 'price_list' => [['model_id' => 91, 'original_price' => 15000]]], $calls[0]->data());
+        $this->assertSame('700001', $this->query($calls[0])['shop_id']);
     }
 
     public function test_dispatch_queues_token_refresh_and_catalog_pull_only_when_due(): void

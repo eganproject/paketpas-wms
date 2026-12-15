@@ -117,9 +117,11 @@ Barang/paket nonaktif = 0.
 - Mengganti APP_KEY membuat token toko tidak terbaca: semua toko harus
   dihubungkan ulang.
 
-## Ruang untuk tahap 4 (harga per channel)
+## Harga per channel (tahap 4)
 
-`channel_listings.channel_price` hanya harga yang terbaca dari marketplace.
-Aturan harga per channel/toko akan jadi tabel sendiri (mis.
-`channel_price_rules`) yang menunjuk `channel_account_id` + `product_id`,
-plus `pushPrice()` di kontrak driver. Tidak ada yang menghalanginya di sini.
+`channel_listings.channel_price` tetap harga yang terbaca dari marketplace.
+Harga yang Paketpas kirim dihitung dari harga dasar produk, aturan
+default/channel/toko, dan override per toko, lalu dikirim lewat kontrak
+`SupportsPricePush` oleh job `PushChannelPrices` (anggaran `prices`).
+Hanya harga yang berubah dikirim, dan harga di bawah batas bawah (HPP +
+margin minimum) tidak pernah dikirim. Detail di `docs/PRICING.md`.

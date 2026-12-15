@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Channels\TiktokShop;
 
+use App\Channels\Data\PriceUpdate;
 use App\Channels\Data\StockUpdate;
 use App\Channels\Exceptions\ChannelAuthExpired;
 use App\Channels\Exceptions\ChannelRateLimited;
@@ -169,6 +170,44 @@ class TiktokShopDriverTest extends TestCase
         $this->assertTrue($results[11]->ok);
         $this->assertFalse($results[12]->ok);
         $this->assertStringContainsString('SKU terkunci', $results[12]->error);
+    }
+
+    public function test_prices_are_pushed_once_per_product_with_currency_and_failures_per_sku(): void
+    {
+        $account = $this->tiktokAccount();
+        $this->tiktok('/product/products/P1/prices/update', []);
+        $this->tiktok('/product/products/P2/prices/update', ['errors' => [['code' => 1, 'message' => 'Harga ditolak', 'detail' => ['sku_id' => 'S22']]]]);
+
+        $results = $this->driver->pushPrices($account, [
+            new PriceUpdate(10, 'P1', 'S11', '15000', 'IDR'),
+            new PriceUpdate(11, 'P2', 'S21', '27500', 'IDR'),
+            new PriceUpdate(12, 'P2', 'S22', '30000', 'IDR'),
+        ]);
+
+        $this->assertCount(1, $this->tiktokCalls('/product/products/P1/prices/update'));
+        $calls = $this->tiktokCalls('/product/products/P2/prices/update');
+        $this->assertCount(1, $calls);
+        $this->assertSame(['skus' => [
+            ['id' => 'S21', 'price' => ['amount' => '27500', 'currency' => 'IDR']],
+            ['id' => 'S22', 'price' => ['amount' => '30000', 'currency' => 'IDR']],
+        ]], $calls[0]->data());
+
+        $this->assertTrue($results[10]->ok);
+        $this->assertTrue($results[11]->ok);
+        $this->assertFalse($results[12]->ok);
+        $this->assertStringContainsString('Harga ditolak', $results[12]->error);
+    }
+
+    public function test_a_rejected_price_product_fails_only_its_own_listings(): void
+    {
+        $account = $this->tiktokAccount();
+        $this->tiktok('/product/products/P1/prices/update', ['code' => 12019100, 'message' => 'produk dibekukan']);
+        $this->tiktok('/product/products/P2/prices/update', []);
+
+        $results = $this->driver->pushPrices($account, [new PriceUpdate(1, 'P1', 'S1', '100', 'IDR'), new PriceUpdate(2, 'P2', 'S2', '100', 'IDR')]);
+
+        $this->assertFalse($results[1]->ok);
+        $this->assertTrue($results[2]->ok);
     }
 
     public function test_a_rejected_product_fails_only_its_own_listings(): void

@@ -12,7 +12,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * Produk/varian di marketplace dan SKU internal pasangannya.
  *
  * channel_price/channel_stock hanya keadaan terakhir yang terbaca dari
- * marketplace. Aturan harga per channel (tahap 4) disimpan terpisah.
+ * marketplace. Aturan harga per channel ada di channel_price_rules/
+ * channel_price_overrides; price_pushed adalah harga terakhir yang
+ * berhasil dikirim Paketpas.
  */
 class ChannelListing extends Model
 {
@@ -43,6 +45,8 @@ class ChannelListing extends Model
             'channel_stock' => 'integer',
             'stock_pushed' => 'integer',
             'stock_pushed_at' => 'datetime',
+            'price_pushed' => 'decimal:2',
+            'price_pushed_at' => 'datetime',
             'last_seen_at' => 'datetime',
             'removed_at' => 'datetime',
         ];

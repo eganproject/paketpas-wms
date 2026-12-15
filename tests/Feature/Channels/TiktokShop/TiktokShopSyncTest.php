@@ -98,6 +98,29 @@ class TiktokShopSyncTest extends TestCase
         $this->assertNull($this->as($tenantB, fn () => ChannelListing::first()->stock_pushed));
     }
 
+    public function test_price_push_sends_only_changed_prices_above_the_floor_to_tiktok(): void
+    {
+        config(['channels.sync_enabled' => true]);
+        $account = $this->tiktokAccount();
+        $account->forceFill(['price_push_enabled' => true])->save();
+        $ok = $this->product('SKU-OK', 0, ['cost' => 10000]);
+        $ok->forceFill(['base_price' => 15000])->save();
+        $low = $this->product('SKU-RUGI', 0, ['cost' => 10000]);
+        $low->forceFill(['base_price' => 9000])->save();
+        $this->listing($account, 'P1', $ok, 'S1');
+        $this->listing($account, 'P2', $low, 'S2');
+
+        $this->tiktok('/product/products/P1/prices/update', []);
+
+        (new \App\Jobs\Channels\PushChannelPrices(1, $account->id))->handle();
+        (new \App\Jobs\Channels\PushChannelPrices(1, $account->id))->handle();
+
+        $calls = $this->tiktokCalls('/product/products/P1/prices/update');
+        $this->assertCount(1, $calls);
+        $this->assertSame(['skus' => [['id' => 'S1', 'price' => ['amount' => '15000', 'currency' => 'IDR']]]], $calls[0]->data());
+        $this->assertSame([], $this->tiktokCalls('/product/products/P2/prices/update'));
+    }
+
     public function test_a_catalog_pull_matches_listings_to_products_by_seller_sku(): void
     {
         $account = $this->tiktokAccount();

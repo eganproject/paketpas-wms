@@ -73,6 +73,20 @@ return [
         'debounce_seconds' => (int) env('CHANNEL_STOCK_DEBOUNCE_SECONDS', 30),
     ],
 
+    // Harga per channel (docs/PRICING.md). Kirim harga juga butuh saklar
+    // per toko (price_push_enabled, bawaan mati) selain CHANNEL_SYNC_ENABLED.
+    'pricing' => [
+        // Cadangan: kirim harga yang berubah tiap sekian menit, walau
+        // perubahan dari halaman Harga sudah langsung diantrekan.
+        'push_minutes' => (int) env('CHANNEL_PRICE_PUSH_MINUTES', 15),
+        // Mata uang menurut region toko; region kosong = default_currency.
+        'default_currency' => 'IDR',
+        'currency_by_region' => [
+            'ID' => 'IDR', 'MY' => 'MYR', 'SG' => 'SGD', 'TH' => 'THB',
+            'PH' => 'PHP', 'VN' => 'VND', 'US' => 'USD', 'GB' => 'GBP',
+        ],
+    ],
+
     'backoff' => [
         'base_seconds' => 60,
         'max_seconds' => 3600,

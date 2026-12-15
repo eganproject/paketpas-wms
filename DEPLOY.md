@@ -321,3 +321,21 @@ Detail lengkap di `docs/SHOPEE.md` dan `docs/TIKTOK_SHOP.md`. Ringkasnya:
 6. Jangan biarkan Optima dan Paketpas melayani toko yang sama bersamaan
    (Shopee maupun TikTok).
 7. Jangan ganti `APP_KEY`: token toko terenkripsi dengannya.
+
+## 12. Harga per channel
+
+Detail di `docs/PRICING.md`. Ringkasnya:
+
+1. `php artisan migrate`, lalu
+   `php artisan db:seed --class=RolePermissionSeeder` untuk izin
+   `prices.view`, `prices.update`, `prices.view_cost`. Admin
+   mendapatkannya; berikan `prices.view_cost` (melihat HPP) hanya ke role
+   yang memang boleh.
+2. Isi HPP dan harga dasar. SKU tanpa HPP tidak pernah dikirim.
+3. Kirim harga hanya jalan bila `CHANNEL_SYNC_ENABLED=true` dan saklar
+   "Kirim harga" toko dinyalakan (bawaan mati). Interval kirim ulang:
+   `CHANNEL_PRICE_PUSH_MINUTES` (bawaan 15).
+4. Endpoint harga Shopee dan TikTok Shop belum diuji ke API sungguhan:
+   cek di sandbox dulu sebelum menyalakan saklar di toko asli.
+5. Jangan biarkan Optima atau Seller Center lain mengubah harga toko yang
+   sama secara otomatis bersamaan.

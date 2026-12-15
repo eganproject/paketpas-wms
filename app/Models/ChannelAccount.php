@@ -39,6 +39,7 @@ class ChannelAccount extends Model
         'is_active' => true,
         'order_sync_enabled' => true,
         'stock_push_enabled' => false,
+        'price_push_enabled' => false,
         'consecutive_failures' => 0,
     ];
 
@@ -50,6 +51,7 @@ class ChannelAccount extends Model
             'is_active' => 'boolean',
             'order_sync_enabled' => 'boolean',
             'stock_push_enabled' => 'boolean',
+            'price_push_enabled' => 'boolean',
             'consecutive_failures' => 'integer',
             'access_token_expires_at' => 'datetime',
             'refresh_token_expires_at' => 'datetime',
@@ -59,6 +61,7 @@ class ChannelAccount extends Model
             'last_webhook_at' => 'datetime',
             'last_stock_push_at' => 'datetime',
             'last_full_stock_push_at' => 'datetime',
+            'last_price_push_at' => 'datetime',
             'throttled_until' => 'datetime',
             'connected_at' => 'datetime',
         ];
