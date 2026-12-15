@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Tenancy\TenantRule;
 use App\Http\Controllers\Controller;
 use App\Models\StockApiAllowedIp;
 use App\Support\Listing;
@@ -50,7 +51,7 @@ class StockApiAllowedIpController extends Controller implements HasMiddleware
     public function store(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'ip_address' => ['required', 'ip', 'max:45', 'unique:stock_api_allowed_ips,ip_address'],
+            'ip_address' => ['required', 'ip', 'max:45', TenantRule::unique('stock_api_allowed_ips', 'ip_address')],
             'label' => ['nullable', 'string', 'max:150'],
         ]);
 
@@ -64,7 +65,7 @@ class StockApiAllowedIpController extends Controller implements HasMiddleware
         $data = $request->validate([
             'ip_address' => [
                 'required', 'ip', 'max:45',
-                Rule::unique('stock_api_allowed_ips', 'ip_address')->ignore($stockApiAllowedIp),
+                TenantRule::unique('stock_api_allowed_ips', 'ip_address')->ignore($stockApiAllowedIp),
             ],
             'label' => ['nullable', 'string', 'max:150'],
             'is_active' => ['required', 'boolean'],

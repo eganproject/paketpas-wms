@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ProductImport extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     protected $fillable = [
         'filename',
         'row_count',

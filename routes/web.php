@@ -63,7 +63,7 @@ Route::get('unduh-aplikasi', AppDownloadPageController::class)
 
 // Mesin fingerprint ZKTeco (protokol push iclock). Tanpa login: yang dilayani
 // hanya nomor seri yang terdaftar di Lokasi & Mesin Absen.
-Route::middleware('throttle:iclock')->group(function () {
+Route::middleware(['throttle:iclock', \App\Http\Middleware\ResolveTenantFromAttendanceDevice::class])->group(function () {
     Route::get('iclock/cdata', [IclockController::class, 'handshake']);
     Route::post('iclock/cdata', [IclockController::class, 'receive']);
     Route::get('iclock/getrequest', [IclockController::class, 'getrequest']);

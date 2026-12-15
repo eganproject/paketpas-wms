@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Tenancy\TenantRule;
 use App\Http\Requests\Admin\Concerns\RejectsBundleLines;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -26,11 +27,11 @@ class StoreInboundRequest extends FormRequest
     {
         return [
             'date' => ['required', 'date'],
-            'supplier_id' => ['nullable', 'integer', 'exists:suppliers,id'],
+            'supplier_id' => ['nullable', 'integer', TenantRule::exists('suppliers')],
             'reference' => ['nullable', 'string', 'max:100'],
             'note' => ['nullable', 'string', 'max:1000'],
             'items' => ['required', 'array', 'min:1'],
-            'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
+            'items.*.product_id' => ['required', 'integer', TenantRule::exists('products')],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:1000000'],
             'items.*.damaged_quantity' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'items.*.note' => ['nullable', 'string', 'max:255'],

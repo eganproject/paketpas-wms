@@ -15,6 +15,8 @@ use Illuminate\Support\Facades\Storage;
  */
 class ProductGroup extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     protected $fillable = [
         'name',
         'category',

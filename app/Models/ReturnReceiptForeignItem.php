@@ -15,6 +15,8 @@ use Illuminate\Support\Facades\Storage;
  */
 class ReturnReceiptForeignItem extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     public const PHOTO_DISK = 'local';
 
     public const PHOTO_DIR = 'return-foreign';

@@ -2,13 +2,17 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Concerns\RunsAsTenant;
 use App\Models\Product;
 use App\Services\StockApiSyncService;
 use Illuminate\Console\Command;
 
 class BackfillStockApiRecords extends Command
 {
-    protected $signature = 'stock-api:backfill';
+    use RunsAsTenant;
+
+    protected $signature = 'stock-api:backfill
+                            {--tenant= : ID tenant (klien); boleh kosong bila baru ada satu tenant}';
 
     protected $description = 'Mengisi proyeksi API stok tanpa mengubah saldo';
 

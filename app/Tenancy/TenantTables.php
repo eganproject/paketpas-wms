@@ -1,0 +1,34 @@
+<?php
+
+namespace App\Tenancy;
+
+/**
+ * Daftar tabel milik klien (punya kolom tenant_id). Tes TenantTablesTest
+ * memastikan daftar ini sama dengan isi database, jadi tabel baru yang lupa
+ * diberi tenant_id langsung ketahuan.
+ */
+final class TenantTables
+{
+    public const ALL = [
+        'users', 'roles', 'app_settings',
+        'products', 'product_groups', 'product_bundle_items', 'product_imports', 'product_po_periods',
+        'suppliers', 'supplier_replacements', 'supplier_replacement_items',
+        'inbounds', 'inbound_items',
+        'outbounds', 'outbound_items', 'outbound_bundles',
+        'stock_movements', 'stock_adjustments', 'stock_adjustment_items',
+        'stock_opnames', 'stock_opname_items',
+        'damaged_disposals', 'damaged_disposal_items',
+        'return_receipts', 'return_receipt_items', 'return_receipt_foreign_items',
+        'shipment_imports', 'shipment_import_failures', 'shipment_orders', 'shipment_order_items',
+        'stock_api_sync_records', 'stock_api_allowed_ips',
+        'job_positions', 'work_shifts', 'holidays', 'employees',
+        'attendance_locations', 'attendance_devices', 'attendance_punches', 'attendance_leaves',
+    ];
+
+    /** Tabel global yang sengaja TIDAK dipisah per tenant. */
+    public const GLOBAL = [
+        'tenants', 'permissions', 'permission_role', 'mobile_tokens', 'mobile_app_releases',
+        'migrations', 'sessions', 'password_reset_tokens', 'cache', 'cache_locks',
+        'jobs', 'job_batches', 'failed_jobs',
+    ];
+}

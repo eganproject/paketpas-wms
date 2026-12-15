@@ -13,6 +13,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class JobPosition extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     protected $fillable = ['name', 'role_id', 'description', 'is_active'];
 
     protected function casts(): array

@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ShipmentOrderItem extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     protected $fillable = [
         'shipment_order_id',
         'sku',

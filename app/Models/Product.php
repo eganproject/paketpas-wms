@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Tenancy\TenantDB;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -13,6 +14,8 @@ use Illuminate\Support\Facades\Storage;
 
 class Product extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     use HasFactory;
 
     /** Barang biasa: punya wujud di rak dan punya saldo sendiri. */
@@ -293,7 +296,7 @@ class Product extends Model
         $free = '(CASE WHEN c.stock - COALESCE(cm.committed, 0) > 0 THEN c.stock - COALESCE(cm.committed, 0) ELSE 0 END)';
         $sets = "({$free} - ({$free} % pbi.quantity)) / pbi.quantity";
 
-        $availability = DB::table('product_bundle_items as pbi')
+        $availability = TenantDB::table('product_bundle_items as pbi')
             ->join('products as c', 'c.id', '=', 'pbi.component_id')
             ->leftJoinSub($committed, 'cm', 'cm.product_id', '=', 'c.id')
             ->whereColumn('pbi.bundle_id', 'products.id')
@@ -426,7 +429,7 @@ class Product extends Model
             yang bisa ditindaklanjuti. Persis kekeliruan yang sudah dijelaskan
             di atas, hanya untuk tabel yang lebih baru.
         */
-        if ($this->isBundle() && DB::table('outbound_bundles')->where('bundle_id', $this->id)->exists()) {
+        if ($this->isBundle() && TenantDB::table('outbound_bundles')->where('bundle_id', $this->id)->exists()) {
             $blocking[] = 'penjualan (sebagai paket)';
         }
 

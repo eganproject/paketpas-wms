@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Supplier extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     use GeneratesDocumentCode;
 
     protected $fillable = [

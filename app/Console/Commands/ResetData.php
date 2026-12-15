@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Tenancy\TenantTables;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -11,7 +12,8 @@ class ResetData extends Command
     protected $signature = 'reset:data
         {--force : Jalankan tanpa konfirmasi (wajib di production)}
         {--keep=* : Tabel tambahan yang tidak ikut dikosongkan}
-        {--dry-run : Hanya tampilkan tabel yang akan dikosongkan}';
+        {--dry-run : Hanya tampilkan tabel yang akan dikosongkan}
+        {--tenant= : Hanya hapus data milik tenant (klien) ini; wajib bila ada lebih dari satu tenant}';
 
     protected $description = 'Mengosongkan semua data, kecuali akun pengguna beserta role/hak akses dan pengaturan sistem';
 
@@ -21,6 +23,7 @@ class ResetData extends Command
      */
     public const KEEP = [
         'migrations',
+        'tenants',
         'users',
         'roles',
         'permissions',
@@ -34,11 +37,34 @@ class ResetData extends Command
 
     public function handle(): int
     {
+        $tenantId = $this->option('tenant') !== null ? (int) $this->option('tenant') : null;
+        $tenantCount = DB::table('tenants')->count();
+
+        // Banyak klien di satu database: mengosongkan seluruh tabel berarti
+        // menghapus data semua klien. Wajib memilih satu tenant.
+        if ($tenantId === null && $tenantCount > 1) {
+            $this->error("Ada {$tenantCount} tenant. Pilih satu dengan --tenant=ID; data tenant lain tidak disentuh.");
+
+            return self::FAILURE;
+        }
+
+        if ($tenantId !== null && ! DB::table('tenants')->where('id', $tenantId)->exists()) {
+            $this->error("Tenant {$tenantId} tidak ditemukan.");
+
+            return self::FAILURE;
+        }
+
         $keep = array_unique(array_merge(self::KEEP, (array) $this->option('keep')));
         $tables = collect($this->tables())
             ->reject(fn (string $t) => in_array($t, $keep, true))
+            // Per tenant: hanya tabel milik klien yang disentuh.
+            ->when($tenantId !== null, fn ($c) => $c->filter(fn (string $t) => in_array($t, TenantTables::ALL, true)))
             ->sort()
             ->values();
+
+        $query = fn (string $t) => $tenantId === null
+            ? DB::table($t)
+            : DB::table($t)->where('tenant_id', $tenantId);
 
         if ($tables->isEmpty()) {
             $this->info('Tidak ada tabel yang perlu dikosongkan.');
@@ -49,7 +75,7 @@ class ResetData extends Command
         $this->line('Tabel yang dipertahankan: '.implode(', ', $keep));
         $this->newLine();
         $this->table(['Tabel yang akan dikosongkan', 'Jumlah baris'], $tables->map(
-            fn (string $t) => [$t, number_format(DB::table($t)->count(), 0, ',', '.')]
+            fn (string $t) => [$t, number_format($query($t)->count(), 0, ',', '.')]
         )->all());
 
         if ($this->option('dry-run')) {
@@ -75,7 +101,7 @@ class ResetData extends Command
         Schema::disableForeignKeyConstraints();
         try {
             foreach ($tables as $table) {
-                DB::table($table)->truncate();
+                $tenantId === null ? DB::table($table)->truncate() : $query($table)->delete();
                 $this->line("  dikosongkan: {$table}");
             }
         } finally {

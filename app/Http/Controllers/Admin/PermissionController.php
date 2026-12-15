@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Tenancy\TenantRule;
 use App\Http\Controllers\Controller;
 use App\Models\Permission;
 use App\Models\Role;
@@ -62,7 +63,7 @@ class PermissionController extends Controller implements HasMiddleware
     public function update(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'role_id' => ['required', 'integer', 'exists:roles,id'],
+            'role_id' => ['required', 'integer', TenantRule::exists('roles')],
             'permissions' => ['array'],
             'permissions.*' => ['integer', 'exists:permissions,id'],
         ]);

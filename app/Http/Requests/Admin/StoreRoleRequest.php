@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Tenancy\TenantRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 
@@ -19,7 +20,7 @@ class StoreRoleRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:255'],
-            'slug' => ['required', 'string', 'max:255', 'unique:roles,slug'],
+            'slug' => ['required', 'string', 'max:255', TenantRule::unique('roles', 'slug')],
             'description' => ['nullable', 'string', 'max:255'],
             'permissions' => ['array'],
             'permissions.*' => ['integer', 'exists:permissions,id'],

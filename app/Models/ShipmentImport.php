@@ -11,6 +11,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class ShipmentImport extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     protected $fillable = [
         'filename',
         'source',

@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Concerns\RunsAsTenant;
 use App\Models\Product;
 use App\Services\ShipmentSkuMatcher;
 use Illuminate\Console\Command;
@@ -21,9 +22,12 @@ use Illuminate\Support\Collection;
  */
 class MatchBundleSkus extends Command
 {
+    use RunsAsTenant;
+
     protected $signature = 'bundles:match-skus
                             {--apply : Tulis perubahannya. Tanpa ini hanya ditampilkan.}
-                            {--all : Ikut cocokkan SKU barang biasa, bukan hanya paket.}';
+                            {--all : Ikut cocokkan SKU barang biasa, bukan hanya paket.}
+                            {--tenant= : ID tenant (klien); boleh kosong bila baru ada satu tenant}';
 
     protected $description = 'Cocokkan SKU pada resi lama ke master barang yang baru didaftarkan';
 

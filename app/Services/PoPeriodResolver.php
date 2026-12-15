@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Tenancy\TenantDB;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -20,7 +21,7 @@ class PoPeriodResolver
 
     public function __construct()
     {
-        $rows = DB::table('product_po_periods')
+        $rows = TenantDB::table('product_po_periods')
             ->orderBy('starts_at')
             ->orderBy('id')
             ->get(['product_group_id', 'product_id', 'starts_at', 'days']);

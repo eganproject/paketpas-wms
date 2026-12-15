@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Tenancy\TenantRule;
 use App\Models\ReturnReceipt;
 use Illuminate\Validation\Rule;
 
@@ -27,7 +28,7 @@ class UpdateReturnReceiptRequest extends StoreReturnReceiptRequest
             'nullable',
             'string',
             'max:100',
-            Rule::unique('return_receipts', 'tracking_number')->ignore($this->route('return')->id),
+            TenantRule::unique('return_receipts', 'tracking_number')->ignore($this->route('return')->id),
         ];
 
         return $rules;

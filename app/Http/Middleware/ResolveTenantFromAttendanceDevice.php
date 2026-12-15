@@ -1,0 +1,36 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use App\Models\AttendanceDevice;
+use App\Tenancy\TenantContext;
+use App\Tenancy\TenantScope;
+use Closure;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * Mesin fingerprint tidak login. Tenant diambil dari nomor seri mesin yang
+ * terdaftar (nomor seri unik di seluruh Paketpas), lalu sisa request berjalan
+ * sebagai tenant itu. Mesin tak dikenal: request berjalan tanpa tenant dan
+ * controller menolaknya seperti biasa.
+ */
+class ResolveTenantFromAttendanceDevice
+{
+    public function handle(Request $request, Closure $next): Response
+    {
+        $serial = strtoupper(trim((string) ($request->query('SN') ?? $request->query('sn'))));
+
+        $tenantId = $serial === '' ? null : AttendanceDevice::query()
+            ->withoutGlobalScope(TenantScope::class)
+            ->where('serial_number', $serial)
+            ->where('is_active', true)
+            ->value('tenant_id');
+
+        if ($tenantId === null) {
+            return $next($request);
+        }
+
+        return TenantContext::current()->run((int) $tenantId, fn () => $next($request));
+    }
+}

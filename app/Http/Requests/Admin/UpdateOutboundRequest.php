@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Tenancy\TenantRule;
 use App\Models\Outbound;
 use Illuminate\Validation\Rule;
 
@@ -27,7 +28,7 @@ class UpdateOutboundRequest extends StoreOutboundRequest
             'nullable',
             'string',
             'max:100',
-            Rule::unique('outbounds', 'tracking_number')->ignore($this->route('outbound')->id),
+            TenantRule::unique('outbounds', 'tracking_number')->ignore($this->route('outbound')->id),
         ];
 
         return $rules;

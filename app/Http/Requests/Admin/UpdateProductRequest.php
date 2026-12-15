@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Tenancy\TenantRule;
 use App\Http\Requests\Admin\Concerns\ValidatesBundleRecipe;
 use App\Models\Product;
 use Illuminate\Contracts\Validation\Validator;
@@ -39,8 +40,8 @@ class UpdateProductRequest extends FormRequest
         ] : [];
 
         return $variantRules + [
-            'sku' => ['required', 'string', 'max:64', Rule::unique('products', 'sku')->ignore($id)],
-            'barcode' => ['nullable', 'string', 'max:64', Rule::unique('products', 'barcode')->ignore($id)],
+            'sku' => ['required', 'string', 'max:64', TenantRule::unique('products', 'sku')->ignore($id)],
+            'barcode' => ['nullable', 'string', 'max:64', TenantRule::unique('products', 'barcode')->ignore($id)],
             'name' => ['required', 'string', 'max:255'],
             'category' => ['nullable', 'string', 'max:100'],
             'unit' => ['required', 'string', 'max:20'],

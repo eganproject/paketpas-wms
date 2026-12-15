@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Tenancy\TenantRule;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\ReturnReceipt;
@@ -187,7 +188,7 @@ class ReturnMarketplaceController extends Controller implements HasMiddleware
     public function addForeign(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'return_id' => ['nullable', 'integer', 'exists:return_receipts,id'],
+            'return_id' => ['nullable', 'integer', TenantRule::exists('return_receipts')],
             'tracking_number' => ['nullable', 'string', 'max:100'],
             'description' => ['required', 'string', 'max:255'],
             'quantity' => ['required', 'integer', 'min:1', 'max:9999'],

@@ -12,6 +12,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Inbound extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     use FiltersByDate, GeneratesDocumentCode, HasApprovalWorkflow;
 
     public const STATUS_DRAFT = 'draft';

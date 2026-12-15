@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Tenancy\TenantRule;
 use App\Http\Controllers\Controller;
 use App\Models\AttendanceLeave;
 use App\Models\Employee;
@@ -153,7 +154,7 @@ class AttendanceLeaveController extends Controller implements HasMiddleware
     protected function validated(Request $request, ?AttendanceLeave $leave): array
     {
         $data = $request->validate([
-            'employee_id' => ['required', 'integer', Rule::exists('employees', 'id')],
+            'employee_id' => ['required', 'integer', TenantRule::exists('employees', 'id')],
             'type' => ['required', Rule::in(array_keys(AttendanceLeave::TYPES))],
             'start_date' => ['required', 'date'],
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],

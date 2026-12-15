@@ -16,6 +16,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class Employee extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     use GeneratesDocumentCode;
 
     public const METHOD_MACHINE = 'machine';

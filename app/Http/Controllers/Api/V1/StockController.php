@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Tenancy\TenantDB;
 use App\Http\Controllers\Controller;
 use App\Models\StockApiSyncRecord;
 use App\Models\StockMovement;
@@ -63,7 +64,7 @@ class StockController extends Controller
 
     private function historical(CarbonImmutable $date): Builder
     {
-        $ledger = DB::table('stock_movements')
+        $ledger = TenantDB::table('stock_movements')
             ->select('product_id')
             ->selectRaw("SUM(CASE WHEN type = 'in' THEN quantity ELSE -quantity END) as qty_as_of")
             ->selectRaw('MAX(created_at) as last_movement_at')
@@ -71,7 +72,7 @@ class StockController extends Controller
             ->where('created_at', '<=', $date)
             ->groupBy('product_id');
 
-        return DB::table('stock_api_sync_records as sr')
+        return TenantDB::table('stock_api_sync_records as sr')
             ->leftJoinSub($ledger, 'ledger', 'ledger.product_id', '=', 'sr.product_id')
             ->select([
                 'sr.sku', 'sr.name', 'sr.category', 'sr.uom', 'sr.min_qty',

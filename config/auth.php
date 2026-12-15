@@ -68,7 +68,8 @@ return [
 
     'providers' => [
         'users' => [
-            'driver' => 'eloquent',
+            // Eloquent biasa, tetapi tanpa scope tenant (lihat AppServiceProvider).
+            'driver' => 'tenant-agnostic-eloquent',
             'model' => env('AUTH_MODEL', App\Models\User::class),
         ],
 

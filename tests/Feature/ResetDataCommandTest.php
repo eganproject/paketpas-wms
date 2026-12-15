@@ -22,7 +22,7 @@ class ResetDataCommandTest extends TestCase
         $this->seed(RolePermissionSeeder::class);
         Product::create(['sku' => 'SKU-1', 'name' => 'Barang', 'unit' => 'pcs']);
         Supplier::create(['code' => 'SUP-1', 'name' => 'Pemasok']);
-        DB::table('app_settings')->insert(['key' => 'x', 'value' => '1']);
+        DB::table('app_settings')->insert(['tenant_id' => 1, 'key' => 'x', 'value' => '1']);
     }
 
     public function test_empties_data_but_keeps_users_roles_and_settings(): void

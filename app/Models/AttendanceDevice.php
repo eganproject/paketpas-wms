@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class AttendanceDevice extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     /** Mesin dianggap offline bila tidak menghubungi server selama ini. */
     public const ONLINE_WINDOW_MINUTES = 5;
 

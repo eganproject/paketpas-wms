@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Tenancy\TenantRule;
 use App\Http\Controllers\Controller;
 use App\Support\DateRange;
 use App\Models\DamagedDisposal;
@@ -479,7 +480,7 @@ class DamagedStockController extends Controller implements HasMiddleware
             'action' => ['required', Rule::in(array_keys(DamagedDisposal::actionsFor($bucket)))],
             // Barang yang dikembalikan harus jelas pergi ke pemasok mana;
             // tanpa itu tidak ada yang bisa ditagih atau ditelusuri.
-            'supplier_id' => ['nullable', Rule::requiredIf(fn () => $request->input('action') === DamagedDisposal::ACTION_RETURN), 'exists:suppliers,id'],
+            'supplier_id' => ['nullable', Rule::requiredIf(fn () => $request->input('action') === DamagedDisposal::ACTION_RETURN), TenantRule::exists('suppliers')],
             'note' => ['nullable', 'string', 'max:1000'],
             'quantities' => ['array'],
             'quantities.*' => ['nullable', 'integer', 'min:0'],

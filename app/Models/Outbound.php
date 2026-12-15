@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Tenancy\TenantDB;
 use App\Models\Concerns\GeneratesDocumentCode;
 use App\Models\Concerns\FiltersByDate;
 use App\Models\Concerns\HasApprovalWorkflow;
@@ -13,6 +14,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Outbound extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     use FiltersByDate, GeneratesDocumentCode, HasApprovalWorkflow;
 
     public const STATUS_DRAFT = 'draft';
@@ -537,7 +540,7 @@ class Outbound extends Model
      */
     public static function committedLines(): \Illuminate\Database\Query\Builder
     {
-        return \Illuminate\Support\Facades\DB::table('outbound_items as oi')
+        return TenantDB::table('outbound_items as oi')
             ->join('outbounds as o', 'o.id', '=', 'oi.outbound_id')
             ->leftJoin('shipment_orders as so', 'so.id', '=', 'o.shipment_order_id')
             ->whereIn('o.status', [self::STATUS_DRAFT, self::STATUS_PENDING])

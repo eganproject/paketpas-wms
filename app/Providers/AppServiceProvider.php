@@ -6,6 +6,9 @@ use App\Models\MobileToken;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\StockApiSyncService;
+use App\Tenancy\TenantAgnosticUserProvider;
+use App\Tenancy\TenantContext;
+use App\Tenancy\TenantScope;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -20,7 +23,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Satu konteks tenant per aplikasi (per request / per perintah konsol).
+        $this->app->singleton(TenantContext::class);
     }
 
     /**
@@ -28,6 +32,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        $this->registerTenantAgnosticUserProvider();
         $this->registerPermissionGates();
         $this->registerMobileGuard();
 
@@ -44,6 +49,17 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
+     * Provider pengguna tanpa scope tenant: login dan sesi dimuat sebelum
+     * tenant diketahui (tenant justru diambil dari pengguna).
+     */
+    protected function registerTenantAgnosticUserProvider(): void
+    {
+        Auth::provider('tenant-agnostic-eloquent', fn ($app, array $config) => new TenantAgnosticUserProvider(
+            $app['hash'], $config['model'],
+        ));
+    }
+
+    /**
      * Guard "mobile": aplikasi Android mengirim token Bearer hasil login.
      * Pengguna yang dinonaktifkan langsung tertolak walau tokennya masih ada.
      */
@@ -52,7 +68,11 @@ class AppServiceProvider extends ServiceProvider
         Auth::viaRequest('mobile-token', function (Request $request) {
             $token = MobileToken::findPlain($request->bearerToken());
 
-            if (! $token || ! $token->user?->is_active) {
+            // Tenant baru diketahui dari pengguna, jadi pengguna dimuat tanpa
+            // scope tenant (token unik secara global).
+            $user = $token?->user()->withoutGlobalScope(TenantScope::class)->first();
+
+            if (! $token || ! $user?->is_active) {
                 return null;
             }
 
@@ -61,9 +81,10 @@ class AppServiceProvider extends ServiceProvider
                 $token->forceFill(['last_used_at' => now()])->saveQuietly();
             }
 
+            $token->setRelation('user', $user);
             $request->attributes->set('mobile_token', $token);
 
-            return $token->user;
+            return $user;
         });
     }
 

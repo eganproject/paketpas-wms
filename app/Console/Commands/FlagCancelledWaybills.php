@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Concerns\RunsAsTenant;
+use App\Tenancy\TenantDB;
 use App\Models\Outbound;
 use App\Models\ShipmentOrder;
 use Illuminate\Console\Command;
@@ -22,8 +24,11 @@ use Illuminate\Support\Facades\DB;
  */
 class FlagCancelledWaybills extends Command
 {
+    use RunsAsTenant;
+
     protected $signature = 'waybills:flag-cancelled
-                            {--apply : Tulis perubahannya. Tanpa ini hanya ditampilkan.}';
+                            {--apply : Tulis perubahannya. Tanpa ini hanya ditampilkan.}
+                            {--tenant= : ID tenant (klien); boleh kosong bila baru ada satu tenant}';
 
     protected $description = 'Tandai resi batal dari status pesanan yang sudah tersimpan di data import';
 
@@ -68,7 +73,7 @@ class FlagCancelledWaybills extends Command
      */
     protected function showStatuses(): void
     {
-        $rows = DB::table('shipment_orders')
+        $rows = TenantDB::table('shipment_orders')
             ->selectRaw('order_status, COUNT(*) as jumlah')
             ->groupBy('order_status')
             ->orderByDesc('jumlah')

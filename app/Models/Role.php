@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Role extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     use HasFactory;
 
     protected $fillable = [

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Tenancy\TenantRule;
 use App\Models\Outbound;
 use App\Models\ShipmentOrder;
 use Illuminate\Foundation\Http\FormRequest;
@@ -34,7 +35,7 @@ class StoreOutboundRequest extends FormRequest
                 'nullable',
                 'string',
                 'max:100',
-                Rule::unique('outbounds', 'tracking_number'),
+                TenantRule::unique('outbounds', 'tracking_number'),
             ],
 
             'note' => ['nullable', 'string', 'max:1000'],
@@ -47,7 +48,7 @@ class StoreOutboundRequest extends FormRequest
                 $this->resiExistsInImport() || filled($this->input('bundles')) ? 'nullable' : 'required',
                 'array',
             ],
-            'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
+            'items.*.product_id' => ['required', 'integer', TenantRule::exists('products')],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:1000000'],
             'items.*.note' => ['nullable', 'string', 'max:255'],
 
@@ -55,7 +56,7 @@ class StoreOutboundRequest extends FormRequest
             // menjadi barang saat disimpan. Dokumen pengiriman adalah satu-satunya
             // dokumen tempat paket boleh muncul.
             'bundles' => ['nullable', 'array'],
-            'bundles.*.bundle_id' => ['required', 'integer', 'distinct', 'exists:products,id'],
+            'bundles.*.bundle_id' => ['required', 'integer', 'distinct', TenantRule::exists('products')],
             'bundles.*.quantity' => ['required', 'integer', 'min:1', 'max:100000'],
         ];
     }

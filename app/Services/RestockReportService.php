@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Tenancy\TenantDB;
 use App\Models\Outbound;
 use App\Models\Product;
 use App\Models\StockMovement;
@@ -121,7 +122,7 @@ class RestockReportService
     {
         $sql = $this->expressions($filters);
 
-        return DB::table('products as p')
+        return TenantDB::table('products as p')
             ->leftJoinSub($this->movements($filters), 'm', 'm.product_id', '=', 'p.id')
             ->leftJoinSub($this->committed(), 'c', 'c.product_id', '=', 'p.id')
             ->where('p.is_active', true)
@@ -196,7 +197,7 @@ class RestockReportService
      */
     protected function movements(RestockFilters $filters): Builder
     {
-        return DB::table('stock_movements')
+        return TenantDB::table('stock_movements')
             ->select('product_id')
             // Paket yang batal setelah serah terima mengembalikan stoknya
             // atas dokumen barang keluar yang sama; yang kembali itu bukan

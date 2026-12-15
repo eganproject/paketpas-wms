@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class Holiday extends Model
 {
+    use \App\Tenancy\BelongsToTenant;
+
     protected $fillable = ['date', 'name'];
 
     protected function casts(): array

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Tenancy\TenantRule;
 use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rules\Password;
@@ -22,10 +23,10 @@ class StoreUserRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class],
             'phone' => ['nullable', 'string', 'max:30'],
-            'role_id' => ['required', 'integer', 'exists:roles,id'],
+            'role_id' => ['required', 'integer', TenantRule::exists('roles')],
             'password' => ['required', 'confirmed', Password::defaults()],
             'is_active' => ['boolean'],
-            'employee_id' => ['nullable', 'integer', \Illuminate\Validation\Rule::exists('employees', 'id')->whereNull('user_id')],
+            'employee_id' => ['nullable', 'integer', TenantRule::exists('employees', 'id')->whereNull('user_id')],
         ];
     }
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Tenancy\TenantRule;
 use App\Http\Controllers\Controller;
 use App\Models\StockOpname;
 use App\Services\OpnameCountService;
@@ -49,7 +50,7 @@ class StockOpnameStationController extends Controller implements HasMiddleware
     public function progress(Request $request, StockOpname $opname): JsonResponse
     {
         $data = $request->validate([
-            'product_id' => ['nullable', 'integer', 'exists:products,id'],
+            'product_id' => ['nullable', 'integer', TenantRule::exists('products')],
         ]);
 
         return response()->json([
@@ -96,7 +97,7 @@ class StockOpnameStationController extends Controller implements HasMiddleware
     public function count(Request $request, StockOpname $opname): JsonResponse
     {
         $data = $request->validate([
-            'product_id' => ['required', 'integer', 'exists:products,id'],
+            'product_id' => ['required', 'integer', TenantRule::exists('products')],
             'counted' => ['nullable', 'integer', 'min:0', 'max:999999'],
             'damaged' => ['nullable', 'integer', 'min:0', 'max:999999'],
             'baseline' => ['nullable', 'integer', 'min:0', 'max:999999'],

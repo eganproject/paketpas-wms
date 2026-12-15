@@ -804,6 +804,7 @@ class TikTokImportService
                     // berisi ribuan resi, dan satu insert per baris membuat
                     // import terasa lama.
                     $itemRows[] = array_intersect_key($item, $itemColumns) + [
+                        'tenant_id' => $order->tenant_id,
                         'shipment_order_id' => $order->id,
                         'product_id' => $productId,
                         'created_at' => $now,
@@ -823,6 +824,7 @@ class TikTokImportService
                 $now = now();
 
                 ShipmentImportFailure::insert($chunk->map(fn (array $failure) => [
+                    'tenant_id' => $import->tenant_id,
                     'shipment_import_id' => $import->id,
                     'order_number' => Str::limit((string) $failure['order_number'], 250, '') ?: null,
                     'tracking_number' => Str::limit((string) $failure['tracking_number'], 250, '') ?: null,
