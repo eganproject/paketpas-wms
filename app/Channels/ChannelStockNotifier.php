@@ -15,14 +15,13 @@ use App\Tenancy\TenantContext;
  */
 class ChannelStockNotifier
 {
-    public function __construct(private readonly ChannelRegistry $registry)
-    {
-    }
+    public function __construct(private readonly ChannelRegistry $registry) {}
 
     /** @param  list<int>  $productIds */
     public function productsChanged(array $productIds): void
     {
-        if ($productIds === [] || $this->registry->channels() === [] || TenantContext::current()->id() === null) {
+        if ($productIds === [] || ! config('channels.sync_enabled')
+            || $this->registry->channels() === [] || TenantContext::current()->id() === null) {
             return;
         }
 

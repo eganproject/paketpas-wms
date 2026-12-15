@@ -33,6 +33,15 @@ class ResetData extends Command
         'app_settings',
         'stock_api_allowed_ips',
         'mobile_app_releases',
+        // Langganan & tagihan: riwayat invoice dan status tangguh tidak
+        // boleh hilang saat data operasional dikosongkan.
+        'plans',
+        'billing_sequences',
+        'subscriptions',
+        'subscription_events',
+        'invoices',
+        'invoice_items',
+        'payments',
         // Toko marketplace yang sudah dihubungkan (token-nya). Listing,
         // pesanan, dan riwayat sinkron ikut dikosongkan lalu ditarik ulang.
         'channel_accounts',

@@ -5,6 +5,7 @@ namespace Tests\Feature\Channels\TiktokShop;
 use App\Jobs\Channels\PullChannelListings;
 use App\Jobs\Channels\PullChannelOrders;
 use App\Jobs\Channels\PullChannelReturns;
+use App\Jobs\Channels\PushChannelPrices;
 use App\Jobs\Channels\PushChannelStock;
 use App\Jobs\Channels\RefreshChannelCredentials;
 use App\Models\ChannelListing;
@@ -50,6 +51,7 @@ class TiktokShopSyncTest extends TestCase
 
     public function test_stock_is_pushed_only_when_it_changed(): void
     {
+        config(['channels.sync_enabled' => true]);
         $account = $this->tiktokAccount('7495000001', ['stock_push_enabled' => true]);
         $a = $this->product('SKU-A', 10);
         $b = $this->product('SKU-B', 4);
@@ -74,6 +76,7 @@ class TiktokShopSyncTest extends TestCase
 
     public function test_stock_push_for_one_tenant_never_touches_another_tenants_shop(): void
     {
+        config(['channels.sync_enabled' => true]);
         $shopA = $this->tiktokAccount('7495000001', ['stock_push_enabled' => true]);
         $this->listing($shopA, 'P1', $this->product('SKU-SAMA', 5), 'S1');
 
@@ -112,8 +115,8 @@ class TiktokShopSyncTest extends TestCase
 
         $this->tiktok('/product/products/P1/prices/update', []);
 
-        (new \App\Jobs\Channels\PushChannelPrices(1, $account->id))->handle();
-        (new \App\Jobs\Channels\PushChannelPrices(1, $account->id))->handle();
+        (new PushChannelPrices(1, $account->id))->handle();
+        (new PushChannelPrices(1, $account->id))->handle();
 
         $calls = $this->tiktokCalls('/product/products/P1/prices/update');
         $this->assertCount(1, $calls);

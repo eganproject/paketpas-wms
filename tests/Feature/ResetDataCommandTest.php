@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Product;
 use App\Models\Role;
 use App\Models\Supplier;
+use App\Models\Tenant;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -66,5 +67,23 @@ class ResetDataCommandTest extends TestCase
         $this->artisan('reset:data')->assertFailed();
 
         $this->assertSame(1, Product::count());
+    }
+
+    public function test_billing_tables_are_kept(): void
+    {
+        DB::table('plans')->insert(['code' => 'basic', 'name' => 'Basic', 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->artisan('reset:data', ['--force' => true])->assertSuccessful();
+
+        $this->assertSame(1, DB::table('plans')->count());
+    }
+
+    public function test_multi_tenant_rollback_refuses_while_other_clients_exist(): void
+    {
+        Tenant::create(['name' => 'Klien B', 'slug' => 'klien-b']);
+        $migration = require database_path('migrations/2026_12_15_000002_add_tenant_id_to_tenant_tables.php');
+
+        $this->expectException(\RuntimeException::class);
+        $migration->down();
     }
 }

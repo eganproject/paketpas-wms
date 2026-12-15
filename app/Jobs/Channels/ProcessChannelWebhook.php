@@ -5,8 +5,8 @@ namespace App\Jobs\Channels;
 use App\Channels\ChannelOrderIngestor;
 use App\Channels\ChannelRegistry;
 use App\Channels\ChannelReturnLinker;
-use App\Channels\Contracts\SupportsReturns;
 use App\Channels\ChannelThrottle;
+use App\Channels\Contracts\SupportsReturns;
 use App\Channels\Data\WebhookMessage;
 use App\Channels\Exceptions\ChannelAuthExpired;
 use App\Channels\Exceptions\ChannelBudgetExhausted;
@@ -76,7 +76,10 @@ class ProcessChannelWebhook implements ShouldQueue
         $isOrder = $event->event_type === WebhookMessage::TYPE_ORDER && $event->external_order_id !== null;
         $isReturn = $returnId !== null && $driver instanceof SupportsReturns;
 
-        if ($account === null || $driver === null || ! $account->isUsable() || (! $isOrder && ! $isReturn)) {
+        // Sinkron pesanan & retur toko ini dimatikan (mis. masih ditangani
+        // Optima) atau saklar utama mati: jangan panggil API, jangan simpan.
+        if ($account === null || $driver === null || ! $account->isUsable() || (! $isOrder && ! $isReturn)
+            || ! $account->order_sync_enabled || ! config('channels.sync_enabled')) {
             $event->forceFill(['status' => 'ignored', 'processed_at' => now()])->save();
 
             return;

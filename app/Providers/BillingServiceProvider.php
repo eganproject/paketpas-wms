@@ -11,7 +11,9 @@ class BillingServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->singleton(BillingState::class);
+        // scoped: worker antrean mengosongkan cache ini tiap job, jadi status
+        // tangguh/aktif dari proses lain tidak basi.
+        $this->app->scoped(BillingState::class);
     }
 
     public function boot(): void

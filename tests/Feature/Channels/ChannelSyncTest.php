@@ -4,6 +4,7 @@ namespace Tests\Feature\Channels;
 
 use App\Channels\ChannelOrderIngestor;
 use App\Channels\ChannelStockCalculator;
+use App\Channels\ChannelStockNotifier;
 use App\Channels\ChannelThrottle;
 use App\Channels\Data\ChannelOrderItemData;
 use App\Channels\Data\ListingData;
@@ -21,6 +22,7 @@ use App\Models\ChannelStockSync;
 use App\Models\ChannelSyncRun;
 use App\Models\Product;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 class ChannelSyncTest extends TestCase
@@ -34,6 +36,8 @@ class ChannelSyncTest extends TestCase
     {
         parent::setUp();
         $this->setUpFakeChannel();
+        // Kirim stok & proses webhook hanya jalan bila saklar utama menyala.
+        config(['channels.sync_enabled' => true]);
         $this->account = $this->account('SHOP-1', ['stock_push_enabled' => true]);
     }
 
@@ -272,5 +276,20 @@ class ChannelSyncTest extends TestCase
         (new PushChannelStock(1, $this->account->id))->handle();
 
         $this->assertSame(2, $this->fake->callCount('pushStock'));
+    }
+
+    public function test_nothing_is_pushed_while_the_master_switch_is_off(): void
+    {
+        config(['channels.sync_enabled' => false]);
+        Queue::fake();
+        $product = $this->product('SKU-A', 10);
+        $this->listing($this->account, 'P-A', $product);
+
+        (new PushChannelStock(1, $this->account->id))->handle();
+        app(ChannelStockNotifier::class)->productsChanged([$product->id]);
+
+        $this->assertSame(0, $this->fake->callCount('pushStock'));
+        $this->assertSame(0, ChannelSyncRun::count());
+        Queue::assertNothingPushed();
     }
 }

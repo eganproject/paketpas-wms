@@ -29,6 +29,8 @@ class TiktokShopWebhookTest extends TestCase
     {
         parent::setUp();
         $this->setUpTiktokShop();
+        // Kirim stok & proses webhook hanya jalan bila saklar utama menyala.
+        config(['channels.sync_enabled' => true]);
 
         $this->shopA = $this->tiktokAccount('7495000001');
         $this->tenantB = $this->makeTenant('klien-b');

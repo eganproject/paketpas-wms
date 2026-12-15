@@ -89,6 +89,12 @@ return new class extends Migration
 
     public function down(): void
     {
+        // Menghapus tenant_id saat sudah ada lebih dari satu klien akan
+        // mencampur data semua klien. Tolak; pindahkan/hapus klien lain dulu.
+        if (Schema::hasTable('tenants') && DB::table('tenants')->where('id', '<>', 1)->exists()) {
+            throw new RuntimeException('Rollback multi-tenant ditolak: masih ada klien selain tenant 1. Data klien akan tercampur.');
+        }
+
         Schema::table('app_settings', function (Blueprint $blueprint) {
             $blueprint->dropPrimary();
         });
