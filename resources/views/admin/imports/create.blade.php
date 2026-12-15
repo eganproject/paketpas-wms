@@ -1,6 +1,6 @@
 <x-app-layout title="Import Berkas Resi">
     <x-ui.page-header title="Import Berkas Resi" subtitle="Unggah hasil ekspor pesanan TikTok Shop atau Shopee. Asal berkas dikenali otomatis."
-                      :back="route('admin.imports.index')" />
+                      :back="route('admin.imports.batches')" />
 
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div class="lg:col-span-2">
@@ -58,7 +58,7 @@
                                      x-bind:disabled="busy" x-bind:data-busy="busy ? 'true' : null">
                             <span x-text="busy ? 'Sedang Memproses…' : 'Proses Berkas'">Proses Berkas</span>
                         </x-ui.button>
-                        <x-ui.button :href="route('admin.imports.index')" variant="secondary" class="flex-1"
+                        <x-ui.button :href="route('admin.imports.batches')" variant="secondary" class="flex-1"
                                      x-bind:class="busy && 'pointer-events-none opacity-50'" x-bind:aria-disabled="busy">Batal</x-ui.button>
                     </div>
                 </x-ui.card>

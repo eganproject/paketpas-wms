@@ -9,10 +9,18 @@
     <div x-data="packingStation({
             url: '{{ route('admin.outbounds.marketplace.store') }}',
             handoverUrl: '{{ route('admin.outbounds.handover') }}',
+            resume: @js($resume),
          })"
          {{-- Hasil pindaian kamera diperlakukan sama persis dengan scanner genggam. --}}
          x-on:camera-scan.window="code = $event.detail.code; submit()"
          class="w-full">
+
+        @if ($expected)
+            {{-- Dibuka dari dokumen yang resinya belum discan: arahkan operator ke label yang benar. --}}
+            <div class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
+                Melanjutkan resi <span class="font-mono font-semibold">{{ $expected }}</span>. Scan label resinya untuk membuka barang yang harus dikemas.
+            </div>
+        @endif
 
         <x-ui.page-header title="QC Kemas"
                           subtitle="Scan resi, lalu scan barang satu per satu. Paket yang lengkap masuk antrean serah terima.">

@@ -252,11 +252,14 @@ class BundleOutboundTest extends TestCase
             ->assertSee('&times;2', false);
 
         // Panel scan: operator memegang satu label paket, layar meminta enam
-        // barang — hubungan keduanya harus terbaca.
+        // barang — hubungan keduanya harus terbaca. Dokumen dari resi kini
+        // dilanjutkan di stasiun QC Kemas, langsung pada resinya.
         $this->actingAs($this->admin)->get(route('admin.outbounds.scan', $outbound))
+            ->assertRedirect(route('admin.outbounds.marketplace', ['outbound' => $outbound->id]));
+        $this->actingAs($this->admin)->get(route('admin.outbounds.marketplace', ['outbound' => $outbound->id]))
             ->assertOk()
             ->assertSee('Isi paket yang dirakit')
-            ->assertSee('PKT-SERVIS-10K');
+            ->assertSee("resume: 'SPXID111'", false);
 
         // Ubah dokumen: paket punya barisnya sendiri, jadi menyuntingnya tidak
         // berubah menjadi menyunting isinya satu per satu.

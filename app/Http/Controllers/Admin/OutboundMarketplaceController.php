@@ -41,9 +41,18 @@ class OutboundMarketplaceController extends Controller implements HasMiddleware
         ];
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
+        // "Lanjutkan scan" dari dokumen atau daftar Belum Selesai Discan
+        // membuka stasiun ini di resinya. Resi yang sudah pernah discan
+        // langsung dibuka; yang belum tetap harus discan dari labelnya.
+        $draft = $request->filled('outbound')
+            ? Outbound::stillScanning()->whereKey($request->integer('outbound'))->first()
+            : null;
+
         return view('admin.outbounds.marketplace', [
+            'resume' => $draft?->isResiVerified() ? $draft->tracking_number : null,
+            'expected' => $draft && ! $draft->isResiVerified() ? $draft->tracking_number : null,
             // Hanya yang scannya belum tuntas; yang sudah lengkap ada di
             // antrean serah terima, bukan pekerjaan stasiun ini lagi.
             'pending' => Outbound::stillScanning()->latest('id')->take(5)->get(),

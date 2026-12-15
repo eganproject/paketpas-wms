@@ -60,7 +60,6 @@ class DateFilterTest extends TestCase
             'penyesuaian stok' => ['adjustment', 'admin.adjustments.index'],
             'stok opname' => ['opname', 'admin.opnames.index'],
             'barang rusak' => ['disposal', 'admin.disposals.index'],
-            'data import' => ['order', 'admin.imports.index'],
             'status resi' => ['order', 'admin.orders.index'],
         ];
     }
@@ -346,7 +345,7 @@ class DateFilterTest extends TestCase
         $this->makeOrder(Carbon::parse('2026-08-06'), 'SPX-BARU');
         $this->makeOrder(Carbon::parse('2026-07-20'), 'SPX-LAMA');
 
-        foreach (['admin.imports.index', 'admin.orders.index'] as $route) {
+        foreach (['admin.orders.index'] as $route) {
             $html = $this->actingAs($this->admin)
                 ->get($this->page($route, ['range' => DateRange::ALL]))
                 ->assertOk()

@@ -161,7 +161,7 @@ class StockAdjustmentController extends Controller implements HasMiddleware
 
         return view('admin.adjustments.index', [
             'adjustments' => $adjustments,
-            'reasons' => StockAdjustment::reasons(),
+            'reasons' => [...StockAdjustment::reasons(), ...StockAdjustment::legacyReasons()],
         ]);
     }
 
@@ -226,7 +226,7 @@ class StockAdjustmentController extends Controller implements HasMiddleware
             'adjustment' => $adjustment->load('items.product'),
             'code' => $adjustment->code,
             'products' => $this->products(),
-            'reasons' => StockAdjustment::reasons(),
+            'reasons' => StockAdjustment::reasonsFor($adjustment),
         ]);
     }
 

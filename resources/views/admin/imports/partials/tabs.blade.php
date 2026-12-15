@@ -1,13 +1,14 @@
 {{--
-    Tab halaman Import Resi: data resi dan riwayat berkas import.
+    Tab halaman Import Resi: riwayat berkas import, dan pintasan ke Pesanan
+    tempat data resinya kini tampil (halaman Data Resi lama digabung ke sana).
 
     Keduanya satu menu ("Import Resi"), jadi tab ini bukan pengulang menu
     samping — riwayat tidak punya menunya sendiri.
 --}}
 @php
     $tabs = [
-        ['label' => 'Data Resi', 'icon' => 'document', 'href' => route('admin.imports.index'), 'active' => request()->routeIs('admin.imports.index'), 'count' => null,
-            'hint' => 'Setiap resi hasil import beserta barang, ekspedisi, dan kecocokan SKU-nya dengan master barang.'],
+        ['label' => 'Lihat di Pesanan', 'icon' => 'shopping-cart', 'href' => route('admin.orders.index'), 'active' => false, 'count' => null,
+            'hint' => 'Resi hasil import beserta barang, ekspedisi, dan kecocokan SKU-nya kini tampil di Pesanan.'],
         ['label' => 'Riwayat Import', 'icon' => 'clock', 'href' => route('admin.imports.batches'), 'active' => request()->routeIs('admin.imports.batches'), 'count' => $batchCount ?? null,
             'hint' => 'Daftar berkas TikTok Shop dan Shopee yang pernah diunggah. Menghapus satu berkas ikut menghapus seluruh resinya.'],
     ];

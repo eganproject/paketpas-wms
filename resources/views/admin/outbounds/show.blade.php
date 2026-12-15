@@ -6,7 +6,7 @@
             @if ($outbound->isEditable())
                 @if ($outbound->isMarketplace() && ! $outbound->isReadyToPost())
                     @can('outbounds.scan')
-                        <x-ui.button :href="route('admin.outbounds.scan', $outbound)" icon="search">Verifikasi Scan</x-ui.button>
+                        <x-ui.button :href="route('admin.outbounds.scan', $outbound)" icon="scan">Lanjutkan Scan</x-ui.button>
                     @endcan
                 @elseif (auth()->user()->can('outbounds.post'))
                     <form method="POST" action="{{ route('admin.outbounds.submit', $outbound) }}">

@@ -59,6 +59,20 @@ class MobileAppReleaseTest extends TestCase
             ->assertSee('QR halaman unduh aplikasi', false);
     }
 
+    public function test_marking_a_release_required_asks_for_confirmation(): void
+    {
+        Http::fake();
+        $this->actingAs($this->admin)->post(route('admin.mobile-app.store'), ['apk' => $this->apk()]);
+
+        // Konfirmasi dipasang lewat Alpine hanya saat Wajib dinyalakan.
+        $this->actingAs($this->admin)
+            ->get(route('admin.mobile-app.index'))
+            ->assertOk()
+            ->assertSee('Jadikan versi ini wajib?')
+            ->assertSee('Ya, unggah sebagai wajib')
+            ->assertSee('Ya, jadikan wajib');
+    }
+
     public function test_public_download_page_without_login(): void
     {
         config(['services.mobile_app.github_repo' => null, 'services.mobile_app.version_code' => null]);

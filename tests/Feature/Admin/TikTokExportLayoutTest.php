@@ -318,12 +318,12 @@ class TikTokExportLayoutTest extends TestCase
         $this->assertDatabaseCount('shipment_orders', 0);
     }
 
-    public function test_the_import_page_shows_the_courier(): void
+    public function test_the_orders_page_shows_the_courier(): void
     {
         $this->upload($this->sample());
 
         $this->actingAs($this->admin)
-            ->get(route('admin.imports.index', ['range' => \App\Support\DateRange::ALL]))
+            ->get(route('admin.orders.index', ['range' => \App\Support\DateRange::ALL]))
             ->assertOk()
             ->assertSee('J&amp;T Express', false)
             ->assertSee('SPX Hemat')

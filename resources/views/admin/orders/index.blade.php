@@ -379,6 +379,20 @@
                                         <span class="inline-flex items-center gap-1 font-medium text-amber-700">
                                             <x-icon name="warning" class="h-3.5 w-3.5" /> SKU tidak dikenal: <span class="font-mono">{{ $unmatchedItems->pluck('sku')->unique()->implode(', ') }}</span>
                                         </span>
+                                        @can('imports.create')
+                                            {{-- Dulu hanya ada di Data Resi. Setelah barangnya didaftarkan, resi ini bisa disambungkan ulang dari sini. --}}
+                                            <form method="POST" action="{{ route('admin.imports.orders.rematch', $order) }}" class="inline"
+                                                  data-hint="Sudah mendaftarkan barangnya? Cocokkan ulang resi ini dengan master barang terbaru.">
+                                                @csrf
+                                                <input type="hidden" name="return" value="orders">
+                                                @foreach (OrderController::FILTER_KEYS as $filter)
+                                                    @if (request()->filled($filter))
+                                                        <input type="hidden" name="{{ $filter }}" value="{{ request($filter) }}">
+                                                    @endif
+                                                @endforeach
+                                                <x-ui.button type="submit" variant="secondary" size="xs" icon="refresh">Cocokkan Ulang</x-ui.button>
+                                            </form>
+                                        @endcan
                                     @endif
                                     <span class="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1 whitespace-nowrap text-ink-500">
                                         @if ($order->ship_by && $orderStage !== ShipmentOrder::STAGE_SHIPPED && $orderStage !== ShipmentOrder::STAGE_CANCELLED)

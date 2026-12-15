@@ -247,9 +247,9 @@
             </div>
 
             @can('imports.view')
-                <a href="{{ route('admin.imports.index') }}"
+                <a href="{{ route('admin.orders.index') }}"
                    class="mt-4 flex items-center justify-between rounded-lg bg-control px-3 py-2 text-sm font-medium text-ink-800 transition hover:bg-ink-200">
-                    Lihat data resi
+                    Lihat pesanan
                     <x-icon name="arrow-right" class="h-4 w-4" />
                 </a>
             @endcan
