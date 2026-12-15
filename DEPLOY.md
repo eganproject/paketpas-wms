@@ -373,3 +373,90 @@ Detail di `docs/BILLING.md`. Ringkasnya:
    diuji ke API sungguhan: cek di sandbox dulu.
 4. Pesanan yang masuk sebelum pembaruan ini belum punya HPP per baris; laba
    pesanan itu tampil kosong.
+
+## 17. Tampilan admin baru (Next.js, alamat `/app`)
+
+Tampilan admin baru (gaya "nomor 5") ada di folder `frontend/`. Ia **tidak
+butuh Node di server**: hasil build berupa berkas statis yang dilayani
+Laravel sendiri. Controller, aturan bisnis, izin, dan data tetap yang
+sama dengan halaman Blade; tampilan baru mengambil data dari alamat
+`/admin/...` yang sama dalam bentuk JSON.
+
+**Asumsi server** (spesifikasi VPS belum diketahui, jadi dibuat seringan
+mungkin):
+
+- tidak ada proses Node/PM2 yang harus jalan terus, tidak ada port baru;
+- RAM tambahan di server: nol; ukuran berkas ± 13 MB;
+- PHP 8.2+, Apache (`.htaccess` bawaan) atau Nginx, seperti sekarang;
+- `npm run build` butuh Node 20.9+ dan sekitar 2 GB RAM. Karena itu build
+  dikerjakan di GitHub Actions atau di laptop, bukan di server kecil.
+
+### Urutan pemasangan
+
+1. Naikkan kode seperti biasa (`git pull`, `composer install --no-dev`,
+   `php artisan migrate --force`, `php artisan config:cache`,
+   `php artisan route:cache`, `php artisan view:clear`).
+   Sampai langkah 2 selesai, pengguna tetap masuk ke `/admin` seperti
+   sekarang — kode baru saja tidak mengubah apa pun.
+2. Pasang hasil build, pilih salah satu:
+   - **Dari GitHub Actions (disarankan).** Buka tab *Actions* → workflow
+     *Tampilan admin (Next.js)* → run terbaru di `main` → unduh artefak
+     `paketpas-frontend`. Di dalamnya ada `paketpas-frontend.zip`; ekstrak
+     di folder proyek (akar Laravel):
+
+     ```bash
+     cd /path/ke/proyek
+     unzip -o paketpas-frontend.zip   # mengisi storage/frontend dan public/frontend-assets
+     ```
+
+     Lewat hPanel/FTP: unggah zip ke akar proyek lalu ekstrak di sana.
+   - **Build di laptop.**
+
+     ```bash
+     cd frontend
+     npm ci
+     npm run build      # otomatis menyalin ke ../storage/frontend dan ../public/frontend-assets
+     ```
+
+     lalu unggah dua folder itu ke tempat yang sama di server.
+   - **Build di VPS** hanya bila Node 20.9+ terpasang dan RAM ≥ 2 GB:
+     sama dengan perintah di atas, dijalankan di server.
+3. Selesai. Setelah masuk, pengguna dibawa ke `/app`. Halaman lama tetap
+   bisa dibuka: menu pengguna di tampilan baru punya **Buka tampilan
+   lama**, dan menu pengguna di Blade punya **Buka tampilan baru**.
+
+Setiap kali isi `frontend/` berubah, ulangi langkah 2 saja.
+
+### Web server
+
+- Folder `public/app` **tidak boleh ada**. Alamat `/app` harus jatuh ke
+  `index.php` (Laravel memeriksa login lalu mengirim halaman). Skrip build
+  menghapusnya bila tersisa dari percobaan lama.
+- `public/frontend-assets/` berisi JS/CSS bernama hash dan dilayani
+  langsung oleh web server. Apache tidak perlu diubah. Untuk Nginx,
+  konfigurasi Laravel standar sudah cukup; boleh ditambah cache panjang:
+
+  ```nginx
+  location /frontend-assets/ {
+      expires 1y;
+      add_header Cache-Control "public, immutable";
+      try_files $uri =404;
+  }
+  ```
+
+### Kembali ke tampilan lama
+
+Bila ada masalah, tanpa membatalkan deploy: tambahkan `FRONTEND_UI=blade`
+di `.env`, lalu `php artisan config:cache`. Pengguna kembali masuk ke
+`/admin`; `/app` tetap bisa dibuka manual. Hapus baris itu untuk kembali
+ke tampilan baru.
+
+### Pemeriksaan setelah pasang
+
+- `https://domain/app` saat belum login → diarahkan ke `/login`.
+- Setelah login → beranda baru tampil, menu kiri sesuai izin pengguna.
+- `https://domain/frontend-assets/_next/...` (lihat sumber halaman) → 200.
+- Pengguna tanpa izin HPP tidak melihat kolom HPP/laba (sama seperti Blade).
+
+Panduan untuk pengembang (memindahkan atau mengubah halaman, jembatan
+JSON, tes) ada di `frontend/PORTING.md` dan `frontend/README.md`.
