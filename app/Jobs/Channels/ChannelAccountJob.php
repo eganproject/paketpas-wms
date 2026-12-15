@@ -6,6 +6,7 @@ use App\Channels\ChannelRegistry;
 use App\Channels\ChannelSyncRecorder;
 use App\Channels\ChannelThrottle;
 use App\Channels\Exceptions\ChannelAuthExpired;
+use App\Channels\Exceptions\ChannelBudgetExhausted;
 use App\Channels\Exceptions\ChannelException;
 use App\Channels\Exceptions\ChannelPermanentError;
 use App\Channels\Exceptions\ChannelRateLimited;
@@ -77,6 +78,11 @@ abstract class ChannelAccountJob implements ShouldQueue
             $account->forceFill(['last_error' => null])->save();
 
             return $recorder->finish($run, $status, $items, $summary);
+        } catch (ChannelBudgetExhausted $e) {
+            // Jatah panggilan buatan Paketpas sendiri habis: tunda saja,
+            // toko tidak diistirahatkan dan tidak dihitung gagal.
+            $recorder->fail($run, 'throttled', $e, $account);
+            $this->release($e->retryAfterSeconds ?? 60);
         } catch (ChannelRateLimited $e) {
             $delay = $throttle->recordRateLimited($account, $e->retryAfterSeconds);
             $recorder->fail($run, 'throttled', $e, $account);

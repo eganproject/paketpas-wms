@@ -297,3 +297,20 @@ Perintah itu membuat tenant, tiga role bawaan, dan admin pertamanya. Bila
   tenant #1. Role klien lain tidak tersentuh.
 - **Berkas unggahan baru** disimpan di `tenants/{id}/...`. Berkas lama tetap
   di tempatnya dan tidak perlu dipindah.
+
+## 11. Marketplace (Shopee)
+
+Detail lengkap di `docs/SHOPEE.md`. Ringkasnya:
+
+1. Isi `.env`: `SHOPEE_ENVIRONMENT`, `SHOPEE_PARTNER_ID`,
+   `SHOPEE_PARTNER_KEY`, `SHOPEE_PUSH_KEY`. Jangan pernah di-commit.
+2. Di console Shopee, daftarkan redirect URL
+   `https://<domain>/admin/channels/shopee/callback` dan push URL
+   `https://<domain>/api/webhooks/channels/shopee`.
+3. `php artisan db:seed --class=RolePermissionSeeder` untuk izin
+   `channels.connect` (lihat catatan seeder di bagian 8).
+4. Jalankan queue worker, dan pakai cache yang mendukung lock.
+5. Sinkron terjadwal mati sampai `CHANNEL_SYNC_ENABLED=true`, lalu
+   `php artisan config:cache`. Pastikan cron `schedule:run` sudah ada.
+6. Jangan biarkan Optima dan Paketpas melayani toko yang sama bersamaan.
+7. Jangan ganti `APP_KEY`: token toko terenkripsi dengannya.

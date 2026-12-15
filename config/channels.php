@@ -1,5 +1,7 @@
 <?php
 
+use App\Channels\Shopee\ShopeeDriver;
+
 /*
  * Lapisan channel bersama (marketplace). Lihat docs/CHANNELS.md.
  *
@@ -9,11 +11,28 @@
  */
 return [
     // channel => kelas driver (App\Channels\Contracts\ChannelDriver).
-    // Dikosongkan sampai driver tahap 3 siap; channel yang tidak terdaftar
-    // tidak bisa dihubungkan dan webhooknya dijawab 404.
+    // Channel yang tidak terdaftar tidak bisa dihubungkan dan webhooknya
+    // dijawab 404.
     'drivers' => [
-        // 'shopee' => App\Channels\Drivers\ShopeeDriver::class,
-        // 'tiktok_shop' => App\Channels\Drivers\TiktokShopDriver::class,
+        'shopee' => ShopeeDriver::class,
+        // 'tiktok_shop' => App\Channels\TiktokShop\TiktokShopDriver::class,
+    ],
+
+    // Sakelar utama penjadwal sinkron (channels:dispatch tiap menit,
+    // model:prune harian). MATI bawaan: tanpa ini tidak ada panggilan
+    // terjadwal ke marketplace sama sekali. Nyalakan di .env server
+    // (CHANNEL_SYNC_ENABLED=true) setelah kredensial partner diisi dan toko
+    // pertama dihubungkan. Webhook tetap diterima walau sakelar mati.
+    'sync_enabled' => (bool) env('CHANNEL_SYNC_ENABLED', false),
+
+    'credentials' => [
+        // Token toko diperbarui bila habis dalam sekian menit (Shopee ± 4 jam).
+        'refresh_before_minutes' => (int) env('CHANNEL_REFRESH_BEFORE_MINUTES', 60),
+    ],
+
+    'listings' => [
+        // Tarik ulang katalog toko (produk baru, SKU berubah) sekali per sekian jam.
+        'pull_hours' => (int) env('CHANNEL_LISTINGS_PULL_HOURS', 24),
     ],
 
     // Webhook dulu, polling hanya jaring pengaman. Optima menarik pesanan

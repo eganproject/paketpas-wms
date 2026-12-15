@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\ApprovalController;
+use App\Http\Controllers\Admin\Channels\ShopeeConnectController;
 use App\Http\Controllers\Admin\JobPositionController;
 use App\Http\Controllers\Admin\CourierReportController;
 use App\Http\Controllers\Admin\DailyWaybillReportController;
@@ -246,6 +247,10 @@ Route::middleware('auth')
         Route::post('platform/tenants', [PlatformTenantController::class, 'store'])->name('platform.tenants.store');
         Route::put('platform/tenants/{tenant}', [PlatformTenantController::class, 'update'])->name('platform.tenants.update');
         Route::post('platform/tenants/{tenant}/stock-api-token', [PlatformTenantController::class, 'rotateStockApiToken'])->name('platform.tenants.stock-api-token');
+
+        // Hubungkan toko marketplace (otorisasi di situs marketplace).
+        Route::get('channels/shopee/connect', [ShopeeConnectController::class, 'redirect'])->name('channels.shopee.connect');
+        Route::get('channels/shopee/callback', [ShopeeConnectController::class, 'callback'])->name('channels.shopee.callback');
 
         Route::get('stock-api-access', [StockApiAllowedIpController::class, 'index'])->name('stock-api-access.index');
         Route::post('stock-api-access', [StockApiAllowedIpController::class, 'store'])->name('stock-api-access.store');

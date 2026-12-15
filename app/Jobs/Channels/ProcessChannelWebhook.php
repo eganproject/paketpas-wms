@@ -5,6 +5,9 @@ namespace App\Jobs\Channels;
 use App\Channels\ChannelOrderIngestor;
 use App\Channels\ChannelRegistry;
 use App\Channels\ChannelThrottle;
+use App\Channels\Data\WebhookMessage;
+use App\Channels\Exceptions\ChannelAuthExpired;
+use App\Channels\Exceptions\ChannelBudgetExhausted;
 use App\Channels\Exceptions\ChannelException;
 use App\Channels\Exceptions\ChannelPermanentError;
 use App\Channels\Exceptions\ChannelRateLimited;
@@ -50,6 +53,18 @@ class ProcessChannelWebhook implements ShouldQueue
 
         $account = ChannelAccount::query()->find($event->channel_account_id);
 
+        // Pemilik toko mencabut akses di marketplace: hentikan sinkron toko
+        // itu sampai dihubungkan ulang. Tanpa panggilan API.
+        if ($account !== null && $event->event_type === WebhookMessage::TYPE_SHOP_DEAUTHORIZED) {
+            $account->forceFill([
+                'status' => ChannelAccount::STATUS_EXPIRED,
+                'last_error' => 'Akses toko dicabut dari marketplace. Hubungkan ulang toko.',
+            ])->save();
+            $event->forceFill(['status' => 'processed', 'processed_at' => now()])->save();
+
+            return;
+        }
+
         if ($account === null || ! $account->isUsable() || $event->external_order_id === null || $event->event_type !== 'order') {
             $event->forceFill(['status' => 'ignored', 'processed_at' => now()])->save();
 
@@ -73,9 +88,17 @@ class ProcessChannelWebhook implements ShouldQueue
 
             $throttle->recordSuccess($account);
             $event->forceFill(['status' => $order ? 'processed' : 'ignored', 'error' => null, 'processed_at' => now()])->save();
+        } catch (ChannelBudgetExhausted $e) {
+            $this->release($e->retryAfterSeconds ?? 60);
         } catch (ChannelRateLimited $e) {
             $event->forceFill(['error' => SecretRedactor::message($e, $account)])->save();
             $this->release($throttle->recordRateLimited($account, $e->retryAfterSeconds));
+        } catch (ChannelAuthExpired $e) {
+            $account->forceFill([
+                'status' => ChannelAccount::STATUS_EXPIRED,
+                'last_error' => SecretRedactor::message($e, $account),
+            ])->save();
+            $event->forceFill(['status' => 'failed', 'error' => SecretRedactor::message($e, $account)])->save();
         } catch (ChannelPermanentError $e) {
             $event->forceFill(['status' => 'failed', 'error' => SecretRedactor::message($e, $account)])->save();
         } catch (ChannelException $e) {

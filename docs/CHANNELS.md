@@ -67,10 +67,31 @@ terpasang dan hasilnya kosong). Tes `ChannelJobTenancyTest` memeriksa
 semua kelas di `app/Jobs`.
 
 `php artisan channels:dispatch` mengantrekan pekerjaan yang sudah waktunya
-untuk semua toko. **Belum dijadwalkan**: dinyalakan bersama driver tahap 3
-(`Schedule::command('channels:dispatch')->everyMinute()->withoutOverlapping()`),
-begitu juga `model:prune` untuk `ChannelSyncRun`, `ChannelStockSync`,
-`ChannelWebhookEvent` (30 hari).
+untuk semua toko: perbarui token yang habis dalam
+`channels.credentials.refresh_before_minutes` (60), tarik katalog sekali per
+`channels.listings.pull_hours` (24) atau lanjutan tarikan yang terhenti,
+polling pesanan, dan kirim stok.
+
+**Penjadwal mati secara bawaan.** `routes/console.php` hanya mendaftarkan
+`channels:dispatch` (tiap menit, `withoutOverlapping`) dan `model:prune`
+untuk `ChannelSyncRun`, `ChannelStockSync`, `ChannelWebhookEvent` (30 hari)
+bila `CHANNEL_SYNC_ENABLED=true`. Webhook tetap diterima walau penjadwal mati.
+
+Dua jenis "tunggu dulu":
+
+- `ChannelRateLimited` dari marketplace: toko diistirahatkan dengan jeda
+  berlipat (`throttled_until`).
+- `ChannelBudgetExhausted` dari rem panggilan Paketpas sendiri (mis.
+  `shopee.calls_per_minute`): pekerjaan diulang nanti, toko **tidak**
+  diistirahatkan dan tidak dihitung gagal. Tarikan pesanan menyimpan
+  `orders_synced_until` per jendela waktu yang lengkap, dan tarikan katalog
+  menyimpan kursornya (`settings.listings_resume`, berlaku 6 jam), jadi
+  pekerjaan besar maju sedikit demi sedikit, tidak mulai dari awal.
+
+Token diperbarui lewat `ChannelCredentialRefresher` dengan kunci per toko
+(`Cache::lock`), karena refresh token Shopee sekali pakai: dua proses yang
+memperbarui bersamaan membuat toko harus dihubungkan ulang. Cache server
+harus mendukung lock (database, redis, file; bukan array).
 
 ## Stok yang dikirim
 
@@ -88,7 +109,7 @@ Barang/paket nonaktif = 0.
 - Token toko hanya lewat `ChannelAccount::storeCredentials()`; tidak bisa
   diisi massal, tidak ikut `toArray()`/JSON/dump, terenkripsi di basis data.
 - Kunci aplikasi marketplace (partner key, app secret) milik platform,
-  disimpan di `.env` (tahap 3), bukan per klien.
+  hanya di `.env` (lihat `config/shopee.php`), bukan per klien.
 - Setiap galat yang disimpan lewat `SecretRedactor`.
 - Driver tidak boleh menyimpan data pembeli/rahasia di `payload` webhook.
 - Mengganti APP_KEY membuat token toko tidak terbaca: semua toko harus

@@ -59,6 +59,14 @@ class PullChannelOrders extends ChannelAccountJob implements ShouldBeUnique
                 $cursor = $result->nextCursor;
                 $syncedUntil = $result->syncedUntil;
 
+                // Jendela waktu yang sudah pasti lengkap disimpan segera,
+                // supaya tarikan besar yang terhenti (batas laju) dilanjutkan
+                // dari sini, bukan diulang dari awal.
+                if ($cursor !== null && $syncedUntil !== null
+                    && ($account->orders_synced_until === null || $syncedUntil->gt($account->orders_synced_until))) {
+                    $account->forceFill(['orders_synced_until' => $syncedUntil])->save();
+                }
+
                 if ($cursor === null) {
                     break;
                 }
