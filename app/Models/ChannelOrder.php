@@ -59,6 +59,15 @@ class ChannelOrder extends Model
             'ship_by_at' => 'datetime',
             'external_updated_at' => 'datetime',
             'synced_at' => 'datetime',
+            'fee_amount' => 'decimal:2',
+            'shipping_cost_amount' => 'decimal:2',
+            'settlement_amount' => 'decimal:2',
+            'finance_breakdown' => 'array',
+            'finance_synced_at' => 'datetime',
+            'manual_fee_amount' => 'decimal:2',
+            'manual_shipping_cost' => 'decimal:2',
+            'manual_other_cost' => 'decimal:2',
+            'manual_updated_at' => 'datetime',
         ];
     }
 

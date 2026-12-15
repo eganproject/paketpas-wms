@@ -5,6 +5,7 @@ namespace App\Channels\TiktokShop;
 use App\Channels\ChannelCredentialRefresher;
 use App\Channels\Contracts\ChannelDriver;
 use App\Channels\Contracts\SharesCredentials;
+use App\Channels\Contracts\SupportsOrderFinance;
 use App\Channels\Contracts\SupportsPricePush;
 use App\Channels\Contracts\SupportsReturns;
 use App\Channels\Data\ChannelOrderData;
@@ -12,6 +13,7 @@ use App\Channels\Data\ChannelReturnData;
 use App\Channels\Data\CredentialSet;
 use App\Channels\Data\ListingData;
 use App\Channels\Data\ListingPage;
+use App\Channels\Data\OrderFinanceData;
 use App\Channels\Data\OrderPage;
 use App\Channels\Data\PriceUpdate;
 use App\Channels\Data\RateLimitPolicy;
@@ -34,7 +36,7 @@ use Carbon\CarbonInterface;
  * di setiap panggilan toko), open_id (pengenal otorisasi; toko dengan
  * open_id sama berbagi token), warehouse_id (gudang TikTok tujuan stok).
  */
-class TiktokShopDriver implements ChannelDriver, SharesCredentials, SupportsPricePush, SupportsReturns
+class TiktokShopDriver implements ChannelDriver, SharesCredentials, SupportsPricePush, SupportsReturns, SupportsOrderFinance
 {
     /** Pesanan per halaman /orders/search (TikTok maks 100). */
     public const ORDER_PAGE_SIZE = 50;
@@ -566,6 +568,13 @@ class TiktokShopDriver implements ChannelDriver, SharesCredentials, SupportsPric
             externalOrderId: $eventType === WebhookMessage::TYPE_ORDER ? $orderId : null,
             environment: 'live',
         );
+    }
+
+    // ---------------------------------------------------------------- keuangan
+
+    public function fetchOrderFinance(ChannelAccount $account, string $externalOrderId): ?OrderFinanceData
+    {
+        return TiktokShopFinance::map($this->get($account, '/finance/orders/'.rawurlencode($externalOrderId).'/statement_transactions'));
     }
 
     // -------------------------------------------------------- panggilan toko

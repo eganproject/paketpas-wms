@@ -26,6 +26,7 @@ final class TenantTables
         'channel_accounts', 'channel_listings', 'channel_orders', 'channel_order_items',
         'channel_stock_syncs', 'channel_sync_runs', 'channel_webhook_events', 'channel_returns',
         'channel_price_rules', 'channel_price_overrides', 'channel_price_changes', 'channel_price_pushes',
+        'channel_stock_allocations',
         'subscriptions', 'subscription_events', 'invoices', 'invoice_items', 'payments',
     ];
 

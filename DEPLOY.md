@@ -360,3 +360,16 @@ Detail di `docs/BILLING.md`. Ringkasnya:
    `php artisan billing:run --tenant=ID` di satu klien.
 6. Tenant yang ditangguhkan hanya-baca dan sinkron marketplacenya berhenti;
    datanya tidak dihapus.
+
+## 14. Alokasi stok & laba per pesanan
+
+1. `php artisan migrate` (tabel `channel_stock_allocations`, kolom jatah di
+   `channel_accounts`, kolom dana & isian manual di `channel_orders`, HPP per
+   baris di `channel_order_items`). Tidak ada izin baru.
+2. Tanpa jatah apa pun, stok yang dikirim sama seperti sebelumnya.
+3. Rincian dana pesanan ikut `CHANNEL_SYNC_ENABLED` dan saklar sinkron
+   pesanan toko. Interval: `CHANNEL_FINANCE_PULL_MINUTES` (bawaan 60),
+   `CHANNEL_FINANCE_PER_RUN` (bawaan 30). Endpoint dana Shopee/TikTok belum
+   diuji ke API sungguhan: cek di sandbox dulu.
+4. Pesanan yang masuk sebelum pembaruan ini belum punya HPP per baris; laba
+   pesanan itu tampil kosong.

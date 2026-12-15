@@ -260,10 +260,11 @@ class BillingPagesTest extends TestCase
 
     public function test_billing_migration_rolls_back_cleanly(): void
     {
-        Artisan::call('migrate:rollback', ['--step' => 1]);
+        $billing = 'database/migrations/2026_12_15_000007_create_billing_tables.php';
+        Artisan::call('migrate:rollback', ['--path' => $billing, '--force' => true]);
         $this->assertFalse(Schema::hasTable('invoices'));
         $this->assertFalse(Schema::hasTable('plans'));
-        Artisan::call('migrate');
+        Artisan::call('migrate', ['--path' => $billing, '--force' => true]);
         $this->assertTrue(Schema::hasTable('invoices'));
     }
 

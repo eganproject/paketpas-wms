@@ -4,9 +4,11 @@ namespace App\Console\Commands;
 
 use App\Billing\BillingState;
 use App\Channels\ChannelRegistry;
+use App\Channels\Contracts\SupportsOrderFinance;
 use App\Channels\Contracts\SupportsPricePush;
 use App\Channels\Contracts\SupportsReturns;
 use App\Jobs\Channels\PullChannelListings;
+use App\Jobs\Channels\PullChannelOrderFinance;
 use App\Jobs\Channels\PullChannelOrders;
 use App\Jobs\Channels\PullChannelReturns;
 use App\Jobs\Channels\PushChannelPrices;
@@ -31,6 +33,8 @@ use Illuminate\Support\Carbon;
  *  - tarik ulang katalog: sekali per channels.listings.pull_hours, atau
  *    lanjutan tarikan yang terhenti batas laju
  *  - tarik retur (bila sinkron pesanan aktif): sekali per channels.returns.pull_minutes
+ *  - rincian dana pesanan selesai (laba per pesanan): sekali per
+ *    channels.finance.pull_minutes, paling banyak channels.finance.per_run pesanan
  *  - kirim harga yang berubah (bila saklar harga toko menyala): tiap
  *    channels.pricing.push_minutes, cadangan untuk perubahan dari halaman Harga
  *
@@ -88,6 +92,11 @@ class DispatchChannelSync extends Command
                 if ($account->order_sync_enabled && $registry->for($account->channel) instanceof SupportsReturns
                     && $this->due($account, 'returns_pull', now()->subMinutes((int) config('channels.returns.pull_minutes', 60)))) {
                     $jobs[] = new PullChannelReturns($tenantId, $account->id);
+                }
+
+                if ($account->order_sync_enabled && $registry->for($account->channel) instanceof SupportsOrderFinance
+                    && $this->due($account, 'finance_pull', now()->subMinutes((int) config('channels.finance.pull_minutes', 60)))) {
+                    $jobs[] = new PullChannelOrderFinance($tenantId, $account->id);
                 }
 
                 if ($account->stock_push_enabled) {

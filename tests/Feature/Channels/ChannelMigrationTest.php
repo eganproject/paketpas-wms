@@ -16,8 +16,19 @@ class ChannelMigrationTest extends TestCase
         $tables = 'database/migrations/2026_12_15_000004_create_channel_tables.php';
         $returns = 'database/migrations/2026_12_15_000005_create_channel_returns_table.php';
         $pricing = 'database/migrations/2026_12_15_000006_create_channel_pricing_tables.php';
+        $allocations = 'database/migrations/2026_12_15_000008_create_channel_stock_allocations.php';
+        $profit = 'database/migrations/2026_12_15_000009_add_order_profit_columns.php';
 
         // Urutan sama seperti migrate:rollback biasa: yang terbaru dulu.
+        Artisan::call('migrate:rollback', ['--path' => $profit, '--force' => true]);
+        $this->assertFalse(Schema::hasColumn('channel_orders', 'settlement_amount'));
+        $this->assertFalse(Schema::hasColumn('channel_orders', 'manual_fee_amount'));
+        $this->assertFalse(Schema::hasColumn('channel_order_items', 'unit_cost'));
+
+        Artisan::call('migrate:rollback', ['--path' => $allocations, '--force' => true]);
+        $this->assertFalse(Schema::hasTable('channel_stock_allocations'));
+        $this->assertFalse(Schema::hasColumn('channel_accounts', 'stock_allocation_mode'));
+
         Artisan::call('migrate:rollback', ['--path' => $pricing, '--force' => true]);
         foreach (['channel_price_rules', 'channel_price_overrides', 'channel_price_changes', 'channel_price_pushes'] as $table) {
             $this->assertFalse(Schema::hasTable($table), "{$table} masih ada setelah rollback.");
@@ -41,6 +52,12 @@ class ChannelMigrationTest extends TestCase
         Artisan::call('migrate', ['--path' => $tables, '--force' => true]);
         Artisan::call('migrate', ['--path' => $returns, '--force' => true]);
         Artisan::call('migrate', ['--path' => $pricing, '--force' => true]);
+        Artisan::call('migrate', ['--path' => $allocations, '--force' => true]);
+        Artisan::call('migrate', ['--path' => $profit, '--force' => true]);
+        $this->assertTrue(Schema::hasTable('channel_stock_allocations'));
+        $this->assertTrue(Schema::hasColumn('channel_accounts', 'stock_allocation_value'));
+        $this->assertTrue(Schema::hasColumn('channel_orders', 'finance_synced_at'));
+        $this->assertTrue(Schema::hasColumn('channel_order_items', 'unit_cost'));
         $this->assertTrue(Schema::hasTable('channel_accounts'));
         $this->assertTrue(Schema::hasTable('channel_returns'));
         $this->assertTrue(Schema::hasColumn('channel_accounts', 'returns_synced_until'));

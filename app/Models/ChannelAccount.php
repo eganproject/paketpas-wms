@@ -29,6 +29,7 @@ class ChannelAccount extends Model
     protected $fillable = [
         'channel', 'environment', 'external_shop_id', 'name', 'region', 'status',
         'settings', 'is_active', 'order_sync_enabled', 'stock_push_enabled',
+        'stock_allocation_mode', 'stock_allocation_value',
     ];
 
     protected $hidden = ['credentials'];
@@ -53,6 +54,7 @@ class ChannelAccount extends Model
             'stock_push_enabled' => 'boolean',
             'price_push_enabled' => 'boolean',
             'consecutive_failures' => 'integer',
+            'stock_allocation_value' => 'integer',
             'access_token_expires_at' => 'datetime',
             'refresh_token_expires_at' => 'datetime',
             'orders_synced_until' => 'datetime',
