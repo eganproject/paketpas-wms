@@ -23,6 +23,8 @@ final class TenantTables
         'stock_api_sync_records', 'stock_api_allowed_ips',
         'job_positions', 'work_shifts', 'holidays', 'employees',
         'attendance_locations', 'attendance_devices', 'attendance_punches', 'attendance_leaves',
+        'channel_accounts', 'channel_listings', 'channel_orders', 'channel_order_items',
+        'channel_stock_syncs', 'channel_sync_runs', 'channel_webhook_events',
     ];
 
     /** Tabel global yang sengaja TIDAK dipisah per tenant. */
