@@ -46,7 +46,9 @@ Optima menarik pesanan tiap 5 menit, mengirim stok yang berbeda tiap menit
 behavior" (14 Des 2026, penyebab belum dipastikan). Di sini:
 
 - Webhook (`POST /api/webhooks/channels/{channel}`) → tanda tangan
-  diperiksa → toko dicari → disimpan → satu `fetchOrder` untuk pesanan itu.
+  diperiksa → toko dicari → disimpan → satu `fetchOrder` untuk pesanan itu,
+  atau satu `fetchReturn` untuk retur itu (jenis `return`, driver yang
+  mendukung retur).
 - Polling pesanan hanya jaring pengaman: tiap 30 menit bila webhook toko
   hidup (ada push 30 menit terakhir), 10 menit bila tidak.
 - Stok dikirim hanya untuk listing yang angkanya berubah (debounce 30 dtk

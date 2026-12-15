@@ -16,11 +16,12 @@ interface SupportsReturns
     public function returnWindowDays(): int;
 
     /**
-     * Satu halaman retur yang diajukan dalam rentang waktu.
+     * Satu halaman retur dalam rentang waktu. Kursor bebas bentuk milik
+     * driver (nomor halaman Shopee, page_token TikTok); null = halaman pertama.
      *
-     * @return array{returns: list<ChannelReturnData>, more: bool}
+     * @return array{returns: list<ChannelReturnData>, next: ?string}  next null = halaman terakhir
      */
-    public function fetchReturns(ChannelAccount $account, CarbonInterface $from, CarbonInterface $to, int $page = 0): array;
+    public function fetchReturns(ChannelAccount $account, CarbonInterface $from, CarbonInterface $to, ?string $cursor = null): array;
 
     /** Keadaan terbaru satu retur (status, resi retur), null bila tidak ada. */
     public function fetchReturn(ChannelAccount $account, string $returnId): ?ChannelReturnData;

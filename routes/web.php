@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\Channels\ChannelListingController;
 use App\Http\Controllers\Admin\Channels\ChannelReturnController;
 use App\Http\Controllers\Admin\Channels\ChannelSyncLogController;
 use App\Http\Controllers\Admin\Channels\ShopeeConnectController;
+use App\Http\Controllers\Admin\Channels\TiktokShopConnectController;
 use App\Http\Controllers\Admin\JobPositionController;
 use App\Http\Controllers\Admin\CourierReportController;
 use App\Http\Controllers\Admin\DailyWaybillReportController;
@@ -255,6 +256,8 @@ Route::middleware('auth')
         // Hubungkan toko marketplace (otorisasi di situs marketplace).
         Route::get('channels/shopee/connect', [ShopeeConnectController::class, 'redirect'])->name('channels.shopee.connect');
         Route::get('channels/shopee/callback', [ShopeeConnectController::class, 'callback'])->name('channels.shopee.callback');
+        Route::get('channels/tiktok-shop/connect', [TiktokShopConnectController::class, 'redirect'])->name('channels.tiktok_shop.connect');
+        Route::get('channels/tiktok-shop/callback', [TiktokShopConnectController::class, 'callback'])->name('channels.tiktok_shop.callback');
 
         // Toko marketplace klien: daftar, pemetaan SKU, retur, riwayat sinkron.
         Route::get('channels', [ChannelAccountController::class, 'index'])->name('channels.index');

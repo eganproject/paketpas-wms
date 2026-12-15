@@ -4,6 +4,7 @@
         @can('channels.connect')
             <x-slot:actions>
                 <x-ui.button :href="route('admin.channels.shopee.connect')" icon="plus">Hubungkan toko Shopee</x-ui.button>
+                <x-ui.button :href="route('admin.channels.tiktok_shop.connect')" icon="plus" variant="secondary">Hubungkan toko TikTok Shop</x-ui.button>
             </x-slot:actions>
         @endcan
     </x-ui.page-header>
@@ -21,7 +22,7 @@
     @if ($accounts->isEmpty())
         <div class="rounded-2xl border border-ink-100 bg-white">
             <x-ui.empty-state icon="store" title="Belum ada toko yang terhubung"
-                              description="Hubungkan toko Shopee untuk mulai menarik pesanan dan mengirim stok dari Paketpas." />
+                              description="Hubungkan toko Shopee atau TikTok Shop untuk mulai menarik pesanan dan mengirim stok dari Paketpas." />
         </div>
     @else
         <div class="grid gap-4 xl:grid-cols-2">

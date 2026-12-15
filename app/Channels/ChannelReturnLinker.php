@@ -162,11 +162,17 @@ class ChannelReturnLinker
                 continue;
             }
 
-            $productId = ChannelListing::query()
-                ->where('channel_account_id', $return->channel_account_id)
-                ->where('external_product_id', (string) ($item['external_product_id'] ?? ''))
-                ->where('external_variant_id', (string) ($item['external_variant_id'] ?? ''))
-                ->value('product_id');
+            $externalProductId = (string) ($item['external_product_id'] ?? '');
+            $externalVariantId = (string) ($item['external_variant_id'] ?? '');
+
+            // Retur TikTok hanya membawa nomor SKU (varian), tanpa nomor produk.
+            $productId = $externalProductId === '' && $externalVariantId === ''
+                ? null
+                : ChannelListing::query()
+                    ->where('channel_account_id', $return->channel_account_id)
+                    ->when($externalProductId !== '', fn ($q) => $q->where('external_product_id', $externalProductId))
+                    ->where('external_variant_id', $externalVariantId)
+                    ->value('product_id');
 
             $sku = filled($item['external_sku'] ?? null) ? (string) $item['external_sku'] : null;
 
@@ -175,7 +181,7 @@ class ChannelReturnLinker
             }
 
             if ($productId === null) {
-                $unmapped[] = $sku ?? ($item['external_product_id'] ?? '?');
+                $unmapped[] = $sku ?? ($externalProductId !== '' ? $externalProductId : ($externalVariantId !== '' ? $externalVariantId : '?'));
 
                 continue;
             }
