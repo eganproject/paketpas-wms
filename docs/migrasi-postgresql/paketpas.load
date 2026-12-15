@@ -1,0 +1,17 @@
+-- Salin isi database MySQL lama ke PostgreSQL yang tabelnya sudah dibuat
+-- oleh `php artisan migrate`. Ganti USER, SANDI, HOST, dan nama database.
+-- Jalankan dengan akun superuser PostgreSQL (dibutuhkan "disable triggers").
+LOAD DATABASE
+     FROM      mysql://USER_MYSQL:SANDI_MYSQL@HOST_MYSQL:3306/NAMA_DB_MYSQL
+     INTO postgresql://postgres:SANDI_PG@HOST_PG:5432/paketpas
+
+ WITH data only, truncate, disable triggers, reset sequences,
+      workers = 4, concurrency = 1, batch rows = 5000
+
+ CAST type tinyint when (= precision 1) to boolean using tinyint-to-boolean,
+      type datetime to timestamp drop default drop not null using zero-dates-to-null,
+      type timestamp to timestamp drop default drop not null using zero-dates-to-null
+
+ EXCLUDING TABLE NAMES MATCHING 'migrations'
+
+ ALTER SCHEMA 'NAMA_DB_MYSQL' RENAME TO 'public';

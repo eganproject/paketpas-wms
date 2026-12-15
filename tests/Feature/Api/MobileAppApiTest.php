@@ -67,6 +67,14 @@ class MobileAppApiTest extends TestCase
         $this->withToken($token)->getJson('/api/mobile/me')->assertOk()->assertJsonPath('user.name', 'Super Admin');
     }
 
+    public function test_login_ignores_letter_case_in_the_email(): void
+    {
+        // MySQL dulu mencocokkan email tanpa peduli huruf besar-kecil; PostgreSQL tidak.
+        $this->postJson('/api/mobile/login', [
+            'email' => 'Admin@PaketPas.test', 'password' => 'password', 'device_name' => 'HP Packing 1',
+        ])->assertOk()->assertJsonPath('user.email', 'admin@paketpas.test');
+    }
+
     public function test_wrong_password_is_rejected(): void
     {
         $this->postJson('/api/mobile/login', ['email' => 'admin@paketpas.test', 'password' => 'salah'])

@@ -108,9 +108,9 @@ class Employee extends Model
     {
         return $query->when($term, function (Builder $query, string $term) {
             $query->where(function (Builder $query) use ($term) {
-                $query->where('name', 'like', "%{$term}%")
-                    ->orWhere('code', 'like', "%{$term}%")
-                    ->orWhere('position', 'like', "%{$term}%");
+                $query->whereLike('name', "%{$term}%")
+                    ->orWhereLike('code', "%{$term}%")
+                    ->orWhereLike('position', "%{$term}%");
             });
         });
     }

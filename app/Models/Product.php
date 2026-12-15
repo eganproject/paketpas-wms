@@ -297,7 +297,7 @@ class Product extends Model
             ->join('products as c', 'c.id', '=', 'pbi.component_id')
             ->leftJoinSub($committed, 'cm', 'cm.product_id', '=', 'c.id')
             ->whereColumn('pbi.bundle_id', 'products.id')
-            ->selectRaw("MIN(CASE WHEN c.is_active = 0 OR pbi.quantity < 1 THEN 0 ELSE {$sets} END)");
+            ->selectRaw("MIN(CASE WHEN c.is_active = FALSE OR pbi.quantity < 1 THEN 0 ELSE {$sets} END)");
 
         return $query
             ->select('products.*')
@@ -476,10 +476,10 @@ class Product extends Model
     {
         return $query->when($term, function (Builder $query, string $term) {
             $query->where(function (Builder $query) use ($term) {
-                $query->where('name', 'like', "%{$term}%")
-                    ->orWhere('sku', 'like', "%{$term}%")
-                    ->orWhere('barcode', 'like', "%{$term}%")
-                    ->orWhere('category', 'like', "%{$term}%");
+                $query->whereLike('name', "%{$term}%")
+                    ->orWhereLike('sku', "%{$term}%")
+                    ->orWhereLike('barcode', "%{$term}%")
+                    ->orWhereLike('category', "%{$term}%");
             });
         });
     }

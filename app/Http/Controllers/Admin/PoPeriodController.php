@@ -196,8 +196,8 @@ class PoPeriodController extends Controller implements HasMiddleware
         $singles = Product::query()
             ->whereNull('product_group_id')
             ->when($search, fn ($query) => $query->where(fn ($query) => $query
-                ->where('name', 'like', "%{$search}%")
-                ->orWhere('sku', 'like', "%{$search}%")))
+                ->whereLike('name', "%{$search}%")
+                ->orWhereLike('sku', "%{$search}%")))
             ->orderBy('name')
             ->get(['id', 'sku', 'name', 'type', 'is_active'])
             ->map(fn (Product $product) => [

@@ -86,7 +86,7 @@ class PoDeadlineController extends Controller implements HasMiddleware
             ->selectRaw("SUM(CASE WHEN shipment_orders.stock_status = 'siap' THEN 1 ELSE 0 END) AS ready")
             ->selectRaw("SUM(CASE WHEN shipment_orders.stock_status IN ('menunggu', 'sku') THEN 1 ELSE 0 END) AS waiting")
             ->selectRaw('SUM(CASE WHEN shipment_orders.stock_status IS NULL THEN 1 ELSE 0 END) AS done')
-            ->selectRaw('SUM(CASE WHEN shipment_orders.is_priority = 1 THEN 1 ELSE 0 END) AS priority')
+            ->selectRaw('SUM(CASE WHEN shipment_orders.is_priority = TRUE THEN 1 ELSE 0 END) AS priority')
             ->groupBy('bucket')
             ->get()
             ->keyBy('bucket');
@@ -202,7 +202,7 @@ class PoDeadlineController extends Controller implements HasMiddleware
             ->selectRaw("SUM(CASE WHEN shipment_orders.stock_status IN ('menunggu', 'sku') THEN 1 ELSE 0 END) AS waiting")
             ->selectRaw('SUM(CASE WHEN shipment_orders.stock_status IS NULL THEN 1 ELSE 0 END) AS done')
             ->selectRaw('SUM(CASE WHEN shipment_orders.ship_by < ? THEN 1 ELSE 0 END) AS overdue', [$now->toDateTimeString()])
-            ->selectRaw('SUM(CASE WHEN shipment_orders.is_priority = 1 THEN 1 ELSE 0 END) AS priority')
+            ->selectRaw('SUM(CASE WHEN shipment_orders.is_priority = TRUE THEN 1 ELSE 0 END) AS priority')
             ->first();
 
         // Barang di rak (paket dipecah jadi isinya), dengan stok gudang saat ini.

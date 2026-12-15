@@ -81,9 +81,9 @@ class Inbound extends Model
     {
         return $query->when($term, function (Builder $query, string $term) {
             $query->where(function (Builder $query) use ($term) {
-                $query->where('code', 'like', "%{$term}%")
-                    ->orWhere('reference', 'like', "%{$term}%")
-                    ->orWhereHas('supplier', fn (Builder $supplier) => $supplier->where('name', 'like', "%{$term}%"));
+                $query->whereLike('code', "%{$term}%")
+                    ->orWhereLike('reference', "%{$term}%")
+                    ->orWhereHas('supplier', fn (Builder $supplier) => $supplier->whereLike('name', "%{$term}%"));
             });
         });
     }

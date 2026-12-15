@@ -421,9 +421,9 @@ class DamagedDisposal extends Model
     {
         return $query->when($term, function (Builder $query, string $term) {
             $query->where(function (Builder $query) use ($term) {
-                $query->where('code', 'like', "%{$term}%")
-                    ->orWhere('note', 'like', "%{$term}%")
-                    ->orWhereHas('supplier', fn (Builder $query) => $query->where('name', 'like', "%{$term}%"));
+                $query->whereLike('code', "%{$term}%")
+                    ->orWhereLike('note', "%{$term}%")
+                    ->orWhereHas('supplier', fn (Builder $query) => $query->whereLike('name', "%{$term}%"));
             });
         });
     }

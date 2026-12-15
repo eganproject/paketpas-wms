@@ -134,11 +134,11 @@ class StockMovement extends Model
     {
         return $query->when($term, function (Builder $query, string $term) {
             $query->where(function (Builder $query) use ($term) {
-                $query->where('description', 'like', "%{$term}%")
+                $query->whereLike('description', "%{$term}%")
                     ->orWhereHas('product', fn (Builder $product) => $product
-                        ->where('name', 'like', "%{$term}%")
-                        ->orWhere('sku', 'like', "%{$term}%")
-                        ->orWhere('barcode', 'like', "%{$term}%"));
+                        ->whereLike('name', "%{$term}%")
+                        ->orWhereLike('sku', "%{$term}%")
+                        ->orWhereLike('barcode', "%{$term}%"));
             });
         });
     }

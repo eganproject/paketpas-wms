@@ -68,11 +68,11 @@ class ProductGroup extends Model
     public function scopeSearch(Builder $query, ?string $term): Builder
     {
         return $query->when($term, fn (Builder $query, string $term) => $query->where(fn (Builder $query) => $query
-            ->where('name', 'like', "%{$term}%")
-            ->orWhere('category', 'like', "%{$term}%")
+            ->whereLike('name', "%{$term}%")
+            ->orWhereLike('category', "%{$term}%")
             ->orWhereHas('variants', fn (Builder $query) => $query
-                ->where('sku', 'like', "%{$term}%")
-                ->orWhere('barcode', 'like', "%{$term}%"))));
+                ->whereLike('sku', "%{$term}%")
+                ->orWhereLike('barcode', "%{$term}%"))));
     }
 
     /**

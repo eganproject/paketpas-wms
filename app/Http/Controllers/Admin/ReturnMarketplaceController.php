@@ -359,7 +359,7 @@ class ReturnMarketplaceController extends Controller implements HasMiddleware
             ->where('is_active', true)
             ->where(function ($query) use ($words) {
                 foreach ($words as $word) {
-                    $query->where('name', 'like', '%'.addcslashes($word, '%_\\').'%');
+                    $query->whereLike('name', '%'.addcslashes($word, '%_\\').'%');
                 }
             })
             ->orderBy('name')

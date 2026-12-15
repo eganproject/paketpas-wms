@@ -29,8 +29,8 @@ class StockApiAllowedIpController extends Controller implements HasMiddleware
             ->when($request->filled('search'), function ($query) use ($request): void {
                 $term = $request->string('search')->trim()->value();
                 $query->where(fn ($query) => $query
-                    ->where('ip_address', 'like', "%{$term}%")
-                    ->orWhere('label', 'like', "%{$term}%"));
+                    ->whereLike('ip_address', "%{$term}%")
+                    ->orWhereLike('label', "%{$term}%"));
             })
             ->when($request->filled('status'), fn ($query) => $query
                 ->where('is_active', $request->input('status') === 'active'))

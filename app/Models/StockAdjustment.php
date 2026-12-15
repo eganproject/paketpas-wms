@@ -162,9 +162,9 @@ class StockAdjustment extends Model
     {
         return $query->when($term, function (Builder $query, string $term) {
             $query->where(function (Builder $query) use ($term) {
-                $query->where('code', 'like', "%{$term}%")
-                    ->orWhere('reason', 'like', "%{$term}%")
-                    ->orWhere('note', 'like', "%{$term}%");
+                $query->whereLike('code', "%{$term}%")
+                    ->orWhereLike('reason', "%{$term}%")
+                    ->orWhereLike('note', "%{$term}%");
             });
         });
     }

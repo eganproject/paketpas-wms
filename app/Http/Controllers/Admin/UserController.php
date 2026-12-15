@@ -33,9 +33,9 @@ class UserController extends Controller implements HasMiddleware
             ->with('role')
             ->when($request->string('search')->trim()->value(), function ($query, string $search) {
                 $query->where(function ($query) use ($search) {
-                    $query->where('name', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%")
-                        ->orWhere('phone', 'like', "%{$search}%");
+                    $query->whereLike('name', "%{$search}%")
+                        ->orWhereLike('email', "%{$search}%")
+                        ->orWhereLike('phone', "%{$search}%");
                 });
             })
             ->when($request->filled('role'), fn ($query) => $query->where('role_id', $request->integer('role')))
