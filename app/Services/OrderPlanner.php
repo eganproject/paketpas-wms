@@ -642,11 +642,13 @@ class OrderPlanner
                 }
 
                 $ids = array_keys($chunk);
-                $bindings = array_merge($bindings, $ids);
+                $bindings = array_merge($bindings, $ids, [TenantContext::current()->require()]);
 
+                // tenant_id ikut di WHERE: id berasal dari bacaan tenant ini,
+                // tetapi UPDATE mentah tidak boleh bergantung pada itu saja.
                 DB::update(
                     'UPDATE '.$grammar->wrapTable('shipment_orders').' SET '.implode(', ', $sets)
-                    .' WHERE id IN ('.implode(',', array_fill(0, count($ids), '?')).')',
+                    .' WHERE id IN ('.implode(',', array_fill(0, count($ids), '?')).') AND tenant_id = ?',
                     $bindings,
                 );
             }
