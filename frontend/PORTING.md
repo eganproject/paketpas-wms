@@ -24,14 +24,29 @@ tesnya di `src/app/products/__tests__/`).
   Jadi halaman detail = `src/app/x/detail/page.tsx`, edit =
   `src/app/x/detail/edit/page.tsx`, dll. Semua admin GET punya paling banyak
   satu parameter.
+- `useAdminPage` mengikuti jawaban `{redirect}` pada GET (mis. stasiun scan
+  ditutup); `useAdminAction` mengikuti redirect ke `/admin/...` maupun
+  `redirect()->back()` yang menunjuk halaman `/app` yang sedang dibuka.
 - Unduhan (export, pdf, template, download, attachment, selfie, photo,
-  surat-jalan) tetap dibuka langsung: `<a href={buildUrl("/admin/x/export", query)} download>`.
+  surat-jalan, excel, failures) tetap dibuka langsung: `<a href={buildUrl("/admin/x/export", query)} download>`.
   Tidak perlu halaman Next.
 
 ## Serializer: data apa yang sampai ke React
 
 - Model → `attributesToArray()` + relasi yang **sudah dimuat** (snake_case) +
   `frontendAttributes()` bila model punya method itu.
+- Tanggal dikirim dalam zona Asia/Jakarta: kolom cast `date` → `"2026-12-16"`,
+  kolom waktu → `"2026-12-16T06:30:00+07:00"` (bukan UTC seperti `toArray()`
+  bawaan). Untuk `<input type="date">` pakai `dateInputValue()` dari
+  `@/lib/format`.
+- Laba/HPP: kunci laba hanya untuk `prices.view_cost`, kecuali di Ringkasan
+  Bisnis (`owner-reports.view`, sama dengan Blade). `min_margin_percent`
+  terlihat di halaman harga untuk `prices.update`. HPP (`cost`) untuk
+  `prices.view_cost` atau `products.update`.
+- Kunci yang berakhiran `_token`, `_secret`, `_password` selalu dibuang,
+  juga untuk nilai boolean; pakai nama lain (mis. `stock_api_token_exists`).
+- Laravel tetap merender view Blade pada permintaan JSON (selisih ± 10 ms).
+  Akibatnya data tambahan khusus Next harus tetap bisa dibaca Blade.
 - Blade sering memanggil method model (`$product->isBundle()`,
   `$movement->sourceLabel()`). Untuk itu tambahkan `frontendAttributes(): array`
   di model, contoh di `app/Models/Product.php` dan `StockMovement.php`.

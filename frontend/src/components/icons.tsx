@@ -4,8 +4,13 @@
  */
 import type { LucideIcon, LucideProps } from "lucide-react";
 import {
+  Mail,
+  Sparkles,
+  UserPlus,
   Archive,
   ArrowDown,
+  ArrowLeft,
+  ArrowRight,
   ArrowLeftRight,
   ArrowUp,
   ArrowUpDown,
@@ -113,6 +118,11 @@ export const Icons = {
   archive: Archive,
   arrowDown: ArrowDown,
   arrowUp: ArrowUp,
+  arrowLeft: ArrowLeft,
+  arrowRight: ArrowRight,
+  mail: Mail,
+  sparkles: Sparkles,
+  userPlus: UserPlus,
   arrowLeftRight: ArrowLeftRight,
   sort: ArrowUpDown,
   ban: Ban,

@@ -1,0 +1,102 @@
+{
+ "view": "admin.adjustments.index",
+ "data": {
+  "adjustments": {
+   "data": [
+    {
+     "id": 1,
+     "code": "ADJ-202612-0001",
+     "date": "2026-12-15T17:00:00.000000Z",
+     "reason": "Stok opname",
+     "note": "Contoh helper E",
+     "status": "draft",
+     "submitted_at": null,
+     "submitted_by": null,
+     "approved_at": null,
+     "approved_by": null,
+     "rejected_at": null,
+     "rejected_by": null,
+     "rejection_reason": null,
+     "posted_at": null,
+     "user_id": 1,
+     "created_at": "2026-12-15T18:29:56.000000Z",
+     "updated_at": "2026-12-15T18:29:56.000000Z",
+     "bucket": "good",
+     "tenant_id": 1,
+     "items_count": 2,
+     "user": {
+      "id": 1,
+      "name": "Super Admin",
+      "email": "admin@paketpas.test",
+      "email_verified_at": "2026-12-15T18:08:28.000000Z",
+      "created_at": "2026-12-15T18:08:28.000000Z",
+      "updated_at": "2026-12-15T18:10:10.000000Z",
+      "role_id": 1,
+      "phone": null,
+      "is_active": true,
+      "last_login_at": "2026-12-15T18:10:10.000000Z",
+      "tenant_id": 1,
+      "is_platform_admin": false,
+      "initials": "SA"
+     },
+     "items": [
+      {
+       "id": 1,
+       "stock_adjustment_id": 1,
+       "product_id": 1,
+       "system_quantity": 5,
+       "actual_quantity": 7,
+       "applied_difference": null,
+       "note": null,
+       "tenant_id": 1,
+       "difference": 2,
+       "applied_differently": false
+      },
+      {
+       "id": 2,
+       "stock_adjustment_id": 1,
+       "product_id": 2,
+       "system_quantity": 25,
+       "actual_quantity": 24,
+       "applied_difference": null,
+       "note": null,
+       "tenant_id": 1,
+       "difference": -1,
+       "applied_differently": false
+      }
+     ],
+     "status_label": "Draft",
+     "status_variant": "neutral",
+     "is_editable": true,
+     "is_draft": true,
+     "is_pending": false,
+     "is_rejected": false,
+     "is_posted": false,
+     "bucket_label": "Stok layak jual",
+     "is_for_damaged": false,
+     "increase_quantity": 2,
+     "decrease_quantity": 1,
+     "changed_count": 2,
+     "posting_blockers": []
+    }
+   ],
+   "meta": {
+    "current_page": 1,
+    "last_page": 1,
+    "per_page": 25,
+    "total": 1,
+    "from": 1,
+    "to": 1
+   }
+  },
+  "reasons": [
+   "Stok opname",
+   "Barang rusak / kedaluwarsa",
+   "Barang hilang",
+   "Koreksi salah input",
+   "Barang ditemukan kembali",
+   "Lainnya"
+  ]
+ },
+ "flash": []
+}

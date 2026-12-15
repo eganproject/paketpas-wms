@@ -13,7 +13,7 @@ export function Pagination({ meta, onPageChange, label = "data" }: { meta: Pagin
   }
   const page = meta.current_page;
   return (
-    <nav className="flex flex-wrap items-center justify-between gap-3 px-4 py-3" aria-label="Halaman">
+    <nav className="flex flex-wrap items-center justify-between gap-3 px-4 py-3" aria-label={label === "data" ? "Halaman" : `Halaman ${label}`}>
       <p className="text-xs text-stone-500">
         {meta.from !== null && meta.to !== null ? (
           <>

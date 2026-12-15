@@ -79,3 +79,14 @@ export function formatRelative(value: unknown, now: Date = new Date()): string {
 export function todayIso(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
 }
+
+/**
+ * Nilai untuk <input type="date">: tanggal di Asia/Jakarta (YYYY-MM-DD).
+ * Server mengirim kolom tanggal sebagai "2026-12-16" dan waktu sebagai
+ * "2026-12-16T06:30:00+07:00"; keduanya menjadi "2026-12-16".
+ */
+export function dateInputValue(value: unknown): string {
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const d = toDate(value);
+  return d ? new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d) : "";
+}

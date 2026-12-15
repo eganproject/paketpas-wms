@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ApiError, send, type ActionResult } from "@/lib/api";
 import { showFlash } from "@/lib/flash";
-import { adminToApp, linkHref } from "@/lib/routes";
+import { APP_BASE, adminToApp, linkHref } from "@/lib/routes";
 
 export interface ActionInput {
   method?: "POST" | "PUT" | "PATCH" | "DELETE";
@@ -62,10 +62,15 @@ export function useAdminAction(options: ActionOptions = {}) {
 /** Pindah ke tujuan redirect Laravel. Halaman yang sama → cukup muat ulang data. */
 export function followRedirect(target: string, push: (href: string) => void) {
   if (/^https?:\/\//.test(target)) {
-    window.location.assign(target);
-    return;
+    const url = new URL(target);
+    if (url.origin !== window.location.origin) {
+      window.location.assign(target);
+      return;
+    }
+    target = `${url.pathname}${url.search}${url.hash}`;
   }
-  const app = adminToApp(target);
+  // redirect()->back() menunjuk halaman /app yang sedang dibuka (Referer).
+  const app = target === APP_BASE || target.startsWith(`${APP_BASE}/`) || target.startsWith(`${APP_BASE}?`) ? target : adminToApp(target);
   if (app === null) {
     // Halaman di luar admin (login, profil Blade, unduhan): buka biasa.
     window.location.assign(target);

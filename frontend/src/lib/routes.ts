@@ -19,7 +19,7 @@ const PARAM_SEGMENT = /^(\d+|\d{4}-\d{2}-\d{2})$/;
 
 /** Halaman Blade yang belum punya pasangan di tampilan baru. */
 const BLADE_ONLY: RegExp[] = [
-  /\/(export|pdf|template|download|attachment|selfie|photo|surat-jalan|failures\/export)$/,
+  /\/(export|pdf|template|download|attachment|selfie|photo|surat-jalan|excel|failures|failures\/export)$/,
 ];
 
 function splitUrl(url: string): { path: string; search: URLSearchParams; hash: string } {

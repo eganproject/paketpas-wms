@@ -21,7 +21,8 @@ export function useQueryState() {
     searchParams.forEach((value, key) => {
       if (LOCAL_KEYS.has(key)) return;
       if (key.endsWith("[]")) {
-        const k = key;
+        // ids[]=1&ids[]=2 → { ids: ["1","2"] }; buildUrl menambah [] lagi saat mengirim.
+        const k = key.slice(0, -2);
         out[k] = [...((out[k] as string[]) ?? []), value];
       } else {
         out[key] = value;

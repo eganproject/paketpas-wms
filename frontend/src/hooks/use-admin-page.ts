@@ -1,6 +1,8 @@
 "use client";
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
+import { followRedirect } from "@/hooks/use-admin-action";
 import { useEffect, useRef } from "react";
 import { getView, type Query } from "@/lib/api";
 import { showFlash } from "@/lib/flash";
@@ -21,6 +23,14 @@ export function useAdminPage<T>(path: string | null, query?: Query, options: { e
     placeholderData: keepPreviousData,
     refetchInterval: options.refetchInterval,
   });
+
+  // Controller kadang menjawab GET dengan redirect (mis. dokumen sudah
+  // diproses, stasiun scan ditutup): ikuti, sama seperti halaman Blade.
+  const router = useRouter();
+  const redirect = (result.data as { redirect?: unknown } | undefined)?.redirect;
+  useEffect(() => {
+    if (typeof redirect === "string") followRedirect(redirect, router.replace);
+  }, [redirect, router]);
 
   // Pesan flash yang dikirim bersama halaman (mis. setelah redirect).
   const shown = useRef<unknown>(null);

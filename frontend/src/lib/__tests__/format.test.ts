@@ -1,4 +1,4 @@
-import { formatDate, formatNumber, formatPercent, formatRelative, formatRupiah, formatRupiahShort, toNumber } from "../format";
+import { dateInputValue, formatDate, formatNumber, formatPercent, formatRelative, formatRupiah, formatRupiahShort, toNumber } from "../format";
 
 describe("format angka dan tanggal", () => {
   it("angka gaya Indonesia", () => {
@@ -28,5 +28,12 @@ describe("format angka dan tanggal", () => {
     expect(formatRelative("2026-12-15T09:59:30Z", now)).toBe("baru saja");
     expect(formatRelative("2026-12-15T09:30:00Z", now)).toBe("30 menit lalu");
     expect(formatRelative("2026-12-14T09:00:00Z", now)).toBe("kemarin");
+  });
+
+  it("nilai input tanggal memakai hari di Jakarta", () => {
+    expect(dateInputValue("2026-12-16")).toBe("2026-12-16");
+    expect(dateInputValue("2026-12-16T06:30:00+07:00")).toBe("2026-12-16");
+    expect(dateInputValue("2026-12-15T17:00:00Z")).toBe("2026-12-16");
+    expect(dateInputValue(null)).toBe("");
   });
 });

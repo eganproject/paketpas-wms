@@ -1,0 +1,15 @@
+{
+ "view": "admin.returns.marketplace",
+ "data": {
+  "reasons": [
+   "Barang rusak",
+   "Salah kirim",
+   "Tidak sesuai pesanan",
+   "Pesanan dibatalkan",
+   "Pembeli berubah pikiran",
+   "Lainnya"
+  ],
+  "pending": []
+ },
+ "flash": []
+}
