@@ -136,7 +136,7 @@ export default function DashboardPage() {
         }
       />
 
-      <DateRangeFilter label="Periode aktivitas" range={data?.range} />
+      <DateRangeFilter label="Periode aktivitas" range={data?.range} className="sm:items-start" />
 
       {error ? <ErrorState error={error} onRetry={() => refetch()} /> : null}
 
@@ -158,6 +158,27 @@ export default function DashboardPage() {
             </Banner>
           ) : null}
         </div>
+      ) : null}
+
+      {/* Pintasan di atas supaya pekerjaan harian bisa dibuka tanpa menggulir. */}
+      {shortcuts.length ? (
+        <section aria-labelledby="pintasan">
+          <h2 id="pintasan" className="mb-2 text-[13px] font-semibold text-stone-500">
+            Pintasan
+          </h2>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+            {shortcuts.map((s) => (
+              <Link
+                key={s.label}
+                href={linkHref(s.href)}
+                className="group flex min-w-0 items-center gap-2.5 rounded-lg border border-line bg-white px-3 py-2.5 text-sm font-medium text-stone-800 transition-colors hover:border-stone-300 hover:bg-stone-50"
+              >
+                <s.icon className="size-4 shrink-0 text-stone-500 group-hover:text-ink" aria-hidden="true" />
+                <span className="truncate">{s.label}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
       ) : null}
 
       <div className={cn("grid grid-cols-2 gap-3", can("disposals.view") ? "xl:grid-cols-5 max-xl:[&>*:last-child]:col-span-2" : "lg:grid-cols-4")}>
@@ -203,26 +224,6 @@ export default function DashboardPage() {
             <ActivityTrend data={data.trend} />
           </CardBody>
         </Card>
-      ) : null}
-
-      {shortcuts.length ? (
-        <section aria-labelledby="pintasan">
-          <h2 id="pintasan" className="mb-2 text-[13px] font-semibold text-stone-500">
-            Pintasan
-          </h2>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-            {shortcuts.map((s) => (
-              <Link
-                key={s.label}
-                href={linkHref(s.href)}
-                className="group flex min-w-0 items-center gap-2.5 rounded-lg border border-line bg-white px-3 py-2.5 text-sm font-medium text-stone-800 transition-colors hover:border-stone-300 hover:bg-stone-50"
-              >
-                <s.icon className="size-4 shrink-0 text-stone-500 group-hover:text-ink" aria-hidden="true" />
-                <span className="truncate">{s.label}</span>
-              </Link>
-            ))}
-          </div>
-        </section>
       ) : null}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">

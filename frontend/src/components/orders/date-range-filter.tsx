@@ -17,6 +17,7 @@ export function DateRangeFilter({
   allowAll = true,
   resetKeys = [],
   className,
+  hideLabel,
 }: {
   label?: string;
   /** Rentang yang benar-benar dipakai server (bila dikirim). */
@@ -25,6 +26,8 @@ export function DateRangeFilter({
   /** Kunci halaman lain yang ikut dikosongkan saat rentang berubah. */
   resetKeys?: string[];
   className?: string;
+  /** Label hanya untuk pembaca layar (di baris alat yang sudah jelas). */
+  hideLabel?: boolean;
 }) {
   const { get, update } = useQueryState();
   const today = todayIso();
@@ -34,7 +37,7 @@ export function DateRangeFilter({
   const extra = Object.fromEntries(resetKeys.map((key) => [key, null]));
 
   return (
-    <RangeField label={label} className={className}>
+    <RangeField label={label} className={className} hideLabel={hideLabel}>
       <DateRangePicker
         label={label}
         from={from}
@@ -48,10 +51,10 @@ export function DateRangeFilter({
 }
 
 /** Label kecil di atas kolom rentang, sama di semua halaman. */
-export function RangeField({ label, className, children }: { label: string; className?: string; children: React.ReactNode }) {
+export function RangeField({ label, className, children, hideLabel }: { label: string; className?: string; children: React.ReactNode; hideLabel?: boolean }) {
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
-      <span className="text-xs font-medium text-stone-500">{label}</span>
+      <span className={hideLabel ? "sr-only" : "text-xs font-medium text-stone-500"}>{label}</span>
       {children}
     </div>
   );
