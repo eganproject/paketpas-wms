@@ -7,9 +7,10 @@ import { useSession } from "@/components/session";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm";
 import { Field } from "@/components/ui/field";
-import { Input, Select } from "@/components/ui/input";
+import { Checkbox, Input, Select } from "@/components/ui/input";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { useForm } from "@/hooks/use-form";
+import { formatDate } from "@/lib/format";
 
 function ErrorText({ message }: { message?: string }) {
   return message ? (
@@ -69,13 +70,27 @@ export function PlanChangeForm({ tenant, subscription, plans }: { tenant: { id: 
   );
 }
 
-/** Tombol berhenti / batal berhenti / hentikan sekarang / aktifkan lagi. */
-export function SubscriptionActions({ tenant, subscription }: { tenant: { id: number; name: string }; subscription: SubscriptionData }) {
+/** Kontrak sewa klien yang dibutuhkan tombol berhenti. */
+export interface TenantContract {
+  contract_ends_on?: string | null;
+  in_minimum_contract?: boolean | null;
+}
+
+/**
+ * Tombol berhenti / batal berhenti / hentikan sekarang / aktifkan lagi.
+ * Selama kontrak minimal belum selesai, berhenti harus dicentang sengaja
+ * ("Tetap hentikan sebelum kontrak selesai"); Laravel juga menolaknya.
+ */
+export function SubscriptionActions({ tenant, subscription }: { tenant: { id: number; name: string } & TenantContract; subscription: SubscriptionData }) {
   const action = useAdminAction({ followRedirect: false });
   const confirm = useConfirm();
   const [error, setError] = useState<string>();
+  const [early, setEarly] = useState(false);
   const post = (path: string, body?: Record<string, unknown>) =>
-    action.mutate({ method: "POST", path, body }, { onSuccess: () => setError(undefined), onError: (e) => setError(Object.values(e.errors ?? {})[0]?.[0]) });
+    action.mutate(
+      { method: "POST", path, body: body && body.mode !== "undo" && early ? { ...body, confirm_early: 1 } : body },
+      { onSuccess: () => setError(undefined), onError: (e) => setError(Object.values(e.errors ?? {})[0]?.[0]) },
+    );
 
   if (subscription.status === "cancelled") {
     return (
@@ -126,9 +141,76 @@ export function SubscriptionActions({ tenant, subscription }: { tenant: { id: nu
           Hentikan sekarang
         </Button>
       </div>
+      {tenant.in_minimum_contract && tenant.contract_ends_on ? (
+        <div className="mt-3">
+          <Checkbox
+            checked={early}
+            onChange={(e) => setEarly(e.target.checked)}
+            label="Tetap hentikan sebelum kontrak selesai"
+            description={`Kontrak minimal baru selesai ${formatDate(tenant.contract_ends_on)}. Centang hanya bila sudah disepakati dengan klien.`}
+          />
+        </div>
+      ) : null}
       <ErrorText message={error} />
     </div>
   );
+}
+
+/**
+ * Invoice sekali bayar, mis. Implementasi & Kustomisasi bulan pertama.
+ * Dibayar seperti invoice biasa, tetapi tidak mengubah status langganan.
+ */
+export function OneTimeInvoiceForm({ tenant, defaults }: { tenant: { id: number; name: string }; defaults: { description: string; amount: number } }) {
+  const initial = { description: defaults.description, amount: String(defaults.amount || ""), due_in_days: "7" };
+  const form = useForm(initial);
+  const action = useAdminAction({ followRedirect: false });
+  const confirm = useConfirm();
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    const amount = Number(form.values.amount.replace(/\D/g, ""));
+    const ok = await confirm({
+      title: `Terbitkan invoice untuk ${tenant.name}?`,
+      description: `${form.values.description}: ${rupiahText(amount)}. Klien melihatnya di halaman Langganan dan membayar lewat transfer.`,
+      confirmLabel: "Ya, terbitkan",
+    });
+    if (!ok) return;
+    action.mutate(
+      { method: "POST", path: `/admin/platform/billing/${tenant.id}/one-time-invoice`, body: { ...form.values, amount } },
+      { onSuccess: () => form.reset(initial), onError: (e) => form.setErrors(e.errors) },
+    );
+  };
+  return (
+    <form onSubmit={submit} noValidate className="space-y-3">
+      <Field label="Keterangan" error={form.error("description")} required>
+        <Input value={form.values.description} maxLength={255} onChange={(e) => form.set("description", e.target.value)} />
+      </Field>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Nominal (Rp)" hint="Belum termasuk pajak bila pajak dinyalakan." error={form.error("amount")} required>
+          <Input inputMode="numeric" value={form.values.amount} onChange={(e) => form.set("amount", e.target.value.replace(/[^\d]/g, ""))} />
+        </Field>
+        <Field label="Jatuh tempo" error={form.error("due_in_days")}>
+          <Select
+            value={form.values.due_in_days}
+            onChange={(e) => form.set("due_in_days", e.target.value)}
+            options={[
+              { value: "0", label: "Hari ini" },
+              { value: "3", label: "3 hari" },
+              { value: "7", label: "7 hari" },
+              { value: "14", label: "14 hari" },
+              { value: "30", label: "30 hari" },
+            ]}
+          />
+        </Field>
+      </div>
+      <Button type="submit" variant="secondary" loading={action.isPending}>
+        <Icons.plus /> Terbitkan invoice
+      </Button>
+    </form>
+  );
+}
+
+function rupiahText(amount: number): string {
+  return `Rp ${new Intl.NumberFormat("id-ID").format(amount || 0)}`;
 }
 
 export function PendingPaymentActions({ payment }: { payment: PaymentData }) {

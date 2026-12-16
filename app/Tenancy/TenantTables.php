@@ -47,5 +47,7 @@ final class TenantTables
         'jobs', 'job_batches', 'failed_jobs',
         'plans', 'billing_sequences',
         'platform_settings', 'platform_setting_changes',
+        // Riwayat tindakan admin platform; klien yang dituju di client_tenant_id.
+        'platform_audit_logs',
     ];
 }

@@ -20,6 +20,16 @@ class Invoice extends Model
 
     public const VOID = 'void';
 
+    public const KIND_SUBSCRIPTION = 'subscription';
+
+    /** Sekali bayar (implementasi, kustomisasi): tidak mengubah status langganan. */
+    public const KIND_ONE_TIME = 'one_time';
+
+    public const KIND_LABELS = [
+        self::KIND_SUBSCRIPTION => 'Langganan',
+        self::KIND_ONE_TIME => 'Sekali bayar',
+    ];
+
     public const STATUS_LABELS = [
         self::OPEN => 'Belum dibayar',
         self::PAID => 'Lunas',
@@ -70,6 +80,11 @@ class Invoice extends Model
         return $this->hasMany(Payment::class);
     }
 
+    public function isOneTime(): bool
+    {
+        return $this->kind === self::KIND_ONE_TIME;
+    }
+
     public function isOpen(): bool
     {
         return $this->status === self::OPEN;
@@ -102,6 +117,9 @@ class Invoice extends Model
         return [
             'status_label' => $hasStatus ? $this->statusLabel() : null,
             'is_open' => $hasStatus ? $this->isOpen() : null,
+            'kind_label' => array_key_exists('kind', $this->getAttributes())
+                ? (self::KIND_LABELS[$this->kind] ?? $this->kind)
+                : null,
         ];
     }
 }

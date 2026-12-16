@@ -28,6 +28,18 @@ return [
     // masa tenggang ini, lalu ditangguhkan (hanya baca, data tetap ada).
     'grace_days' => (int) env('BILLING_GRACE_DAYS', 7),
 
+    // Kontrak sewa minimal (bulan) bila klien tidak punya angka sendiri.
+    // Harga yang disetujui Ega: sewa minimal 6 bulan.
+    'min_contract_months' => (int) env('BILLING_MIN_CONTRACT_MONTHS', 6),
+
+    // Bawaan invoice sekali bayar "Implementasi & Kustomisasi" (rupiah).
+    // Bisa diubah per invoice saat diterbitkan.
+    'setup_fee' => (int) env('BILLING_SETUP_FEE', 7000000),
+    'setup_fee_description' => env('BILLING_SETUP_FEE_DESCRIPTION', 'Implementasi & Kustomisasi (bulan pertama, remote)'),
+
+    // Kontrak yang berakhir dalam sekian hari muncul di Ringkasan Pemilik.
+    'contract_warn_days' => (int) env('BILLING_CONTRACT_WARN_DAYS', 45),
+
     // Peringatan pemakaian mulai di persentase ini dari batas paket.
     'warn_percent' => (int) env('BILLING_WARN_PERCENT', 80),
 

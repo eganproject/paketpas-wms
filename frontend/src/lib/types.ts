@@ -88,6 +88,8 @@ export interface SessionModule {
   label: string;
   description: string;
   enabled: boolean;
+  /** Kode modul lain yang harus terbuka juga (mis. penggajian butuh absensi). */
+  requires?: string[];
 }
 
 export type Id = number | string;
