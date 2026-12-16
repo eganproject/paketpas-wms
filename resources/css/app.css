@@ -131,6 +131,13 @@
         display: none !important;
     }
 
+    /* Dialog konfirmasi bersama memakai kelas flex; tanpa ini dialog kosong
+       tampil di setiap halaman karena atribut hidden kalah. */
+    [data-confirm-dialog][hidden],
+    [data-confirm-dialog] [hidden] {
+        display: none !important;
+    }
+
     /* ------------------------------------------------------ kontrol form */
 
     .form-control {
