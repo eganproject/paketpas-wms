@@ -158,7 +158,7 @@ class InboundController extends Controller implements HasMiddleware
         $inbound->load(['items.product', 'user']);
 
         // Relasi persetujuan dibaca tampilan Next.js.
-        $inbound->load(['supplier', 'submitter', 'approver', 'rejecter']);
+        $inbound->load(['supplier', 'submitter', 'approver', 'rejecter'])->loadCount('cartons');
 
         return view('admin.inbounds.show', compact('inbound'));
     }
@@ -309,6 +309,9 @@ class InboundController extends Controller implements HasMiddleware
             ->map(fn ($group, $productId) => [
                 'product_id' => (int) $productId,
                 'quantity' => (int) $group->sum('quantity'),
+                'carton_quantity' => (int) $group->sum('carton_quantity'),
+                'loose_quantity' => (int) $group->sum('loose_quantity'),
+                'units_per_carton' => $group->pluck('units_per_carton')->filter()->first(),
                 'damaged_quantity' => (int) $group->sum('damaged_quantity'),
                 'note' => $group->pluck('note')->filter()->implode(', ') ?: null,
             ])

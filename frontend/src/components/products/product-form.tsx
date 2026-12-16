@@ -29,6 +29,7 @@ export interface EditableProduct {
   name: string;
   category: string | null;
   unit: string;
+  units_per_carton?: number | null;
   location: string | null;
   stock: number;
   min_stock: number;
@@ -97,6 +98,7 @@ export function ProductForm({
     unit: product?.unit ?? "pcs",
     location: product?.location ?? "",
     min_stock: String(product?.min_stock ?? 0),
+    units_per_carton: product?.units_per_carton ? String(product.units_per_carton) : "",
     cost: product?.cost !== null && product?.cost !== undefined ? String(Math.round(Number(product.cost))) : "",
     is_active: product?.is_active ?? true,
     option1: product?.option1 ?? "",
@@ -156,6 +158,7 @@ export function ProductForm({
         ...(isBundle ? {} : { barcode: values.barcode, location: values.location }),
         unit: values.unit,
         min_stock: isBundle ? 0 : values.min_stock,
+        ...(isBundle ? {} : { units_per_carton: values.units_per_carton }),
         ...(showCost ? { cost: values.cost } : {}),
         is_active: values.is_active,
         remove_image: image.remove ? 1 : 0,
@@ -389,6 +392,15 @@ export function ProductForm({
             {!isBundle && !isVariant ? (
               <Field label="Stok Minimum" error={error("min_stock")} required hint="Sistem menandai barang sebagai menipis bila stok mencapai angka ini (muncul di peringatan dan Kebutuhan Restock).">
                 <Input type="number" min={0} inputMode="numeric" value={values.min_stock} onChange={(e) => set("min_stock", e.target.value)} />
+              </Field>
+            ) : null}
+            {!isBundle && !isVariant ? (
+              <Field
+                label="Isi per Koli"
+                error={error("units_per_carton")}
+                hint={`Jumlah ${values.unit || "pcs"} dalam satu koli/kardus dari pemasok. Diisi bila barang ini diterima per koli: penerimaan bisa diisi dalam koli, setiap koli dapat label QR sendiri, dan stok tetap dihitung per ${values.unit || "pcs"}. Kosongkan bila tidak.`}
+              >
+                <Input type="number" min={1} inputMode="numeric" placeholder="mis. 24" value={values.units_per_carton} onChange={(e) => set("units_per_carton", e.target.value)} />
               </Field>
             ) : null}
             {showCost && (!isVariant || isEdit) ? (

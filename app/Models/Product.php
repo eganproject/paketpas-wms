@@ -42,6 +42,7 @@ class Product extends Model
         'name',
         'category',
         'unit',
+        'units_per_carton',
         'location',
         'min_stock',
         'cost',
@@ -62,6 +63,7 @@ class Product extends Model
         return [
             'stock' => 'integer',
             'min_stock' => 'integer',
+            'units_per_carton' => 'integer',
             'is_active' => 'boolean',
             'base_price' => 'decimal:2',
         ];

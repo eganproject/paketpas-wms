@@ -129,6 +129,9 @@ class Navigation
                         'match' => 'admin.inbounds.*', 'can' => 'inbounds.view',
                         'create' => ['route' => 'admin.inbounds.create', 'can' => 'inbounds.create'],
                         'keywords' => 'barang masuk penerimaan barang pemasok inbound purchase receipt'],
+                    ['label' => 'Koli', 'icon' => 'box', 'route' => 'admin.cartons.index',
+                        'match' => 'admin.cartons.*', 'can' => 'inbounds.view',
+                        'keywords' => 'koli kolian karton kardus dus qr label scan lacak tracking carton'],
                     ['label' => 'Koreksi Stok', 'icon' => 'sliders', 'tabs' => [
                         ['label' => 'Stok Opname', 'icon' => 'opname', 'route' => 'admin.opnames.index',
                             'match' => 'admin.opnames.*', 'can' => 'opnames.view',

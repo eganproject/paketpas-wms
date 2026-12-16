@@ -23,6 +23,7 @@ use App\Http\Controllers\Admin\DailyWaybillReportController;
 use App\Http\Controllers\Admin\DamagedStockController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\EmployeeController;
+use App\Http\Controllers\Admin\CartonController;
 use App\Http\Controllers\Admin\InboundController;
 use App\Http\Controllers\Admin\JobPositionController;
 use App\Http\Controllers\Admin\MobileAppReleaseController;
@@ -85,6 +86,9 @@ Route::middleware(['throttle:iclock', ResolveTenantFromAttendanceDevice::class])
     Route::post('iclock/devicecmd', [IclockController::class, 'devicecmd']);
 });
 
+// Isi QR koli: dibuka dari kamera HP, lalu diarahkan ke halaman kolinya.
+Route::middleware('auth')->get('k/{code}', [CartonController::class, 'scan'])->name('cartons.scan');
+
 Route::middleware('auth')
     ->prefix('admin')
     ->name('admin.')
@@ -135,6 +139,13 @@ Route::middleware('auth')
         Route::post('inbounds/{inbound}/approve', [InboundController::class, 'approve'])->name('inbounds.approve');
         Route::post('inbounds/{inbound}/withdraw', [InboundController::class, 'withdraw'])->name('inbounds.withdraw');
         Route::resource('inbounds', InboundController::class);
+
+        // Koli: hasil scan QR koli, buka/tutup koli, cetak label koli.
+        Route::get('cartons/labels/pdf', [CartonController::class, 'labels'])->name('cartons.labels.pdf');
+        Route::get('cartons', [CartonController::class, 'index'])->name('cartons.index');
+        Route::get('cartons/{carton}', [CartonController::class, 'show'])->whereNumber('carton')->name('cartons.show');
+        Route::post('cartons/{carton}/open', [CartonController::class, 'open'])->whereNumber('carton')->name('cartons.open');
+        Route::post('cartons/{carton}/reseal', [CartonController::class, 'reseal'])->whereNumber('carton')->name('cartons.reseal');
 
         Route::get('outbounds/export', [OutboundController::class, 'export'])->name('outbounds.export');
         Route::get('outbounds/handover/export', [OutboundHandoverController::class, 'export'])->name('outbounds.handover.export');

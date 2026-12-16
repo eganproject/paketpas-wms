@@ -63,6 +63,9 @@ class StockService
                 'status' => Inbound::STATUS_POSTED,
                 'posted_at' => now(),
             ])->save();
+
+            // Satu kode QR per koli fisik, untuk ditempel dan dilacak.
+            \App\Models\Carton::createForInbound($inbound);
         });
     }
 

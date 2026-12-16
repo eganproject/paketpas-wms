@@ -13,7 +13,7 @@ final class TenantTables
         'users', 'roles', 'app_settings',
         'products', 'product_groups', 'product_bundle_items', 'product_imports',
         'suppliers', 'supplier_replacements', 'supplier_replacement_items',
-        'inbounds', 'inbound_items',
+        'inbounds', 'inbound_items', 'cartons', 'carton_events',
         'outbounds', 'outbound_items', 'outbound_bundles',
         'stock_movements', 'stock_adjustments', 'stock_adjustment_items',
         'stock_opnames', 'stock_opname_items',

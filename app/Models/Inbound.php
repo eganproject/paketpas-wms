@@ -54,6 +54,11 @@ class Inbound extends Model
         return $this->hasMany(InboundItem::class);
     }
 
+    public function cartons(): HasMany
+    {
+        return $this->hasMany(Carton::class)->orderBy('id');
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
@@ -105,6 +110,7 @@ class Inbound extends Model
             'is_posted' => $this->isPosted(),
             'total_quantity' => $total,
             'damaged_quantity' => $this->relationLoaded('items') ? (int) $this->items->sum('damaged_quantity') : null,
+            'carton_quantity' => $this->relationLoaded('items') ? (int) $this->items->sum('carton_quantity') : null,
         ];
     }
 

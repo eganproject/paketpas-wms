@@ -14,6 +14,7 @@ import { useAdminAction } from "@/hooks/use-admin-action";
 import { useAdminPage } from "@/hooks/use-admin-page";
 import { formatDate, formatDateTime, formatNumber } from "@/lib/format";
 import { linkHref } from "@/lib/routes";
+import { CartonLabelMenu } from "@/components/cartons/carton-label-menu";
 import { ApprovalActions, ApprovalStatusBox } from "./approval";
 import { statusTone, type InboundRow, type InboundShow } from "./types";
 
@@ -151,6 +152,12 @@ export function InboundDetail({ id, variant = "sheet", onDeleted }: { id: string
                 <span className="text-sm font-semibold text-ink">{formatNumber(item.quantity)}</span>{" "}
                 <span className="text-xs text-stone-400">{item.product?.unit}</span>
               </p>
+              {item.carton_quantity ? (
+                <p className="text-[11px] text-stone-500">
+                  {formatNumber(item.carton_quantity)} koli × {formatNumber(item.units_per_carton ?? 0)}
+                  {item.loose_quantity ? ` + ${formatNumber(item.loose_quantity)} lepas` : ""}
+                </p>
+              ) : null}
               {item.damaged_quantity > 0 ? (
                 <p className="text-[11px] text-red-600">
                   {formatNumber(item.damaged_quantity)} rusak · {formatNumber(item.good_quantity)} layak jual
@@ -162,6 +169,32 @@ export function InboundDetail({ id, variant = "sheet", onDeleted }: { id: string
       </ul>
     </Card>
   );
+
+  const cartonCount = inbound.cartons_count ?? 0;
+  const plannedCartons = inbound.items.reduce((sum, item) => sum + (item.carton_quantity ?? 0), 0);
+  const cartonCard =
+    cartonCount > 0 || plannedCartons > 0 ? (
+      <Card>
+        <CardHeader
+          title="Koli"
+          description={
+            cartonCount > 0
+              ? `${formatNumber(cartonCount)} koli dengan kode QR sendiri. Cetak labelnya lalu tempel di setiap koli.`
+              : `${formatNumber(plannedCartons)} koli. Kode QR tiap koli dibuat setelah penerimaan ini disetujui.`
+          }
+        />
+        {cartonCount > 0 ? (
+          <CardBody className="flex flex-wrap gap-2">
+            <CartonLabelMenu query={{ inbound: inbound.id }} />
+            <Button asChild variant="ghost">
+              <Link href={`/cartons?inbound=${inbound.id}`}>
+                <Icons.list /> Lihat Daftar Koli
+              </Link>
+            </Button>
+          </CardBody>
+        ) : null}
+      </Card>
+    ) : null;
 
   const noteCard = inbound.note ? (
     <Card>
@@ -202,7 +235,10 @@ export function InboundDetail({ id, variant = "sheet", onDeleted }: { id: string
           {itemsCard}
           {noteCard}
         </div>
-        <div>{statusCard}</div>
+        <div className="space-y-5">
+          {cartonCard}
+          {statusCard}
+        </div>
       </div>
     );
   }
@@ -217,6 +253,7 @@ export function InboundDetail({ id, variant = "sheet", onDeleted }: { id: string
         <InboundActions inbound={inbound} onDeleted={onDeleted} />
       </div>
       {itemsCard}
+      {cartonCard}
       {noteCard}
       {statusCard}
     </div>

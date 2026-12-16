@@ -12,6 +12,8 @@ export interface ProductRow {
   name: string;
   category: string | null;
   unit: string;
+  /** Isi satu koli (satuan dasar); null bila tidak diterima per koli. */
+  units_per_carton?: number | null;
   location: string | null;
   stock: number;
   damaged_stock?: number;
