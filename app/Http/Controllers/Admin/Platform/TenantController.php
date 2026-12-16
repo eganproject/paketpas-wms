@@ -9,6 +9,7 @@ use App\Http\Middleware\NextFrontendResponses;
 use App\Models\ChannelAccount;
 use App\Models\Invoice;
 use App\Models\Outbound;
+use App\Models\Plan;
 use App\Models\PlatformAuditLog;
 use App\Models\Subscription;
 use App\Models\SubscriptionEvent;
@@ -140,6 +141,7 @@ class TenantController extends Controller implements HasMiddleware
             'events' => $data['events'],
             'audit' => PlatformAuditLog::query()->where('client_tenant_id', $tenant->id)->latest('id')->limit(100)->get(),
             'orders' => $data['orders'],
+            'plans' => Plan::query()->orderBy('sort_order')->orderBy('id')->get(),
             'activity' => [
                 'last_login_at' => $lastLogin?->toIso8601String(),
                 'last_order_at' => $data['lastOrderAt'] ? \Illuminate\Support\Carbon::parse($data['lastOrderAt'])->toIso8601String() : null,

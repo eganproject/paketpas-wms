@@ -4,8 +4,8 @@ namespace Tests\Feature\Platform;
 
 use App\Billing\ModuleAccess;
 use App\Billing\Payments;
+use App\Console\Commands\ResetData;
 use App\Models\Invoice;
-use App\Models\Payment;
 use App\Models\PlatformAuditLog;
 use App\Models\Role;
 use App\Models\Subscription;
@@ -292,6 +292,6 @@ class OwnerDashboardTest extends TestCase
 
     public function test_reset_data_keeps_platform_history(): void
     {
-        $this->assertContains('platform_audit_logs', \App\Console\Commands\ResetData::KEEP);
+        $this->assertContains('platform_audit_logs', ResetData::KEEP);
     }
 }

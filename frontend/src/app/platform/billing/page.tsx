@@ -135,9 +135,12 @@ export default function PlatformBillingPage() {
       header: "Nomor",
       primary: true,
       cell: (i) => (
-        <a className="font-mono text-sm hover:underline" href={`/admin/platform/billing/invoices/${i.id}/pdf`} aria-label={`Unduh PDF ${i.number}`}>
-          {i.number}
-        </a>
+        <span className="flex flex-wrap items-center gap-1.5">
+          <a className="font-mono text-sm hover:underline" href={`/admin/platform/billing/invoices/${i.id}/pdf`} aria-label={`Unduh PDF ${i.number}`}>
+            {i.number}
+          </a>
+          {i.kind === "one_time" ? <Badge tone="info">Sekali bayar</Badge> : null}
+        </span>
       ),
     },
     { key: "tenant", header: "Klien", cell: (i) => <span className="text-sm">{tenantName(i.tenant_id)}</span> },

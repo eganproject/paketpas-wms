@@ -76,7 +76,7 @@ class NavigationTest extends TestCase
         $platform = collect($this->sectionsFor($this->admin))->firstWhere('key', 'platform');
         $settings = collect($this->sectionsFor($this->admin))->firstWhere('key', 'settings');
 
-        $this->assertSame(['Klien', 'Tagihan Klien', 'Paket Langganan', 'Kunci Marketplace', 'Aplikasi Android'],
+        $this->assertSame(['Ringkasan Pemilik', 'Klien', 'Tagihan Klien', 'Paket Langganan', 'Kunci Marketplace', 'Aplikasi Android'],
             collect($platform['items'])->pluck('label')->all());
         // Pengaturan klien tidak lagi bercampur dengan halaman platform.
         $this->assertNotContains('Klien', collect($settings['items'])->pluck('label')->all());

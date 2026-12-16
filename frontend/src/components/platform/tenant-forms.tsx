@@ -24,6 +24,28 @@ export interface TenantData {
   stock_api_token_exists: boolean | null;
   created_at?: string | null;
   updated_at?: string | null;
+  // Profil & kontrak (diubah di halaman detail klien).
+  contact_name?: string | null;
+  contact_phone?: string | null;
+  contact_email?: string | null;
+  business_type?: string | null;
+  city?: string | null;
+  address?: string | null;
+  notes?: string | null;
+  contract_started_on?: string | null;
+  contract_months?: number | null;
+  contract_months_effective?: number | null;
+  contract_ends_on?: string | null;
+  in_minimum_contract?: boolean | null;
+}
+
+/** Ringkasan per klien di daftar Klien (lihat TenantController::index). */
+export interface TenantSummary {
+  plan: string | null;
+  status: string | null;
+  status_label: string | null;
+  paid_through: string | null;
+  last_login_at: string | null;
 }
 
 const EMPTY = { name: "", slug: "", admin_name: "", admin_email: "", admin_password: "" };

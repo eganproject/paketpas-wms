@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { useSession } from "@/components/session";
 import { Icons } from "@/components/icons";
-import { CreateTenantForm, EditTenantForm, type TenantData, type TenantModuleState } from "@/components/platform/tenant-forms";
+import Link from "next/link";
+import { SUBSCRIPTION_TONE } from "@/components/billing/shared";
+import { CreateTenantForm, EditTenantForm, type TenantData, type TenantModuleState, type TenantSummary } from "@/components/platform/tenant-forms";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -16,12 +18,14 @@ import { StatCard, StatGrid } from "@/components/ui/stat";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { useAdminPage } from "@/hooks/use-admin-page";
 import { useQueryState } from "@/hooks/use-query-state";
-import { formatNumber } from "@/lib/format";
+import { formatDate, formatNumber, formatRelative } from "@/lib/format";
 
 interface TenantsIndex {
   tenants: TenantData[];
   /** Per id klien: status tiap modul (lihat TenantController::index). */
   moduleState?: Record<string, TenantModuleState>;
+  /** Per id klien: paket, status langganan, login terakhir. Array kosong bila belum ada klien. */
+  summary?: Record<string, TenantSummary> | TenantSummary[];
 }
 
 interface NewKey {
@@ -41,6 +45,7 @@ export default function PlatformTenantsPage() {
   const setOpen = (id: number | null) => update({ buka: id }, { resetPage: false, replace: false });
   const tenants = data?.tenants ?? [];
   const current = tenants.find((t) => String(t.id) === open);
+  const summaryOf = (id: number): TenantSummary | undefined => (data?.summary && !Array.isArray(data.summary) ? data.summary[String(id)] : undefined);
 
   const rotateToken = async (tenant: TenantData) => {
     const ok = await confirm({
@@ -80,10 +85,42 @@ export default function PlatformTenantsPage() {
       header: "Nama",
       primary: true,
       cell: (t) => (
-        <p className="truncate font-medium text-ink">{t.name}</p>
+        <div className="min-w-0">
+          <p className="truncate font-medium text-ink">{t.name}</p>
+          {t.contact_name || t.city ? <p className="truncate text-xs text-stone-500">{[t.contact_name, t.city].filter(Boolean).join(" · ")}</p> : null}
+        </div>
       ),
     },
-    { key: "slug", header: "Kode", cell: (t) => <span className="font-mono text-sm">{t.slug}</span> },
+    { key: "slug", header: "Kode", hideOnMobile: true, cell: (t) => <span className="font-mono text-sm">{t.slug}</span> },
+    {
+      key: "plan",
+      header: "Paket",
+      cell: (t) => {
+        const s = summaryOf(t.id);
+        if (!s?.status) return <span className="text-sm text-stone-400">Tanpa paket</span>;
+        return (
+          <span className="flex flex-wrap items-center gap-1.5">
+            <span className="text-sm text-ink">{s.plan}</span>
+            <Badge tone={SUBSCRIPTION_TONE[s.status] ?? "neutral"}>{s.status_label ?? s.status}</Badge>
+          </span>
+        );
+      },
+    },
+    {
+      key: "contract",
+      header: "Kontrak sampai",
+      hideOnMobile: true,
+      cell: (t) => <span className="text-sm">{t.contract_ends_on ? formatDate(t.contract_ends_on) : <span className="text-stone-400">Belum mulai</span>}</span>,
+    },
+    {
+      key: "login",
+      header: "Login terakhir",
+      hideOnMobile: true,
+      cell: (t) => {
+        const last = summaryOf(t.id)?.last_login_at;
+        return <span className="text-sm text-stone-600">{last ? formatRelative(last) : "Belum pernah"}</span>;
+      },
+    },
     { key: "users", header: "Pengguna", align: "right", cell: (t) => <span className="text-sm tabular-nums">{formatNumber(t.users_count)}</span> },
     { key: "token", header: "Token API stok", cell: (t) => <span className="text-sm text-stone-600">{t.stock_api_token_exists ? "Ada" : "Belum ada"}</span> },
     ...(session?.modules ?? []).map<Column<TenantData>>((module) => ({
@@ -112,6 +149,9 @@ export default function PlatformTenantsPage() {
         <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
           <Button variant="ghost" size="icon-sm" aria-label={`Ubah ${t.name}`} title="Ubah" onClick={() => setOpen(t.id)}>
             <Icons.pencil />
+          </Button>
+          <Button asChild variant="ghost" size="sm">
+            <Link href={`/platform/tenants/detail?id=${t.id}`}>Detail</Link>
           </Button>
           <Button variant="ghost" size="sm" onClick={() => rotateToken(t)} loading={rotate.isPending && rotate.variables?.path.includes(`/${t.id}/`)}>
             <Icons.key /> Token API baru
@@ -189,7 +229,12 @@ export default function PlatformTenantsPage() {
         breadcrumb={<>Klien</>}
         footer={
           current ? (
-            <div className="flex justify-end">
+            <div className="flex justify-end gap-2">
+              <Button asChild variant="secondary">
+                <Link href={`/platform/tenants/detail?id=${current.id}`}>
+                  <Icons.maximize /> Buka detail lengkap
+                </Link>
+              </Button>
               <Button variant="secondary" loading={rotate.isPending} onClick={() => rotateToken(current)}>
                 <Icons.key /> Token API baru
               </Button>
