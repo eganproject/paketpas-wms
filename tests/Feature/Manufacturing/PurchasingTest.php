@@ -119,6 +119,10 @@ class PurchasingTest extends ManufacturingTestCase
         $this->assertSame(Inbound::STATUS_POSTED, $inbound->status);
         $this->assertSame($order->code, $inbound->reference);
         $this->assertNotNull($inbound->purchase_receipt_id);
+        // Dicatat eceran: tidak ada koli/QR yang dibuat.
+        $this->assertSame(0, $inbound->items->first()->carton_quantity);
+        $this->assertSame((int) $inbound->items->first()->quantity, $inbound->items->first()->loose_quantity);
+        $this->assertSame(0, \App\Models\Carton::count());
         $product = \App\Models\Product::firstOrFail();
         $this->assertSame(14, $product->stock);
         // (10 x 60.000 + 4 x 80.000) / 14

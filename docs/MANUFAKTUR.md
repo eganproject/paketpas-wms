@@ -30,7 +30,7 @@ Mengikuti `docs/MULTI-GUDANG.md`:
 `Draft → Dipesan → Diterima sebagian → Diterima` (atau `Ditutup` bila sisa tidak ditunggu, `Batal` bila belum ada penerimaan).
 
 - Satu PO boleh berisi bahan baku dan barang jadi.
-- **Terima barang**: bahan langsung masuk stok bahan dengan harga PO. Barang jadi dibuatkan **Barang Masuk** otomatis (langsung diposting, `inbounds.purchase_receipt_id`) dan HPP barang jadi ikut rata-rata bergerak. Izin `purchase-orders.receive` adalah titik persetujuannya.
+- **Terima barang**: bahan langsung masuk stok bahan dengan harga PO. Barang jadi dibuatkan **Barang Masuk** otomatis (langsung diposting, `inbounds.purchase_receipt_id`) dan HPP barang jadi ikut rata-rata bergerak. Izin `purchase-orders.receive` adalah titik persetujuannya. Barang Masuk ini dicatat eceran (tanpa QR koli); kalau barang perlu dilacak per koli, terima lewat menu Barang Masuk biasa.
 - **Tagihan** hanya untuk barang yang sudah diterima dan belum ditagih, dengan harga PO; ongkir, pajak, diskon di kepala tagihan. Pembayaran sebagian boleh. Pembayaran bisa dibatalkan; tagihan bisa dibatalkan bila tidak ada pembayaran aktif (barangnya bisa ditagih ulang).
 
 ## Produksi

@@ -228,6 +228,11 @@ class Purchasing
                 'product_id' => $item->product_id,
                 'quantity' => $quantity,
                 'damaged_quantity' => 0,
+                // Penerimaan PO dicatat eceran (tanpa QR koli). Penerimaan
+                // per koli tetap lewat Barang Masuk biasa.
+                'carton_quantity' => 0,
+                'units_per_carton' => $item->product->units_per_carton,
+                'loose_quantity' => $quantity,
             ]);
             $before[$item->product_id] ??= (int) $item->product->stock;
         }
