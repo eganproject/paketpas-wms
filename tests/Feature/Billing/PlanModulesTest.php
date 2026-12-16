@@ -98,7 +98,8 @@ class PlanModulesTest extends TestCase
         $session = $this->actingAs($admin)->withHeaders($next)->get(route('admin.frontend.session'))->assertOk();
         $this->assertNotContains('employees.view', $session->json('permissions'));
         $this->assertNotContains('attendance.view', $session->json('permissions'));
-        $this->assertSame([false], array_column($session->json('modules'), 'enabled'));
+        // Penggajian ikut tertutup karena butuh Absensi.
+        $this->assertSame([false, false], array_column($session->json('modules'), 'enabled'));
         $this->assertNotContains('Absensi', array_column($session->json('navigation'), 'label'));
 
         // API HP: absen ditolak dengan JSON yang jelas, menu absen di HP mati.
@@ -130,8 +131,7 @@ class PlanModulesTest extends TestCase
 
         $session = $this->actingAs($admin)->withHeaders(['X-Paketpas-Client' => 'next', 'Accept' => 'application/json'])
             ->get(route('admin.frontend.session'))->assertOk();
-        $this->assertSame([['code' => ModuleAccess::ATTENDANCE, 'enabled' => true]],
-            array_map(fn (array $m) => ['code' => $m['code'], 'enabled' => $m['enabled']], $session->json('modules')));
+        $this->assertTrue(collect($session->json('modules'))->firstWhere('code', ModuleAccess::ATTENDANCE)['enabled']);
         $this->assertContains('employees.view', $session->json('permissions'));
 
         $token = MobileToken::issue($admin, 'HP')[1];
@@ -274,7 +274,7 @@ class PlanModulesTest extends TestCase
 
         // Kode modul tak dikenal ditolak.
         $this->actingAs($this->platformAdmin)
-            ->put(route('admin.platform.plans.update', $plan), $payload + ['modules' => ['payroll']])
+            ->put(route('admin.platform.plans.update', $plan), $payload + ['modules' => ['modul-tak-dikenal']])
             ->assertSessionHasErrors('modules.0');
 
         // Paket baru dengan modul.

@@ -154,6 +154,12 @@ class RolePermissionSeeder extends Seeder
             'work-shifts.view' => 'Melihat jam kerja & hari libur',
             'work-shifts.update' => 'Mengatur jam kerja & hari libur',
         ],
+        'Penggajian' => [
+            'payroll.view' => 'Melihat proses gaji, slip, dan profil gaji karyawan',
+            'payroll.manage' => 'Membuat dan menghitung gaji (draft), mengubah profil gaji karyawan',
+            'payroll.approve' => 'Menyetujui, membuka kembali, dan menandai gaji dibayar',
+            'payroll.settings' => 'Mengatur komponen gaji, BPJS, PPh 21, dan tabel pajak',
+        ],
     ];
 
     /**

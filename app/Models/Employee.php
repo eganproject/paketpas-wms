@@ -101,6 +101,21 @@ class Employee extends Model
         return $this->hasMany(AttendanceLeave::class);
     }
 
+    public function payroll(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(EmployeePayroll::class);
+    }
+
+    public function payrollComponents(): HasMany
+    {
+        return $this->hasMany(EmployeePayrollComponent::class);
+    }
+
+    public function payslips(): HasMany
+    {
+        return $this->hasMany(Payslip::class);
+    }
+
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('is_active', true);
