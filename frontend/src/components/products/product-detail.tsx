@@ -54,6 +54,8 @@ export interface ProductShow {
   };
   movements: Paginated<MovementRow> | null;
   committed: Record<string, number>;
+  /** Saldo per gudang (kosong bila modul Multi Gudang tertutup). */
+  warehouse_stocks?: Array<{ id: number; name: string; is_default: boolean; stock: number; damaged_stock: number }>;
 }
 
 /** Berapa paket yang bisa dirakit dari satu komponen (sama dengan ProductBundleItem::availableSets). */
@@ -109,6 +111,22 @@ export function ProductDetail({ id, variant = "sheet" }: { id: string | number; 
               <Badge tone="danger" className="mt-2">
                 {formatNumber(product.damaged_stock)} {product.unit} rusak
               </Badge>
+            ) : null}
+            {!isBundle && (data.warehouse_stocks?.length ?? 0) > 1 ? (
+              <ul className="mt-3 space-y-1 border-t border-line pt-3 text-xs" aria-label="Stok per gudang">
+                {data.warehouse_stocks!.map((w) => (
+                  <li key={w.id} className="flex items-center justify-between gap-3">
+                    <span className="flex items-center gap-1.5 text-stone-600">
+                      <Icons.warehouse className="size-3.5 text-stone-400" aria-hidden="true" />
+                      {w.name}
+                    </span>
+                    <span className="tabular font-medium text-ink">
+                      {formatNumber(w.stock)}
+                      {w.damaged_stock > 0 ? <span className="ml-1 text-red-600">+{formatNumber(w.damaged_stock)} rusak</span> : null}
+                    </span>
+                  </li>
+                ))}
+              </ul>
             ) : null}
           </div>
         </div>

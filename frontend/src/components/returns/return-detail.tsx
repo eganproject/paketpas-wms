@@ -289,6 +289,7 @@ export function ReturnBody({ data, compact = false }: { data: ReturnShow; compac
               <InfoRow label="Nomor pesanan">
                 <span className="break-all font-mono text-xs">{doc.reference || "-"}</span>
               </InfoRow>
+              {doc.warehouse ? <InfoRow label="Gudang">{doc.warehouse.name}</InfoRow> : null}
               <InfoRow label="Dibuat oleh">{doc.user?.name ?? "-"}</InfoRow>
             </dl>
           </CardBody>

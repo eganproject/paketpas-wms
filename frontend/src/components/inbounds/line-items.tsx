@@ -94,6 +94,8 @@ export function LineItems({
   errors = {},
   title = "Baris Barang",
   aside,
+  withNote = true,
+  emptyState,
 }: {
   mode: LineMode;
   catalog: CatalogItem[];
@@ -102,6 +104,10 @@ export function LineItems({
   errors?: ValidationErrors;
   title?: string;
   aside?: React.ReactNode;
+  /** Kolom catatan per baris (pindah stok tidak menyimpannya). */
+  withNote?: boolean;
+  /** Pengganti tampilan kosong bawaan bila katalog kosong. */
+  emptyState?: React.ReactNode;
 }) {
   const withDamaged = mode === "inbound";
   const checkStock = mode === "outbound";
@@ -152,7 +158,9 @@ export function LineItems({
         </p>
       ) : null}
 
-      {catalog.length === 0 ? (
+      {catalog.length === 0 && emptyState ? (
+        emptyState
+      ) : catalog.length === 0 ? (
         <EmptyState
           icon={Icons.package}
           title="Belum ada barang aktif"
@@ -180,7 +188,7 @@ export function LineItems({
             const noteError = rowError(errors, index, "note");
             return (
               <li key={row.key} className="px-4 py-4 sm:px-5">
-                <div className={cn("grid gap-3", withDamaged ? "sm:grid-cols-[minmax(0,1fr)_6rem_6rem_minmax(0,12rem)_auto]" : "sm:grid-cols-[minmax(0,1fr)_7rem_minmax(0,14rem)_auto]")}>
+                <div className={cn("grid gap-3", withDamaged ? "sm:grid-cols-[minmax(0,1fr)_6rem_6rem_minmax(0,12rem)_auto]" : withNote ? "sm:grid-cols-[minmax(0,1fr)_7rem_minmax(0,14rem)_auto]" : "sm:grid-cols-[minmax(0,1fr)_7rem_auto]")}>
                   <div className="min-w-0 space-y-1.5">
                     <label htmlFor={`${base}-product`} className="block text-xs font-medium text-stone-500">
                       Barang #{index + 1}
@@ -263,6 +271,7 @@ export function LineItems({
                       </div>
                     ) : null}
                   </div>
+                  {withNote ? (
                   <div className="space-y-1.5">
                     <label htmlFor={`${base}-note`} className="block text-xs font-medium text-stone-500">
                       Catatan
@@ -274,6 +283,7 @@ export function LineItems({
                       </p>
                     ) : null}
                   </div>
+                  ) : null}
                   <div className="flex items-end justify-end">
                     <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)} aria-label={`Hapus baris ${index + 1}`} title="Hapus baris" className="text-stone-400 hover:bg-red-50 hover:text-red-600">
                       <Icons.trash />

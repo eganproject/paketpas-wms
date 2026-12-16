@@ -129,7 +129,7 @@ class Navigation
                         'match' => 'admin.inbounds.*', 'can' => 'inbounds.view',
                         'create' => ['route' => 'admin.inbounds.create', 'can' => 'inbounds.create'],
                         'keywords' => 'barang masuk penerimaan barang pemasok inbound purchase receipt'],
-                    ['label' => 'Pindah Stok', 'icon' => 'truck', 'route' => 'admin.transfers.index',
+                    ['label' => 'Pindah Stok', 'icon' => 'move', 'route' => 'admin.transfers.index',
                         'match' => 'admin.transfers.*', 'can' => 'transfers.view',
                         'create' => ['route' => 'admin.transfers.create', 'can' => 'transfers.create'],
                         'keywords' => 'pindah stok transfer antar gudang mutasi gudang'],

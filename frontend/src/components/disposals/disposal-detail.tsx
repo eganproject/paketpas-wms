@@ -448,6 +448,7 @@ export function DisposalBody({ data, compact = false }: { data: DisposalShow; co
               </InfoRow>
               <InfoRow label="Tindakan">{doc.action_label}</InfoRow>
               {doc.supplier ? <InfoRow label="Pemasok tujuan">{doc.supplier.name}</InfoRow> : null}
+              {doc.warehouse ? <InfoRow label="Gudang">{doc.warehouse.name}</InfoRow> : null}
               <InfoRow label="Dibuat oleh">{doc.user?.name ?? "-"}</InfoRow>
             </dl>
             {!doc.leaves_the_warehouse ? (

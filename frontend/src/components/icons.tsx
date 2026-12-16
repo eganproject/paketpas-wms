@@ -264,6 +264,7 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   "trending-up": TrendingUp,
   user: UserRound,
   users: Users,
+  warehouse: Warehouse,
 };
 
 export function NavIcon({ name, ...props }: { name: string | null | undefined } & LucideProps) {

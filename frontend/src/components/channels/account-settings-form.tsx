@@ -1,27 +1,42 @@
 "use client";
 
+import { hasManyWarehouses, warehouseOptions, type WarehouseOption } from "@/components/domain/warehouse";
 import type { FormEvent } from "react";
 import { Icons } from "@/components/icons";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/input";
+import { Checkbox, Select } from "@/components/ui/input";
+import { Field } from "@/components/ui/field";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { useForm } from "@/hooks/use-form";
 import type { ChannelAccountRow } from "./shared";
 
 /** Saklar per toko (PUT /admin/channels/{id}); sama dengan form di kartu toko Blade. */
-export function AccountSettingsForm({ account }: { account: ChannelAccountRow }) {
+export function AccountSettingsForm({ account, warehouses }: { account: ChannelAccountRow; warehouses?: WarehouseOption[] }) {
+  const multi = hasManyWarehouses(warehouses);
   const form = useForm({
     is_active: Boolean(account.is_active),
     order_sync_enabled: Boolean(account.order_sync_enabled),
     stock_push_enabled: Boolean(account.stock_push_enabled),
     confirm_single_writer: false,
+    stock_warehouse_id: account.stock_warehouse_id ? String(account.stock_warehouse_id) : "",
   });
   const action = useAdminAction({ followRedirect: false });
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     action.mutate(
-      { method: "PUT", path: `/admin/channels/${account.id}`, body: form.values },
+      {
+        method: "PUT",
+        path: `/admin/channels/${account.id}`,
+        // Sumber stok hanya dikirim bila pilihan gudangnya tampil.
+        body: {
+          is_active: form.values.is_active,
+          order_sync_enabled: form.values.order_sync_enabled,
+          stock_push_enabled: form.values.stock_push_enabled,
+          confirm_single_writer: form.values.confirm_single_writer,
+          ...(multi ? { stock_warehouse_id: form.values.stock_warehouse_id || null } : {}),
+        },
+      },
       {
         onSuccess: () => form.setDirty(false),
         onError: (error) => {
@@ -55,6 +70,17 @@ export function AccountSettingsForm({ account }: { account: ChannelAccountRow })
         onChange={(e) => form.set("stock_push_enabled", e.target.checked)}
         aria-invalid={pushError ? true : undefined}
       />
+      {multi ? (
+        <Field label="Sumber stok" error={form.error("stock_warehouse_id")} hint="Stok yang dikirim ke toko ini: jumlah semua gudang, atau hanya satu gudang. Pesanan toko ini juga otomatis dikirim dari gudang itu.">
+          <Select
+            aria-label={`Sumber stok ${account.name}`}
+            value={form.values.stock_warehouse_id}
+            onChange={(e) => form.set("stock_warehouse_id", e.target.value)}
+            placeholder="Semua gudang (jumlah)"
+            options={warehouseOptions(warehouses)}
+          />
+        </Field>
+      ) : null}
       {!account.stock_push_enabled ? (
         <label className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
           <input

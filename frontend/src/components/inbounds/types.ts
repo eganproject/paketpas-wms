@@ -1,4 +1,5 @@
 import type { ProductRow } from "@/components/domain/product";
+import type { WarehouseOption, WarehouseRef } from "@/components/domain/warehouse";
 import type { Paginated } from "@/lib/types";
 
 /** Orang yang tercatat pada dokumen (dibuat, diajukan, disetujui, ditolak). */
@@ -12,6 +13,8 @@ export type ApprovalStatus = "draft" | "pending" | "rejected" | "posted";
 /** Kolom bersama dokumen dengan alur persetujuan (HasApprovalWorkflow). */
 export interface ApprovalDocument {
   id: number;
+  warehouse_id?: number | null;
+  warehouse?: WarehouseRef | null;
   code: string;
   date: string;
   status: ApprovalStatus | string;
@@ -64,6 +67,7 @@ export interface InboundRow extends ApprovalDocument {
 
 export interface InboundsIndex {
   inbounds: Paginated<InboundRow>;
+  warehouses?: WarehouseOption[];
   status_counts?: Record<string, number> | [];
 }
 
@@ -85,6 +89,7 @@ export interface InboundFormData {
   products: ProductRow[];
   suppliers: SupplierRef[];
   openReturns: Record<string, OpenReturn[]> | [];
+  warehouses?: WarehouseOption[];
 }
 
 /** Warna badge dari statusVariant() Laravel. */

@@ -96,8 +96,8 @@ class PackingListController extends Controller implements HasMiddleware
             'marketplaces' => $distinct('marketplace'),
             'stores' => $distinct('store_name'),
             'couriers' => $distinct('courier'),
-            'warehouses' => \App\Models\Warehouse::options(),
-            'multiWarehouse' => \App\Models\Warehouse::isMulti(),
+            'warehouses' => $warehouses = \App\Models\Warehouse::options(),
+            'multiWarehouse' => $warehouses->count() > 1,
         ]));
     }
 

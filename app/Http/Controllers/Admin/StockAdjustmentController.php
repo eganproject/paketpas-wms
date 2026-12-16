@@ -172,6 +172,7 @@ class StockAdjustmentController extends Controller implements HasMiddleware
     {
         return view('admin.adjustments.create', [
             'warehouses' => Warehouse::options(),
+            'warehouse_stocks' => $this->warehouseStocks(),
             'adjustment' => null,
             'code' => StockAdjustment::nextCode(),
             'products' => $this->products(),
@@ -229,6 +230,7 @@ class StockAdjustmentController extends Controller implements HasMiddleware
 
         return view('admin.adjustments.edit', [
             'warehouses' => Warehouse::options(),
+            'warehouse_stocks' => $this->warehouseStocks(),
             'adjustment' => $adjustment->load('items.product'),
             'code' => $adjustment->code,
             'products' => $this->products(),
@@ -378,5 +380,17 @@ class StockAdjustmentController extends Controller implements HasMiddleware
     protected function products()
     {
         return Product::singles()->where('is_active', true)->orderBy('name')->get();
+    }
+
+    /**
+     * Saldo per gudang untuk editor (product_id => warehouse_id => saldo),
+     * hanya bila ada lebih dari satu gudang. Dengan satu gudang, saldo
+     * barang sudah sama dengan saldo gudang.
+     *
+     * @return array<int, array<int, array{stock: int, damaged_stock: int}>>
+     */
+    protected function warehouseStocks(): array
+    {
+        return Warehouse::isMulti() ? \App\Models\WarehouseStock::breakdown(null) : [];
     }
 }

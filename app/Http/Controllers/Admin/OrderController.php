@@ -140,8 +140,8 @@ class OrderController extends Controller implements HasMiddleware
             'searchTerms' => count($this->terms($request)),
             'normalShipDays' => AppSetting::normalShipDays(),
             'shopIntake' => $this->shopIntake(),
-            'warehouses' => \App\Models\Warehouse::options(),
-            'multiWarehouse' => \App\Models\Warehouse::isMulti(),
+            'warehouses' => $warehouses = \App\Models\Warehouse::options(),
+            'multiWarehouse' => $warehouses->count() > 1,
         ]);
     }
 

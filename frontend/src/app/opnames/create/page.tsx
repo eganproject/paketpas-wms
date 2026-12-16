@@ -1,5 +1,6 @@
 "use client";
 
+import { defaultWarehouseId, WarehouseField, type WarehouseOption } from "@/components/domain/warehouse";
 import Link from "next/link";
 import { Icons } from "@/components/icons";
 import { BackLink, useAdminRedirect, useDocumentPage } from "@/components/adjustments/shared";
@@ -17,6 +18,7 @@ interface CreateData {
   code: string;
   categories: string[];
   locations: string[];
+  warehouses?: WarehouseOption[];
 }
 
 const SCOPES = [
@@ -27,7 +29,7 @@ const SCOPES = [
 
 function OpnameCreateForm({ data }: { data: CreateData }) {
   const go = useAdminRedirect();
-  const form = useForm({ date: todayIso(), scope: "all", scope_value: "", note: "" });
+  const form = useForm({ date: todayIso(), scope: "all", scope_value: "", note: "", warehouse_id: defaultWarehouseId(data.warehouses) });
   const action = useAdminAction({ followRedirect: false, onSuccess: (r) => go(r.redirect), onError: (e) => form.setErrors(e.errors ?? {}) });
 
   const submit = () => {
@@ -35,7 +37,7 @@ function OpnameCreateForm({ data }: { data: CreateData }) {
     action.mutate({
       method: "POST",
       path: "/admin/opnames",
-      body: { date: form.values.date, scope: form.values.scope, scope_value: form.values.scope === "all" ? null : form.values.scope_value || null, note: form.values.note || null },
+      body: { date: form.values.date, warehouse_id: form.values.warehouse_id || null, scope: form.values.scope, scope_value: form.values.scope === "all" ? null : form.values.scope_value || null, note: form.values.note || null },
     });
   };
 
@@ -57,6 +59,7 @@ function OpnameCreateForm({ data }: { data: CreateData }) {
             <Field label="Tanggal opname" required error={form.error("date")}>
               <DateInput value={form.values.date} onChange={(e) => form.set("date", e.target.value)} />
             </Field>
+            <WarehouseField warehouses={data.warehouses} value={form.values.warehouse_id} onChange={(v) => form.set("warehouse_id", v)} error={form.error("warehouse_id")} hint="Gudang yang dihitung. Selisih dibandingkan dengan saldo gudang ini." />
             <Field label="Cakupan" error={form.error("scope")}>
               <Select
                 value={form.values.scope}

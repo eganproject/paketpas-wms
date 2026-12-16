@@ -116,13 +116,21 @@ class Warehouse extends Model
      */
     public static function options(): Collection
     {
-        $default = static::default();
-
         if (! static::moduleEnabled()) {
-            return collect([$default]);
+            return collect([static::default()]);
         }
 
-        return static::query()->active()->ordered()->get(['id', 'code', 'name', 'is_default', 'is_active']);
+        $columns = ['id', 'code', 'name', 'is_default', 'is_active'];
+        $list = static::query()->active()->ordered()->get($columns);
+
+        // Biasanya satu query; gudang default baru dibuat bila belum ada.
+        if ($list->contains('is_default', true)) {
+            return $list;
+        }
+
+        static::default();
+
+        return static::query()->active()->ordered()->get($columns);
     }
 
     /** Lebih dari satu gudang aktif: tampilan perlu menampilkan pilihan gudang. */

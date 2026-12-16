@@ -55,8 +55,8 @@ class StockMovementController extends Controller implements HasMiddleware
             'movements' => $movements,
             'summary' => $this->summary($request),
             'sources' => StockMovement::SOURCES,
-            'warehouses' => \App\Models\Warehouse::options(),
-            'multiWarehouse' => \App\Models\Warehouse::isMulti(),
+            'warehouses' => $warehouses = \App\Models\Warehouse::options(),
+            'multiWarehouse' => $warehouses->count() > 1,
             // Dipakai dropdown pencarian barang; hanya yang pernah bergerak.
             'products' => Product::query()
                 ->whereHas('movements')
