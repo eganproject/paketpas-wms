@@ -539,3 +539,34 @@ Cadangkan database dulu bila data itu masih ingin disimpan
 Rollback membuat ulang tabel dan kolomnya dalam keadaan kosong.
 
 Baris `SHIPMENT_IMPORT_ENABLED` di `.env` tidak dipakai lagi dan boleh dihapus.
+
+## Update sekali jalan (`update-paketpas`)
+
+Di VPS (layout docs/DEPLOY-VPS.md: user `paketpas`, folder `/var/www/paketpas`),
+seluruh rangkaian update dijalankan satu perintah, sebagai root:
+
+```bash
+update-paketpas
+```
+
+Isinya (`deploy/update-paketpas.sh`): backup database ke `/root/backup-paketpas`
+(10 terakhir disimpan), `artisan down`, `git pull --ff-only`, `composer install
+--no-dev`, `migrate --force`, build tampilan admin Next.js bila folder
+`frontend/` berubah, `config:cache` + `route:cache` + `view:clear`, restart
+`paketpas-worker:*`, `accounting:catch-up`, `artisan up`. Gagal di tengah
+jalan: berhenti dan situs tetap maintenance; jalankan lagi setelah diperbaiki.
+
+Pilihan: `--build-frontend` (paksa build), `--rebuild-journals` (jurnal semua
+klien dibangun ulang penuh), `--skip-backup`.
+
+Pasang sekali:
+
+```bash
+cd /var/www/paketpas && sudo -u paketpas git pull --ff-only
+chmod +x deploy/update-paketpas.sh
+ln -sf /var/www/paketpas/deploy/update-paketpas.sh /usr/local/bin/update-paketpas
+```
+
+Jangan jalankan `db:seed --class=RolePermissionSeeder` di server: seeder itu
+mereset password `admin@paketpas.test` dan role tenant #1. Izin baru
+ditambahkan lewat migrasi.
