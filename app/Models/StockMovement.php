@@ -35,6 +35,7 @@ class StockMovement extends Model
         'import' => ['model' => ProductImport::class, 'label' => 'Import Barang', 'route' => null],
         'disposal' => ['model' => DamagedDisposal::class, 'label' => 'Barang Rusak', 'route' => 'admin.disposals.show'],
         'transfer' => ['model' => StockTransfer::class, 'label' => 'Pindah Stok', 'route' => 'admin.transfers.show'],
+        'production' => ['model' => ProductionOrder::class, 'label' => 'Produksi', 'route' => 'admin.production-orders.show'],
     ];
 
     public const BUCKET_GOOD = 'good';
@@ -48,6 +49,7 @@ class StockMovement extends Model
         'quantity',
         'balance_after',
         'warehouse_balance_after',
+        'unit_cost',
         'reference_type',
         'reference_id',
         'description',

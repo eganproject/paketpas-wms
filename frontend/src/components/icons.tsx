@@ -4,6 +4,10 @@
  */
 import type { LucideIcon, LucideProps } from "lucide-react";
 import {
+  BookOpen,
+  Factory,
+  Scissors,
+  ShoppingBasket,
   Mail,
   Sparkles,
   UserPlus,
@@ -228,13 +232,17 @@ export type IconName = keyof typeof Icons;
 const NAV_ICONS: Record<string, LucideIcon> = {
   api: Plug,
   approval: ClipboardCheck,
+  book: BookOpen,
   box: Package,
+  calculator: Calculator,
+  "cart-in": ShoppingBasket,
   calendar: Calendar,
   "calendar-days": CalendarDays,
   chart: ChartLine,
   clipboard: ClipboardList,
   clock: Clock,
   damaged: PackageX,
+  factory: Factory,
   history: RotateCcwClock,
   home: House,
   import: Import,
@@ -244,6 +252,7 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   list: List,
   "map-pin": MapPin,
   marketplace: StoreIcon,
+  material: Scissors,
   move: ArrowLeftRight,
   opname: ListChecks,
   outbound: Truck,
@@ -265,6 +274,7 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   user: UserRound,
   users: Users,
   warehouse: Warehouse,
+  wallet: Wallet,
 };
 
 export function NavIcon({ name, ...props }: { name: string | null | undefined } & LucideProps) {
