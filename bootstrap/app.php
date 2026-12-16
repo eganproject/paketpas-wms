@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureModuleEnabled;
 use App\Http\Middleware\EnsureTenantWritable;
 use App\Http\Middleware\NextFrontendResponses;
 use App\Http\Middleware\StockApiAccess;
@@ -22,6 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'stock.api.access' => StockApiAccess::class,
             'tenant.writable' => EnsureTenantWritable::class,
+            'module' => EnsureModuleEnabled::class,
         ]);
 
         // Tampilan Next.js (/app) memakai controller admin yang sama; jawaban

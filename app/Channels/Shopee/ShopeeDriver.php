@@ -7,6 +7,7 @@ use App\Channels\Contracts\ChannelDriver;
 use App\Channels\Contracts\SupportsOrderFinance;
 use App\Channels\Contracts\SupportsPricePush;
 use App\Channels\Contracts\SupportsReturns;
+use App\Channels\Contracts\SupportsShipping;
 use App\Channels\Data\ChannelOrderData;
 use App\Channels\Data\ChannelReturnData;
 use App\Channels\Data\CredentialSet;
@@ -32,7 +33,7 @@ use Carbon\CarbonInterface;
  * Diporting dari Optima (repo wmsxshopee), dengan pola panggilan yang
  * lebih hemat; lihat docs/SHOPEE.md.
  */
-class ShopeeDriver implements ChannelDriver, SupportsPricePush, SupportsReturns, SupportsOrderFinance
+class ShopeeDriver implements ChannelDriver, SupportsPricePush, SupportsReturns, SupportsOrderFinance, SupportsShipping
 {
     /** get_order_detail menerima maks 50 nomor pesanan per panggilan. */
     public const ORDER_PAGE_SIZE = 50;
@@ -504,8 +505,8 @@ class ShopeeDriver implements ChannelDriver, SupportsPricePush, SupportsReturns,
 
         $signature = strtolower(trim($signature));
         $keys = array_values(array_unique(array_filter([
-            (string) config('shopee.push_key'),
-            (string) config('shopee.partner_key'),
+            $this->client->credentials()->string('shopee.push_key'),
+            $this->client->credentials()->string('shopee.partner_key'),
         ])));
 
         foreach ($keys as $key) {
@@ -568,6 +569,58 @@ class ShopeeDriver implements ChannelDriver, SupportsPricePush, SupportsReturns,
             (string) preg_replace('#^http://#', 'https://', $url),
             (string) preg_replace('#^https://#', 'http://', $url),
         ]));
+    }
+
+    // ------------------------------------------------------------- pengiriman
+    // Belum diuji di sandbox: hanya dipanggil bila CHANNEL_SHIPPING_ENABLED.
+
+    public function arrangeShipment(ChannelAccount $account, string $externalOrderId, string $method): ?string
+    {
+        $detail = $this->details($account, [$externalOrderId])[0] ?? throw new ChannelPermanentError("Pesanan {$externalOrderId} tidak ditemukan di Shopee.");
+        $package = ShopeeOrderMapper::packageNumber($detail);
+        $logistics = new ShopeeLogistics($this);
+        $options = $logistics->shippingOptions($account, $externalOrderId, $package);
+        $available = array_values(array_intersect(['dropoff', 'pickup'], $options['methods']));
+
+        if ($available === []) {
+            // Kurir non-integrasi butuh resi yang diketik penjual.
+            throw new ChannelPermanentError('Pesanan ini memakai kurir non-integrasi. Atur kirim di Seller Center.');
+        }
+
+        $method = in_array($method, $available, true) ? $method : $available[0];
+        $details = [];
+
+        if ($method === 'pickup') {
+            $address = $options['pickup_addresses'][0] ?? null;
+            $slot = $address['time_slots'][0] ?? null;
+
+            if ($address === null || $slot === null) {
+                throw new ChannelPermanentError('Shopee belum menawarkan jadwal jemput. Pilih antar sendiri atau atur di Seller Center.');
+            }
+
+            $details = ['address_id' => $address['address_id'], 'pickup_time_id' => $slot['pickup_time_id']];
+        } elseif (($options['dropoff_branches'][0]['branch_id'] ?? 0) > 0) {
+            $details = ['branch_id' => $options['dropoff_branches'][0]['branch_id']];
+        }
+
+        $logistics->shipOrder($account, $externalOrderId, $method, $details, $package);
+
+        return $this->trackingNumber($account, $externalOrderId, $package);
+    }
+
+    public function shippingLabel(ChannelAccount $account, string $externalOrderId): ?string
+    {
+        $detail = $this->details($account, [$externalOrderId])[0] ?? throw new ChannelPermanentError("Pesanan {$externalOrderId} tidak ditemukan di Shopee.");
+        $result = (new ShopeeLogistics($this))->labels($account, [[
+            'order_sn' => $externalOrderId,
+            'package_number' => ShopeeOrderMapper::packageNumber($detail),
+        ]]);
+
+        if (isset($result['failed'][$externalOrderId])) {
+            throw new ChannelPermanentError('Shopee menolak membuat label: '.$result['failed'][$externalOrderId]);
+        }
+
+        return $result['pdfs'][0] ?? null;
     }
 
     // ---------------------------------------------------------------- keuangan

@@ -41,9 +41,22 @@ class OutboundMarketplaceController extends Controller implements HasMiddleware
         ];
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
+        // "Lanjutkan scan" dari dokumen atau daftar Belum Selesai Discan
+        // membuka stasiun ini di resinya. Resi yang sudah pernah discan
+        // langsung dibuka; yang belum tetap harus discan dari labelnya.
+        // Penjualan Manual yang dibuka dari dokumennya ("Kemas di QC Kemas")
+        // langsung dibuka juga: nomor dokumennya sudah pasti benar.
+        $draft = $request->filled('outbound')
+            ? (Outbound::stillScanning()->whereKey($request->integer('outbound'))->first()
+                ?? Outbound::query()->where('type', Outbound::TYPE_REGULAR)->where('status', Outbound::STATUS_DRAFT)
+                    ->whereKey($request->integer('outbound'))->first())
+            : null;
+
         return view('admin.outbounds.marketplace', [
+            'resume' => $draft && ($draft->isResiVerified() || ! $draft->isMarketplace()) ? $draft->packingCode() : null,
+            'expected' => $draft && ! $draft->isResiVerified() ? $draft->packingCode() : null,
             // Hanya yang scannya belum tuntas; yang sudah lengkap ada di
             // antrean serah terima, bukan pekerjaan stasiun ini lagi.
             'pending' => Outbound::stillScanning()->latest('id')->take(5)->get(),
@@ -64,8 +77,16 @@ class OutboundMarketplaceController extends Controller implements HasMiddleware
         $order = $this->resolver->resolve($code);
 
         if (! $order) {
+            // Penjualan Manual dikemas lewat jalur yang sama: nomor
+            // dokumennya yang discan, karena tidak punya resi marketplace.
+            $manual = $this->manualDocument($code);
+
+            if ($manual) {
+                return $this->payload($this->openManualDocument($manual), null);
+            }
+
             throw ValidationException::withMessages([
-                'code' => 'Resi tidak ditemukan di data import. Import dulu berkas pesanan dari TikTok Shop atau Shopee, atau buat dokumen manual.',
+                'code' => 'Resi tidak ditemukan. Pesanan Shopee/TikTok muncul setelah resinya terbit dan SKU-nya dipetakan; untuk Penjualan Manual scan nomor dokumennya (OUT-...).',
             ]);
         }
 
@@ -78,16 +99,20 @@ class OutboundMarketplaceController extends Controller implements HasMiddleware
             ]);
         }
 
-        $outbound = $this->documentFor($order);
+        return $this->payload($this->documentFor($order), $order);
+    }
 
+    protected function payload(Outbound $outbound, ?ShipmentOrder $order): JsonResponse
+    {
         return response()->json([
             'outbound' => [
                 'id' => $outbound->id,
                 'code' => $outbound->code,
-                'tracking_number' => $outbound->tracking_number,
-                'marketplace' => $outbound->marketplace,
+                // Penjualan Manual tidak punya resi: nomor dokumennya yang tampil.
+                'tracking_number' => $outbound->packingCode(),
+                'marketplace' => $outbound->marketplace ?: ($order ? null : 'Penjualan Manual'),
                 'recipient' => $outbound->recipient,
-                'order_number' => $order->order_number,
+                'order_number' => $order?->order_number,
             ],
             // Stok ikut dikirim supaya operator tahu sejak resi discan bila ada
             // barang yang tidak cukup — bukan setelah semuanya terlanjur discan.
@@ -117,6 +142,61 @@ class OutboundMarketplaceController extends Controller implements HasMiddleware
                 'detail' => route('admin.outbounds.show', $outbound),
             ],
         ]);
+    }
+
+    /** Dokumen Penjualan Manual dari nomor dokumen yang discan. */
+    protected function manualDocument(string $code): ?Outbound
+    {
+        $code = strtoupper(preg_replace('/\s+/', '', $code) ?? '');
+
+        if ($code === '') {
+            return null;
+        }
+
+        return Outbound::query()
+            ->where('type', Outbound::TYPE_REGULAR)
+            ->whereRaw('UPPER(code) = ?', [$code])
+            ->first();
+    }
+
+    /**
+     * Buka Penjualan Manual di stasiun. Barisnya tidak diubah (isinya
+     * ditentukan dokumen), hanya ditandai sudah discan sehingga setelah
+     * barangnya lengkap paketnya masuk antrean Serah Terima seperti paket
+     * marketplace.
+     */
+    protected function openManualDocument(Outbound $outbound): Outbound
+    {
+        return DB::transaction(function () use ($outbound) {
+            $outbound = Outbound::query()->with('items')->whereKey($outbound->id)->lockForUpdate()->firstOrFail();
+
+            $reason = match (true) {
+                $outbound->isPosted() => "Dokumen {$outbound->code} sudah diproses.",
+                $outbound->isPending() => "Dokumen {$outbound->code} sedang menunggu persetujuan. Tarik dulu pengajuannya untuk dikemas di sini.",
+                $outbound->isRejected() => "Dokumen {$outbound->code} ditolak penyetuju · buka dokumennya untuk diperbaiki dulu.",
+                ! $outbound->isEditable() => "Dokumen {$outbound->code} tidak bisa dikemas lagi.",
+                $outbound->items->isEmpty() => "Dokumen {$outbound->code} belum berisi barang · lengkapi dulu di Penjualan Manual.",
+                $outbound->isResiVerified() && $outbound->isFullyScanned() => "Dokumen sudah selesai discan · menunggu diproses ({$outbound->code})",
+                default => null,
+            };
+
+            if ($reason !== null) {
+                throw ValidationException::withMessages(['code' => $reason]);
+            }
+
+            $lines = $outbound->items->map(fn (OutboundItem $item) => [
+                'product_id' => $item->product_id,
+                'quantity' => $item->quantity - $item->scanned_quantity,
+            ])->all();
+
+            if ($shortages = $this->scanner->stockShortages($lines)) {
+                throw ValidationException::withMessages(['code' => $shortages]);
+            }
+
+            $outbound->forceFill(['resi_verified_at' => $outbound->resi_verified_at ?? now()])->save();
+
+            return $outbound->load('items.product', 'bundles.bundle');
+        });
     }
 
     /**

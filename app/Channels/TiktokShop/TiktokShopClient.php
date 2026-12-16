@@ -9,6 +9,7 @@ use App\Channels\Exceptions\ChannelRateLimited;
 use App\Channels\TiktokShop\Exceptions\TiktokShopRequestRejected;
 use App\Channels\TiktokShop\Exceptions\TiktokShopTemporaryError;
 use App\Channels\TiktokShop\Exceptions\TiktokShopTokenRejected;
+use App\Platform\MarketplaceCredentials;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
@@ -44,23 +45,35 @@ class TiktokShopClient
     /** Cipher toko tidak sah: otorisasi toko tidak berlaku lagi. */
     public const REVOKED_CODES = [36004004];
 
+    public const NOT_CONFIGURED = 'Kunci aplikasi TikTok Shop (App Key & App Secret) belum diisi. Admin platform mengisinya di Admin Platform › Kunci Marketplace.';
+
+    public function credentials(): MarketplaceCredentials
+    {
+        return app(MarketplaceCredentials::class);
+    }
+
     public function isConfigured(): bool
     {
-        return filled(config('tiktok_shop.app_key')) && filled(config('tiktok_shop.app_secret'));
+        return $this->credentials()->isComplete('tiktok_shop');
+    }
+
+    private function appSecret(): string
+    {
+        return $this->credentials()->string('tiktok_shop.app_secret');
     }
 
     public function appKey(): string
     {
         $this->ensureConfigured();
 
-        return (string) config('tiktok_shop.app_key');
+        return $this->credentials()->string('tiktok_shop.app_key');
     }
 
     /** @param  array<string, scalar|null>  $query */
     public function sign(string $path, array $query, string $body = ''): string
     {
         $this->ensureConfigured();
-        $secret = (string) config('tiktok_shop.app_secret');
+        $secret = $this->appSecret();
 
         unset($query['sign'], $query['access_token']);
         ksort($query);
@@ -77,7 +90,7 @@ class TiktokShopClient
     /** Header Authorization webhook = HMAC-SHA256(app_secret, app_key + isi). */
     public function webhookSignature(string $body): string
     {
-        return hash_hmac('sha256', $this->appKey().$body, (string) config('tiktok_shop.app_secret'));
+        return hash_hmac('sha256', $this->appKey().$body, $this->appSecret());
     }
 
     /**
@@ -88,7 +101,7 @@ class TiktokShopClient
     {
         $this->ensureConfigured();
 
-        if (filled($serviceId = config('tiktok_shop.service_id'))) {
+        if (filled($serviceId = $this->credentials()->string('tiktok_shop.service_id'))) {
             return config('tiktok_shop.hosts.authorize').'?'.http_build_query(['service_id' => $serviceId, 'state' => $state]);
         }
 
@@ -113,7 +126,7 @@ class TiktokShopClient
         $path = $refresh ? '/api/v2/token/refresh' : '/api/v2/token/get';
         $url = rtrim((string) config('tiktok_shop.hosts.auth'), '/').$path.'?'.http_build_query([
             'app_key' => $this->appKey(),
-            'app_secret' => (string) config('tiktok_shop.app_secret'),
+            'app_secret' => $this->appSecret(),
             'grant_type' => $grantType,
             ($refresh ? 'refresh_token' : 'auth_code') => $value,
         ]);
@@ -313,7 +326,7 @@ class TiktokShopClient
     private function ensureConfigured(): void
     {
         if (! $this->isConfigured()) {
-            throw new ChannelPermanentError('TIKTOK_SHOP_APP_KEY dan TIKTOK_SHOP_APP_SECRET belum diisi di .env server.');
+            throw new ChannelPermanentError(self::NOT_CONFIGURED);
         }
     }
 }

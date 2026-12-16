@@ -36,5 +36,6 @@ final class TenantTables
         'migrations', 'sessions', 'password_reset_tokens', 'cache', 'cache_locks',
         'jobs', 'job_batches', 'failed_jobs',
         'plans', 'billing_sequences',
+        'platform_settings', 'platform_setting_changes',
     ];
 }

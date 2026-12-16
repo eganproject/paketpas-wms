@@ -73,6 +73,7 @@ class InboundController extends Controller implements HasMiddleware
                 ->toBase()
                 ->selectRaw('status, count(*) as aggregate')
                 ->groupBy('status')
+                ->orderBy('status')
                 ->pluck('aggregate', 'status')
                 ->map(fn ($count) => (int) $count);
 

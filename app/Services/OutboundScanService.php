@@ -377,9 +377,9 @@ class OutboundScanService
 
     protected function guardScannable(Outbound $outbound): void
     {
-        if (! $outbound->isMarketplace()) {
+        if (! $outbound->usesPackingFlow()) {
             throw ValidationException::withMessages([
-                'code' => 'Verifikasi scan hanya berlaku untuk pengiriman marketplace.',
+                'code' => "Penjualan manual ini belum dibuka di QC Kemas · scan nomor dokumennya ({$outbound->code}) di QC Kemas.",
             ]);
         }
 

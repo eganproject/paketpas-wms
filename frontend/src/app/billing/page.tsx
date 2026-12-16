@@ -136,6 +136,8 @@ export default function BillingPage() {
 }
 
 function PlanCard({ subscription, plan }: { subscription: SubscriptionData; plan: PlanData | null }) {
+  const { session } = useSession();
+  const modules = session?.modules ?? [];
   return (
     <Card className="lg:col-span-1">
       <CardBody>
@@ -163,6 +165,21 @@ function PlanCard({ subscription, plan }: { subscription: SubscriptionData; plan
           {subscription.is_read_only ? <p className="text-red-700">Akun hanya bisa dilihat. Semua data tetap ada dan kembali bisa diubah setelah tagihan lunas.</p> : null}
           {subscription.cancel_at_period_end ? <p className="text-stone-500">Berhenti di akhir periode ini.</p> : null}
         </div>
+        {modules.length > 0 ? (
+          <ul className="mt-4 space-y-1 border-t border-line pt-3 text-sm" aria-label="Modul paket">
+            {modules.map((module) => {
+              const included = (plan?.modules ?? []).includes(module.code);
+              return (
+                <li key={module.code} data-billing-module={module.code} data-included={included ? "yes" : "no"} className="flex items-center gap-2">
+                  {included ? <Icons.check className="size-4 text-emerald-600" /> : <Icons.close className="size-4 text-stone-400" />}
+                  <span className={included ? "text-ink" : "text-stone-500"}>
+                    {module.label} {included ? "termasuk paket ini" : "tidak termasuk paket ini"}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
       </CardBody>
     </Card>
   );

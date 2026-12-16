@@ -34,3 +34,22 @@
         Aktif (bisa dipilih)
     </label>
 </div>
+@php
+    $checkedModules = $isNew ? (array) old('modules', []) : ($plan?->moduleCodes() ?? []);
+@endphp
+<fieldset class="mt-4 rounded-xl border border-ink-100 p-3" data-plan-modules>
+    <legend class="px-1 text-xs font-medium uppercase tracking-wide text-ink-400">Modul tambahan</legend>
+    <p class="mb-2 text-xs text-ink-400">Klien dengan paket ini mendapat modul yang dicentang. Modul yang tidak dicentang tertutup (menu hilang), datanya tetap tersimpan.</p>
+    @foreach (\App\Billing\ModuleAccess::MODULES as $code => $module)
+        <label class="flex items-start gap-2 text-sm text-ink-700">
+            <input type="checkbox" name="modules[]" value="{{ $code }}" @checked(in_array($code, $checkedModules, true))
+                   class="mt-0.5 rounded border-ink-300" data-module="{{ $code }}">
+            <span><span class="font-medium">{{ $module['label'] }}</span> <span class="text-xs text-ink-400">{{ $module['description'] }}</span></span>
+        </label>
+    @endforeach
+    @if ($isNew)
+        @foreach ($errors->get('modules.*') as $messages)
+            <p class="mt-1 text-xs text-red-600">{{ $messages[0] }}</p>
+        @endforeach
+    @endif
+</fieldset>

@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { CYCLES, type InvoiceData, type PaymentData, type PlanData, type SubscriptionData } from "@/components/billing/shared";
+import { CYCLES, planModuleLabels, type InvoiceData, type PaymentData, type PlanData, type SubscriptionData } from "@/components/billing/shared";
 import { Icons } from "@/components/icons";
+import { useSession } from "@/components/session";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm";
 import { Field } from "@/components/ui/field";
@@ -21,6 +22,11 @@ function ErrorText({ message }: { message?: string }) {
 /** Ganti paket (bila sudah berlangganan) atau mulai uji coba. */
 export function PlanChangeForm({ tenant, subscription, plans }: { tenant: { id: number; name: string }; subscription: SubscriptionData | null; plans: PlanData[] }) {
   const choices = subscription ? plans : plans.filter((p) => p.is_active);
+  const { session } = useSession();
+  const planLabel = (plan: PlanData) => {
+    const modules = planModuleLabels(plan, session?.modules);
+    return modules.length > 0 ? `${plan.name} (+ ${modules.join(", ")})` : plan.name;
+  };
   const form = useForm({
     plan_id: String(subscription?.plan_id ?? choices[0]?.id ?? ""),
     billing_cycle: subscription?.billing_cycle ?? "monthly",
@@ -46,7 +52,7 @@ export function PlanChangeForm({ tenant, subscription, plans }: { tenant: { id: 
     <form onSubmit={submit} noValidate className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Paket" error={form.error("plan_id")}>
-          <Select value={form.values.plan_id} onChange={(e) => form.set("plan_id", e.target.value)} options={choices.map((p) => ({ value: String(p.id), label: p.name }))} />
+          <Select value={form.values.plan_id} onChange={(e) => form.set("plan_id", e.target.value)} options={choices.map((p) => ({ value: String(p.id), label: planLabel(p) }))} />
         </Field>
         <Field label="Siklus tagihan" error={form.error("billing_cycle")}>
           <Select

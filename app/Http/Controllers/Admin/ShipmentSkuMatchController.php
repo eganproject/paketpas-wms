@@ -124,10 +124,11 @@ class ShipmentSkuMatchController extends Controller implements HasMiddleware
             ));
         }
 
-        return redirect()->route('admin.imports.index', array_filter(
-            $request->only(['search', 'marketplace', 'courier', 'match', 'from', 'to']),
-            fn ($value) => filled($value),
-        ));
+        // Halaman Data Resi lama kini bagian dari Pesanan.
+        return redirect()->route('admin.orders.index', array_filter([
+            ...$request->only(['search', 'marketplace', 'courier', 'from', 'to']),
+            'unmatched' => $request->input('match') === 'unmatched' ? 1 : null,
+        ], fn ($value) => filled($value)));
     }
 
     /**

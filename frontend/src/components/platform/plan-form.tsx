@@ -3,6 +3,7 @@
 import type { FormEvent } from "react";
 import type { PlanData } from "@/components/billing/shared";
 import { Icons } from "@/components/icons";
+import { useSession } from "@/components/session";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Checkbox, Input } from "@/components/ui/input";
@@ -32,12 +33,15 @@ function initial(plan: PlanData | null) {
     sort_order: str(plan?.sort_order, "0"),
     description: plan?.description ?? "",
     is_active: plan?.is_active ?? false,
+    modules: [...(plan?.modules ?? [])],
   };
 }
 
 /** Form paket (baru bila `plan` null), padanan plans/fields.blade.php. */
 export function PlanForm({ plan }: { plan: PlanData | null }) {
   const form = useForm(initial(plan));
+  const { session } = useSession();
+  const catalog = session?.modules ?? [];
   const action = useAdminAction({ followRedirect: false });
   const v = form.values;
   const submit = (event: FormEvent) => {
@@ -55,6 +59,8 @@ export function PlanForm({ plan }: { plan: PlanData | null }) {
       sort_order: nullable(v.sort_order),
       description: nullable(v.description),
       is_active: v.is_active,
+      // Tidak ada yang dicentang = paket tanpa modul tambahan.
+      modules: v.modules,
     };
     if (!plan) body.code = v.code;
     action.mutate(
@@ -62,6 +68,8 @@ export function PlanForm({ plan }: { plan: PlanData | null }) {
       { onSuccess: () => (plan ? undefined : form.reset(initial(null))), onError: (e) => form.setErrors(e.errors) },
     );
   };
+  const toggleModule = (code: string, checked: boolean) =>
+    form.set("modules", checked ? [...v.modules.filter((m) => m !== code), code] : v.modules.filter((m) => m !== code));
   const number = (key: keyof ReturnType<typeof initial>, label: string, extra: { required?: boolean; hint?: string; placeholder?: string } = {}) => (
     <Field label={label} error={form.error(key)} required={extra.required} hint={extra.hint}>
       <Input type="number" min={0} inputMode="numeric" value={String(v[key])} placeholder={extra.placeholder} onChange={(e) => form.set(key, e.target.value)} />
@@ -92,6 +100,27 @@ export function PlanForm({ plan }: { plan: PlanData | null }) {
           <Checkbox checked={v.is_active} onChange={(e) => form.set("is_active", e.target.checked)} label="Aktif (bisa dipilih)" />
         </div>
       </div>
+      {catalog.length > 0 ? (
+        <fieldset className="space-y-2 rounded-xl border border-line p-3" data-plan-modules>
+          <legend className="px-1 text-sm font-medium text-ink">Modul tambahan</legend>
+          <p className="text-xs text-stone-500">Klien di paket ini hanya bisa memakai modul yang dicentang. Data modul tidak dihapus saat klien pindah paket.</p>
+          {catalog.map((module) => (
+            <Checkbox
+              key={module.code}
+              data-module={module.code}
+              checked={v.modules.includes(module.code)}
+              onChange={(e) => toggleModule(module.code, e.target.checked)}
+              label={module.label}
+              description={module.description}
+            />
+          ))}
+          {form.error("modules") ? (
+            <p role="alert" className="text-xs font-medium text-red-600">
+              {form.error("modules")}
+            </p>
+          ) : null}
+        </fieldset>
+      ) : null}
       <div className="flex justify-end">
         <Button type="submit" loading={action.isPending}>
           {plan ? (

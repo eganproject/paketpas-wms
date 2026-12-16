@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Frontend;
 
 use App\Billing\BillingState;
+use App\Billing\ModuleAccess;
 use App\Http\Controllers\Controller;
 use App\Models\Permission;
 use App\Models\Subscription;
@@ -18,7 +19,7 @@ use Illuminate\Http\Request;
  */
 class SessionController extends Controller
 {
-    public function __invoke(Request $request, BillingState $billing): JsonResponse
+    public function __invoke(Request $request, BillingState $billing, ModuleAccess $modules): JsonResponse
     {
         $user = $request->user();
         $tenant = $user->tenant_id ? Tenant::query()->find($user->tenant_id) : null;
@@ -47,6 +48,11 @@ class SessionController extends Controller
                 'past_due' => $subscription->status === Subscription::PAST_DUE,
                 'grace_ends_at' => $subscription->grace_ends_at?->toIso8601String(),
             ] : null,
+            // Modul per paket: daftar dan status untuk klien yang sedang masuk.
+            'modules' => collect(ModuleAccess::catalog())->map(fn (array $module) => $module + [
+                'enabled' => $modules->enabled($user->tenant_id, $module['code']),
+            ])->values(),
+            'module_override_labels' => ModuleAccess::OVERRIDE_LABELS,
             'navigation' => collect(Navigation::sections())->map(fn (array $section) => [
                 'key' => $section['key'],
                 'label' => $section['label'],

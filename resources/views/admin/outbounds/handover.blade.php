@@ -293,7 +293,7 @@
                                             @endif
                                         </div>
 
-                                        <p class="mt-1 truncate font-mono text-xs text-ink-500">{{ $outbound->tracking_number }}</p>
+                                        <p class="mt-1 truncate font-mono text-xs text-ink-500">{{ $outbound->packingCode() }}</p>
 
                                         @if ($cancelled)
                                             <p class="text-xs font-medium text-red-700">

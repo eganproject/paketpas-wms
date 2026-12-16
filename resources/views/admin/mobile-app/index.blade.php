@@ -5,7 +5,12 @@
     <div class="mb-5 grid gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         @can('mobile-app.update')
             <form method="POST" action="{{ route('admin.mobile-app.store') }}" enctype="multipart/form-data"
-                  class="rounded-2xl border border-ink-100 bg-white p-5" x-data="{ busy: false }" @submit="busy = true">
+                  class="rounded-2xl border border-ink-100 bg-white p-5"
+                  x-data="{ busy: false, required: {{ old('is_required') ? 'true' : 'false' }} }" @submit="busy = true"
+                  {{-- Versi wajib mengunci aplikasi di semua HP klien sampai diperbarui, jadi ditanya dulu. --}}
+                  x-bind:data-confirm="required ? 'Jadikan versi ini wajib?' : null"
+                  data-confirm-text="Semua HP di semua klien yang memakai versi lebih lama tidak bisa membuka aplikasi sampai memasang versi ini."
+                  data-confirm-button="Ya, unggah sebagai wajib">
                 @csrf
                 <div class="mb-4">
                     <h2 class="text-sm font-semibold text-ink-950">Unggah versi baru</h2>
@@ -33,8 +38,10 @@
                                   placeholder="mis. Scan resi lebih cepat, perbaikan foto absen.">{{ old('notes') }}</textarea>
                     </x-ui.field>
 
-                    <x-ui.toggle name="is_required" :checked="(bool) old('is_required')" label="Wajib diperbarui"
-                                 description="HP dengan versi lebih lama tidak bisa memakai aplikasi sebelum memasang versi ini." />
+                    <div x-on:change="if ($event.target.name === 'is_required') required = $event.target.checked">
+                        <x-ui.toggle name="is_required" :checked="(bool) old('is_required')" label="Wajib diperbarui"
+                                     description="HP dengan versi lebih lama tidak bisa memakai aplikasi sebelum memasang versi ini." />
+                    </div>
 
                     <div class="flex justify-end">
                         <x-ui.button type="submit" icon="upload" x-bind:disabled="busy">
@@ -114,7 +121,8 @@
                     </thead>
                     <tbody>
                         @foreach ($releases as $release)
-                            <tr class="align-top">
+                            <tr class="align-top"
+                                x-data="{ required: {{ $release->is_required ? 'true' : 'false' }}, active: {{ $release->is_active ? 'true' : 'false' }} }">
                                 <td>
                                     <div class="font-semibold text-ink-950">{{ $release->version_name }}</div>
                                     <div class="text-xs text-ink-400">Kode {{ $release->version_code }}</div>
@@ -124,8 +132,12 @@
                                 </td>
                                 @can('mobile-app.update')
                                     <td>
+                                        {{-- Tanya dulu bila simpanan ini membuat versi wajib baru berlaku di semua HP. --}}
                                         <form id="update-release-{{ $release->id }}" method="POST"
-                                              action="{{ route('admin.mobile-app.update', $release) }}" class="hidden">
+                                              action="{{ route('admin.mobile-app.update', $release) }}" class="hidden"
+                                              x-bind:data-confirm="required && active && ! {{ $release->is_required && $release->is_active ? 'true' : 'false' }} ? 'Jadikan versi {{ $release->version_name }} wajib?' : null"
+                                              data-confirm-text="Semua HP di semua klien yang memakai versi lebih lama tidak bisa membuka aplikasi sampai memasang versi ini."
+                                              data-confirm-button="Ya, jadikan wajib">
                                             @csrf
                                             @method('PUT')
                                         </form>
@@ -144,14 +156,16 @@
                                     <td>
                                         <input type="hidden" name="is_required" value="0" form="update-release-{{ $release->id }}">
                                         <label class="inline-flex cursor-pointer items-center gap-2">
-                                            <x-ui.checkbox name="is_required" value="1" form="update-release-{{ $release->id }}" :checked="$release->is_required" />
+                                            <x-ui.checkbox name="is_required" value="1" form="update-release-{{ $release->id }}" :checked="$release->is_required"
+                                                           x-on:change="required = $event.target.checked" />
                                             <span class="text-sm text-ink-600">Wajib</span>
                                         </label>
                                     </td>
                                     <td>
                                         <input type="hidden" name="is_active" value="0" form="update-release-{{ $release->id }}">
                                         <label class="inline-flex cursor-pointer items-center gap-2">
-                                            <x-ui.checkbox name="is_active" value="1" form="update-release-{{ $release->id }}" :checked="$release->is_active" />
+                                            <x-ui.checkbox name="is_active" value="1" form="update-release-{{ $release->id }}" :checked="$release->is_active"
+                                                           x-on:change="active = $event.target.checked" />
                                             <span class="text-sm text-ink-600">Aktif</span>
                                         </label>
                                     </td>

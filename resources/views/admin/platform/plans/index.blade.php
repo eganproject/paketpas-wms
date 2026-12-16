@@ -16,7 +16,8 @@
             <div class="mb-3 flex items-center justify-between">
                 <div>
                     <p class="text-sm font-semibold text-ink-950">{{ $plan->name }} <span class="font-mono text-xs text-ink-400">{{ $plan->code }}</span></p>
-                    <p class="text-xs text-ink-400">{{ $plan->subscriptions_count }} klien · {{ Invoice::rupiah($plan->price_monthly) }}/bulan · {{ Invoice::rupiah($plan->price_yearly) }}/tahun</p>
+                    <p class="text-xs text-ink-400">{{ $plan->subscriptions_count }} klien · {{ Invoice::rupiah($plan->price_monthly) }}/bulan · {{ Invoice::rupiah($plan->price_yearly) }}/tahun
+                        · {{ $plan->moduleCodes() ? 'Termasuk '.collect($plan->moduleCodes())->map(fn ($m) => \App\Billing\ModuleAccess::label($m))->implode(', ') : 'Tanpa modul tambahan' }}</p>
                 </div>
                 <x-ui.badge :variant="$plan->is_active ? 'green' : 'gray'">{{ $plan->is_active ? 'Aktif' : 'Nonaktif' }}</x-ui.badge>
             </div>

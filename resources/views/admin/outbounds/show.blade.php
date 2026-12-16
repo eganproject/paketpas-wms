@@ -4,9 +4,14 @@
                       :back="$outbound->isMarketplace() ? route('admin.orders.index') : route('admin.outbounds.index')">
         <x-slot name="actions">
             @if ($outbound->isEditable())
-                @if ($outbound->isMarketplace() && ! $outbound->isReadyToPost())
+                @if ($outbound->usesPackingFlow() && ! $outbound->isReadyToPost())
                     @can('outbounds.scan')
-                        <x-ui.button :href="route('admin.outbounds.scan', $outbound)" icon="search">Verifikasi Scan</x-ui.button>
+                        <x-ui.button :href="route('admin.outbounds.scan', $outbound)" icon="scan">Lanjutkan Scan</x-ui.button>
+                    @endcan
+                @elseif ($outbound->usesPackingFlow() && $outbound->status === \App\Models\Outbound::STATUS_DRAFT && ! $outbound->isMarketplace())
+                    {{-- Penjualan manual yang sudah lewat QC Kemas: diproses di Serah Terima. --}}
+                    @can('outbounds.post')
+                        <x-ui.button :href="route('admin.outbounds.handover')" icon="truck">Buka Serah Terima</x-ui.button>
                     @endcan
                 @elseif (auth()->user()->can('outbounds.post'))
                     <form method="POST" action="{{ route('admin.outbounds.submit', $outbound) }}">
@@ -18,6 +23,12 @@
                             {{ auth()->user()->can('outbounds.approve') ? 'Setujui & Kurangi Stok' : 'Ajukan Persetujuan' }}
                         </x-ui.button>
                     </form>
+                @endif
+
+                @if (! $outbound->isMarketplace() && ! $outbound->isResiVerified() && $outbound->status === \App\Models\Outbound::STATUS_DRAFT)
+                    @can('outbounds.scan')
+                        <x-ui.button :href="route('admin.outbounds.marketplace', ['outbound' => $outbound->id])" variant="secondary" icon="scan">Kemas di QC Kemas</x-ui.button>
+                    @endcan
                 @endif
 
                 @can('outbounds.update')

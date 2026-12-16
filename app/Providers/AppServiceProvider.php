@@ -2,12 +2,16 @@
 
 namespace App\Providers;
 
+use App\Billing\ModuleAccess;
 use App\Channels\ChannelRegistry;
 use App\Channels\ChannelStockNotifier;
 use App\Models\MobileToken;
+use App\Models\Outbound;
+use App\Models\OutboundItem;
 use App\Models\Product;
 use App\Models\ProductBundleItem;
 use App\Models\User;
+use App\Platform\MarketplaceCredentials;
 use App\Services\StockApiSyncService;
 use App\Tenancy\TenantAgnosticUserProvider;
 use App\Tenancy\TenantContext;
@@ -29,6 +33,8 @@ class AppServiceProvider extends ServiceProvider
         // Satu konteks tenant per aplikasi (per request / per perintah konsol).
         $this->app->singleton(TenantContext::class);
         $this->app->singleton(ChannelRegistry::class);
+        // Kunci marketplace dibaca sekali per permintaan / per pekerjaan antrean.
+        $this->app->scoped(MarketplaceCredentials::class);
     }
 
     /**
@@ -60,6 +66,25 @@ class AppServiceProvider extends ServiceProvider
         // Isi paket berubah: jumlah paket di marketplace ikut berubah.
         ProductBundleItem::saved(fn (ProductBundleItem $item) => app(ChannelStockNotifier::class)->productsChanged([(int) $item->bundle_id]));
         ProductBundleItem::deleted(fn (ProductBundleItem $item) => app(ChannelStockNotifier::class)->productsChanged([(int) $item->bundle_id]));
+        // Dokumen keluar yang belum diproses menahan stok (Penjualan Manual
+        // maupun paket marketplace): toko lain perlu angka barunya juga,
+        // bukan baru saat stok rak berkurang di Serah Terima.
+        OutboundItem::saved(function (OutboundItem $item) {
+            if ($item->wasRecentlyCreated || $item->wasChanged(['quantity', 'product_id'])) {
+                app(ChannelStockNotifier::class)->productsChanged(array_values(array_filter([
+                    (int) $item->product_id, (int) $item->getOriginal('product_id'),
+                ])));
+            }
+        });
+        OutboundItem::deleted(fn (OutboundItem $item) => app(ChannelStockNotifier::class)->productsChanged(array_filter([(int) $item->product_id])));
+        Outbound::saved(function (Outbound $outbound) {
+            if ($outbound->wasChanged('status')) {
+                app(ChannelStockNotifier::class)->productsChanged($outbound->items()->pluck('product_id')->filter()->map(fn ($id) => (int) $id)->all());
+            }
+        });
+        Outbound::deleting(fn (Outbound $outbound) => app(ChannelStockNotifier::class)->productsChanged(
+            $outbound->items()->pluck('product_id')->filter()->map(fn ($id) => (int) $id)->all(),
+        ));
         Product::deleting(fn (Product $product) => StockApiSyncService::markDeleted($product));
     }
 
@@ -117,6 +142,12 @@ class AppServiceProvider extends ServiceProvider
             // platform; Super Admin sebuah tenant pun tidak lolos di sini.
             if (self::isPlatformAbility($ability)) {
                 return $user->isPlatformAdmin();
+            }
+
+            // Modul berbayar yang tidak termasuk paket klien ini (mis.
+            // Absensi & Karyawan): ditolak untuk siapa pun, Super Admin juga.
+            if (app(ModuleAccess::class)->deniesAbility($user->tenant_id, $ability)) {
+                return false;
             }
 
             if ($user->isSuperAdmin()) {

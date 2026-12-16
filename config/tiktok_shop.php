@@ -5,8 +5,9 @@
  * docs/TIKTOK_SHOP.md.
  *
  * App key, app secret, dan service id milik platform Paketpas (satu app di
- * Partner Center untuk semua klien), jadi hanya dari .env, tidak pernah dari
- * basis data atau repositori. Token per toko milik klien ada di
+ * Partner Center untuk semua klien). Diisi admin platform di Admin Platform ›
+ * Kunci Marketplace (terenkripsi); nilai .env di bawah hanya cadangan.
+ * Baca lewat App\Platform\MarketplaceCredentials, bukan config() langsung. Token per toko milik klien ada di
  * channel_accounts.credentials (terenkripsi).
  *
  * TikTok tidak punya sandbox terpisah: uji memakai toko uji dari Partner

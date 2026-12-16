@@ -23,7 +23,7 @@
                     </div>
                 </x-ui.card>
 
-                <x-ui.card title="Peran Bawaan" subtitle="Hak akses tiap peran diatur di menu Pengguna & Akses.">
+                <x-ui.card title="Peran Bawaan" subtitle="Hak akses tiap peran diatur di Pengaturan › Peran.">
                     <x-ui.field label="Peran" for="role_id" :error="$errors->get('role_id')"
                                 hint="Saat akun login dibuat atau dihubungkan ke karyawan berjabatan ini, perannya otomatis diisi dengan peran ini. Tetap bisa diubah manual untuk pengecualian.">
                         <x-ui.select id="role_id" name="role_id">

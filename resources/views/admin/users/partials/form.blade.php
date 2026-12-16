@@ -38,7 +38,7 @@
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {{-- Main --}}
         <div class="space-y-6 lg:col-span-2">
-            @if ($employees->isNotEmpty() || $currentEmployeeId)
+            @if (($linkEmployees ?? true) && ($employees->isNotEmpty() || $currentEmployeeId))
                 <x-ui.card title="Karyawan" subtitle="Hubungkan akun ini ke data karyawan. Peran akan mengikuti jabatannya.">
                     <x-ui.field label="Karyawan" for="employee_id" :error="$errors->get('employee_id')">
                         <x-ui.select id="employee_id" name="employee_id" x-model="employee" x-on:change="pick()">

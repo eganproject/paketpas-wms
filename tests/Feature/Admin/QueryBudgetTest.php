@@ -55,7 +55,8 @@ class QueryBudgetTest extends TestCase
             'penyesuaian stok' => ['admin.adjustments.index', 15],
             'stok opname' => ['admin.opnames.index', 15],
             'barang rusak' => ['admin.disposals.index', 17],
-            'import resi' => ['admin.imports.index', 16],
+            'riwayat import' => ['admin.imports.batches', 16],
+            'pesanan dari toko' => ['admin.channels.orders.index', 16],
             // +1 retur per resi; +1 sidik jari & +1 angka penanda pengiriman;
             // ~10 hitung ulang batas kirim & stok (hanya saat datanya berubah,
             // dan di sini cache selalu dikosongkan). Jumlahnya tetap, tidak
@@ -67,7 +68,6 @@ class QueryBudgetTest extends TestCase
             'persetujuan' => ['admin.approvals.index', 27], // +1: lonceng retur terlambat
             'pengguna' => ['admin.users.index', 14],
             'role' => ['admin.roles.index', 14],
-            'hak akses' => ['admin.permissions.index', 14],
         ];
     }
 
@@ -75,6 +75,10 @@ class QueryBudgetTest extends TestCase
     public function test_a_list_page_stays_within_its_query_budget(string $route, int $budget): void
     {
         $queries = $this->measure($route);
+
+        // +1 di setiap halaman: setelan modul klien (Absensi & Karyawan) untuk
+        // menu samping, satu baris tenants per request.
+        $budget += 1;
 
         $this->assertLessThanOrEqual(
             $budget,
@@ -95,7 +99,6 @@ class QueryBudgetTest extends TestCase
             'penerimaan retur' => ['admin.returns.index', 'RET-A1'],
             'penyesuaian stok' => ['admin.adjustments.index', 'ADJ-A1'],
             'stok opname' => ['admin.opnames.index', 'OPN-A1'],
-            'import resi' => ['admin.imports.index', 'TRK-A1'],
             'pesanan' => ['admin.orders.index', 'TRK-A1'],
         ];
     }

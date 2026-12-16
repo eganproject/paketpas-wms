@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\Channels\ChannelListingController;
 use App\Http\Controllers\Admin\Channels\ChannelPriceController;
 use App\Http\Controllers\Admin\Channels\ChannelProfitController;
 use App\Http\Controllers\Admin\Channels\ChannelReturnController;
+use App\Http\Controllers\Admin\Channels\ChannelOrderController;
 use App\Http\Controllers\Admin\Channels\ChannelSyncLogController;
 use App\Http\Controllers\Admin\Channels\ShopeeConnectController;
 use App\Http\Controllers\Admin\Channels\TiktokShopConnectController;
@@ -35,6 +36,7 @@ use App\Http\Controllers\Admin\OwnerReportController;
 use App\Http\Controllers\Admin\PackingListController;
 use App\Http\Controllers\Admin\PermissionController;
 use App\Http\Controllers\Admin\Platform\BillingController as PlatformBillingController;
+use App\Http\Controllers\Admin\Platform\MarketplaceCredentialController as PlatformMarketplaceCredentialController;
 use App\Http\Controllers\Admin\Platform\PlanController as PlatformPlanController;
 use App\Http\Controllers\Admin\Platform\TenantController as PlatformTenantController;
 use App\Http\Controllers\Admin\PoDeadlineController;
@@ -280,6 +282,10 @@ Route::middleware('auth')
         Route::post('platform/billing/invoices/{invoice}/void', [PlatformBillingController::class, 'voidInvoice'])->whereNumber('invoice')->name('platform.billing.invoices.void');
         Route::get('platform/billing/invoices/{invoice}/pdf', [PlatformBillingController::class, 'invoicePdf'])->whereNumber('invoice')->name('platform.billing.invoices.pdf');
 
+        Route::get('platform/marketplace-credentials', [PlatformMarketplaceCredentialController::class, 'index'])->name('platform.marketplace-credentials.index');
+        Route::put('platform/marketplace-credentials/{channel}', [PlatformMarketplaceCredentialController::class, 'update'])
+            ->whereIn('channel', ['shopee', 'tiktok_shop'])->name('platform.marketplace-credentials.update');
+
         // Langganan milik klien sendiri
         Route::get('billing', [BillingController::class, 'index'])->name('billing.index');
         Route::get('billing/invoices/{invoice}/pdf', [BillingController::class, 'invoice'])->name('billing.invoices.pdf');
@@ -313,6 +319,10 @@ Route::middleware('auth')
         Route::get('channels/profit/{order}', [ChannelProfitController::class, 'show'])->whereNumber('order')->name('channels.profit.show');
         Route::put('channels/profit/{order}', [ChannelProfitController::class, 'update'])->whereNumber('order')->name('channels.profit.update');
         Route::get('channels/returns', [ChannelReturnController::class, 'index'])->name('channels.returns.index');
+        Route::get('channels/orders', [ChannelOrderController::class, 'index'])->name('channels.orders.index');
+        Route::post('channels/orders/ship', [ChannelOrderController::class, 'shipMany'])->name('channels.orders.ship-many');
+        Route::post('channels/orders/{channelOrder}/ship', [ChannelOrderController::class, 'ship'])->name('channels.orders.ship');
+        Route::get('channels/orders/{channelOrder}/label', [ChannelOrderController::class, 'label'])->name('channels.orders.label');
         Route::post('channels/returns/retry', [ChannelReturnController::class, 'retry'])->name('channels.returns.retry');
         Route::get('channels/logs', [ChannelSyncLogController::class, 'index'])->name('channels.logs.index');
 
@@ -321,34 +331,37 @@ Route::middleware('auth')
         Route::put('stock-api-access/{stockApiAllowedIp}', [StockApiAllowedIpController::class, 'update'])->name('stock-api-access.update');
         Route::delete('stock-api-access/{stockApiAllowedIp}', [StockApiAllowedIpController::class, 'destroy'])->name('stock-api-access.destroy');
 
-        // Absensi karyawan
-        Route::get('attendance/export', [AttendanceController::class, 'export'])->name('attendance.export');
-        Route::get('attendance', [AttendanceController::class, 'index'])->name('attendance.index');
-        Route::get('attendance/employees/{employee}', [AttendanceController::class, 'employee'])->name('attendance.employee');
-        Route::get('attendance/punches/{punch}/selfie', [AttendanceController::class, 'selfie'])->name('attendance.selfie');
-        Route::get('attendance/report/export', [AttendanceReportController::class, 'export'])->name('attendance.report.export');
-        Route::get('attendance/report', [AttendanceReportController::class, 'index'])->name('attendance.report');
-        Route::get('attendance-leaves/{attendance_leave}/attachment', [AttendanceLeaveController::class, 'attachment'])->name('attendance-leaves.attachment');
-        Route::resource('attendance-leaves', AttendanceLeaveController::class)->except('show')
-            ->parameters(['attendance-leaves' => 'attendance_leave']);
-        Route::resource('employees', EmployeeController::class)->except('show');
-        Route::resource('job-positions', JobPositionController::class)->except('show');
-        Route::get('work-shifts', [WorkShiftController::class, 'index'])->name('work-shifts.index');
-        Route::get('work-shifts/create', [WorkShiftController::class, 'create'])->name('work-shifts.create');
-        Route::post('work-shifts', [WorkShiftController::class, 'store'])->name('work-shifts.store');
-        Route::get('work-shifts/{work_shift}/edit', [WorkShiftController::class, 'edit'])->name('work-shifts.edit');
-        Route::put('work-shifts/{work_shift}', [WorkShiftController::class, 'update'])->name('work-shifts.update');
-        Route::delete('work-shifts/{work_shift}', [WorkShiftController::class, 'destroy'])->name('work-shifts.destroy');
-        Route::post('holidays', [WorkShiftController::class, 'storeHoliday'])->name('holidays.store');
-        Route::delete('holidays/{holiday}', [WorkShiftController::class, 'destroyHoliday'])->name('holidays.destroy');
-        Route::get('attendance-settings', [AttendanceSettingController::class, 'index'])->name('attendance-settings.index');
-        Route::put('attendance-settings', [AttendanceSettingController::class, 'update'])->name('attendance-settings.update');
-        Route::post('attendance-settings/locations', [AttendanceSettingController::class, 'storeLocation'])->name('attendance-settings.locations.store');
-        Route::put('attendance-settings/locations/{location}', [AttendanceSettingController::class, 'updateLocation'])->name('attendance-settings.locations.update');
-        Route::delete('attendance-settings/locations/{location}', [AttendanceSettingController::class, 'destroyLocation'])->name('attendance-settings.locations.destroy');
-        Route::post('attendance-settings/devices', [AttendanceSettingController::class, 'storeDevice'])->name('attendance-settings.devices.store');
-        Route::put('attendance-settings/devices/{device}', [AttendanceSettingController::class, 'updateDevice'])->name('attendance-settings.devices.update');
-        Route::delete('attendance-settings/devices/{device}', [AttendanceSettingController::class, 'destroyDevice'])->name('attendance-settings.devices.destroy');
+        // Absensi & Karyawan: modul berbayar, hanya terbuka bila paket
+        // langganan klien menyertakannya (docs/BILLING.md, "Modul per paket").
+        Route::middleware('module:attendance')->group(function () {
+            Route::get('attendance/export', [AttendanceController::class, 'export'])->name('attendance.export');
+            Route::get('attendance', [AttendanceController::class, 'index'])->name('attendance.index');
+            Route::get('attendance/employees/{employee}', [AttendanceController::class, 'employee'])->name('attendance.employee');
+            Route::get('attendance/punches/{punch}/selfie', [AttendanceController::class, 'selfie'])->name('attendance.selfie');
+            Route::get('attendance/report/export', [AttendanceReportController::class, 'export'])->name('attendance.report.export');
+            Route::get('attendance/report', [AttendanceReportController::class, 'index'])->name('attendance.report');
+            Route::get('attendance-leaves/{attendance_leave}/attachment', [AttendanceLeaveController::class, 'attachment'])->name('attendance-leaves.attachment');
+            Route::resource('attendance-leaves', AttendanceLeaveController::class)->except('show')
+                ->parameters(['attendance-leaves' => 'attendance_leave']);
+            Route::resource('employees', EmployeeController::class)->except('show');
+            Route::resource('job-positions', JobPositionController::class)->except('show');
+            Route::get('work-shifts', [WorkShiftController::class, 'index'])->name('work-shifts.index');
+            Route::get('work-shifts/create', [WorkShiftController::class, 'create'])->name('work-shifts.create');
+            Route::post('work-shifts', [WorkShiftController::class, 'store'])->name('work-shifts.store');
+            Route::get('work-shifts/{work_shift}/edit', [WorkShiftController::class, 'edit'])->name('work-shifts.edit');
+            Route::put('work-shifts/{work_shift}', [WorkShiftController::class, 'update'])->name('work-shifts.update');
+            Route::delete('work-shifts/{work_shift}', [WorkShiftController::class, 'destroy'])->name('work-shifts.destroy');
+            Route::post('holidays', [WorkShiftController::class, 'storeHoliday'])->name('holidays.store');
+            Route::delete('holidays/{holiday}', [WorkShiftController::class, 'destroyHoliday'])->name('holidays.destroy');
+            Route::get('attendance-settings', [AttendanceSettingController::class, 'index'])->name('attendance-settings.index');
+            Route::put('attendance-settings', [AttendanceSettingController::class, 'update'])->name('attendance-settings.update');
+            Route::post('attendance-settings/locations', [AttendanceSettingController::class, 'storeLocation'])->name('attendance-settings.locations.store');
+            Route::put('attendance-settings/locations/{location}', [AttendanceSettingController::class, 'updateLocation'])->name('attendance-settings.locations.update');
+            Route::delete('attendance-settings/locations/{location}', [AttendanceSettingController::class, 'destroyLocation'])->name('attendance-settings.locations.destroy');
+            Route::post('attendance-settings/devices', [AttendanceSettingController::class, 'storeDevice'])->name('attendance-settings.devices.store');
+            Route::put('attendance-settings/devices/{device}', [AttendanceSettingController::class, 'updateDevice'])->name('attendance-settings.devices.update');
+            Route::delete('attendance-settings/devices/{device}', [AttendanceSettingController::class, 'destroyDevice'])->name('attendance-settings.devices.destroy');
+        });
 
         Route::resource('users', UserController::class);
         Route::resource('roles', RoleController::class)->except('show');

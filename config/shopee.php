@@ -4,8 +4,9 @@
  * Shopee Open Platform (API v2), driver tahap 3. Lihat docs/SHOPEE.md.
  *
  * Partner ID & partner key milik platform Paketpas (satu app partner untuk
- * semua klien), jadi hanya dari .env, tidak pernah dari basis data atau
- * repositori. Token per toko milik klien ada di channel_accounts.credentials
+ * semua klien). Diisi admin platform di Admin Platform › Kunci Marketplace
+ * (terenkripsi di platform_settings); nilai .env di bawah hanya cadangan.
+ * Baca lewat App\Platform\MarketplaceCredentials, bukan config() langsung. Token per toko milik klien ada di channel_accounts.credentials
  * (terenkripsi).
  */
 return [

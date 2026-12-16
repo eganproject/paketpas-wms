@@ -9,6 +9,7 @@ use App\Channels\Exceptions\ChannelRateLimited;
 use App\Channels\Shopee\Exceptions\ShopeeRequestRejected;
 use App\Channels\Shopee\Exceptions\ShopeeTemporaryError;
 use App\Channels\Shopee\Exceptions\ShopeeTokenRejected;
+use App\Platform\MarketplaceCredentials;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
@@ -40,16 +41,23 @@ class ShopeeClient
 
     public const TEMPORARY_ERRORS = ['error_server', 'error_inner', 'error_network', 'error_system', 'error_timeout'];
 
+    public const NOT_CONFIGURED = 'Kunci aplikasi Shopee (Partner ID & Partner Key) belum diisi. Admin platform mengisinya di Admin Platform › Kunci Marketplace.';
+
+    public function credentials(): MarketplaceCredentials
+    {
+        return app(MarketplaceCredentials::class);
+    }
+
     public function environment(): string
     {
-        $environment = (string) config('shopee.environment', 'live');
+        $environment = $this->credentials()->string('shopee.environment') ?: 'live';
 
         return in_array($environment, ['live', 'sandbox'], true) ? $environment : 'live';
     }
 
     public function isConfigured(): bool
     {
-        return filled(config('shopee.partner_id')) && filled(config('shopee.partner_key'));
+        return $this->credentials()->isComplete('shopee');
     }
 
     public function host(): string
@@ -61,7 +69,7 @@ class ShopeeClient
     {
         $this->ensureConfigured();
 
-        return (int) config('shopee.partner_id');
+        return (int) $this->credentials()->string('shopee.partner_id');
     }
 
     public function sign(string $path, int $timestamp, ?string $accessToken = null, ?string $shopId = null): string
@@ -71,7 +79,7 @@ class ShopeeClient
         return hash_hmac(
             'sha256',
             $this->partnerId().$path.$timestamp.($accessToken ?? '').($shopId ?? ''),
-            (string) config('shopee.partner_key'),
+            $this->credentials()->string('shopee.partner_key'),
         );
     }
 
@@ -261,7 +269,7 @@ class ShopeeClient
     private function ensureConfigured(): void
     {
         if (! $this->isConfigured()) {
-            throw new ChannelPermanentError('SHOPEE_PARTNER_ID dan SHOPEE_PARTNER_KEY belum diisi di .env server.');
+            throw new ChannelPermanentError(self::NOT_CONFIGURED);
         }
     }
 }

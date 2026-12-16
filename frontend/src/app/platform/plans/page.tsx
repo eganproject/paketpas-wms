@@ -2,7 +2,7 @@
 
 import { useSession } from "@/components/session";
 import { Icons } from "@/components/icons";
-import { rupiah, type PlanData } from "@/components/billing/shared";
+import { planModuleLabels, rupiah, type PlanData } from "@/components/billing/shared";
 import { LIMIT_FIELDS, PlanForm } from "@/components/platform/plan-form";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -92,6 +92,11 @@ export default function PlatformPlansPage() {
                         <dd className="font-medium text-ink">{plan.sort_order}</dd>
                       </div>
                     </dl>
+                    <p className="mt-3 text-xs text-stone-600" data-plan-module-summary>
+                      {planModuleLabels(plan, session?.modules).length > 0
+                        ? `Termasuk ${planModuleLabels(plan, session?.modules).join(", ")}`
+                        : "Tanpa modul tambahan"}
+                    </p>
                     {plan.description ? <p className="mt-3 line-clamp-2 text-xs text-stone-500">{plan.description}</p> : null}
                   </button>
                 </li>

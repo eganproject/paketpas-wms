@@ -1,14 +1,16 @@
 <x-app-layout title="Detail Import">
     <x-ui.page-header :title="$import->filename" :subtitle="'Diimport '.$import->created_at->translatedFormat('d F Y H:i').' oleh '.($import->user?->name ?? 'sistem')"
-                      :back="route('admin.imports.batches')">
+                      :back="config('channels.import_enabled') ? route('admin.imports.batches') : route('admin.orders.index')">
         <x-slot name="actions">
             @if ($import->failed_row_count > 0)
                 <x-ui.button :href="route('admin.imports.failures', $import)" variant="secondary" icon="download">Unduh Gagal Import</x-ui.button>
             @endif
             <x-ui.button :href="route('admin.orders.packing', ['import' => $import->id])" variant="secondary" icon="list">Packing List</x-ui.button>
-            @can('imports.create')
-                <x-ui.button :href="route('admin.imports.create')" variant="secondary" icon="plus">Import Lagi</x-ui.button>
-            @endcan
+            @if (config('channels.import_enabled'))
+                @can('imports.create')
+                    <x-ui.button :href="route('admin.imports.create')" variant="secondary" icon="plus">Import Lagi</x-ui.button>
+                @endcan
+            @endif
             @can('imports.delete')
                 <x-ui.confirm-delete :action="route('admin.imports.destroy', $import)"
                                      title="Hapus data import ini?"

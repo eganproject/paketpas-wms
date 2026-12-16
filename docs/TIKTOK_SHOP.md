@@ -10,7 +10,14 @@ ada panggilan ke TikTok asli dan tidak ada kunci asli di repositori.
 
 ## Yang perlu disiapkan di server
 
-1. `.env` (jangan di-commit):
+1. Kunci app partner: masuk sebagai admin platform, buka **Admin Platform ›
+   Kunci Marketplace**, isi App Key, App Secret, dan Service ID. Tersimpan
+   terenkripsi (`APP_KEY`), App Secret tidak pernah ditampilkan ulang, tiap
+   perubahan tercatat. App Secret dipakai juga untuk memeriksa tanda tangan
+   webhook. Halaman itu menampilkan redirect URL dan webhook URL untuk
+   Partner Center.
+
+   Cadangan bila kolom di halaman kosong: `.env` (jangan di-commit):
 
    ```
    TIKTOK_SHOP_APP_KEY=...
@@ -35,7 +42,9 @@ ada panggilan ke TikTok asli dan tidak ada kunci asli di repositori.
 
 4. Hubungkan toko: menu Toko Marketplace → **Hubungkan toko TikTok Shop**.
    Satu otorisasi TikTok bisa mencakup beberapa toko; semuanya masuk ke klien
-   yang sedang login. Toko yang sudah milik klien lain ditolak.
+   yang sedang login. Toko yang sudah milik klien lain ditolak. Selama App
+   Key/Secret belum ada, halaman itu menjelaskan apa yang kurang; galat
+   otorisasi kembali ke Toko Marketplace dengan pesan yang tetap tampil.
 
 5. Setelah listing dipetakan, nyalakan `CHANNEL_SYNC_ENABLED=true`. Kirim
    stok per toko tetap mati sampai saklarnya dinyalakan di halaman toko.

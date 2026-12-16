@@ -113,7 +113,7 @@ class MarketplaceIntakeTest extends TestCase
         $this->actingAs($this->admin)
             ->postJson(route('admin.outbounds.marketplace.store'), ['code' => 'TIDAKADA'])
             ->assertStatus(422)
-            ->assertJsonPath('errors.code.0', 'Resi tidak ditemukan di data import. Import dulu berkas pesanan dari TikTok Shop atau Shopee, atau buat dokumen manual.');
+            ->assertJsonPath('errors.code.0', 'Resi tidak ditemukan. Pesanan Shopee/TikTok muncul setelah resinya terbit dan SKU-nya dipetakan; untuk Penjualan Manual scan nomor dokumennya (OUT-...).');
 
         $this->assertDatabaseCount('outbounds', 0);
     }
@@ -450,13 +450,48 @@ class MarketplaceIntakeTest extends TestCase
             ->assertJsonPath('errors.code.0', "Resi ini sudah diproses pada dokumen {$outbound->code}.");
     }
 
-    public function test_the_standalone_scan_page_still_works_for_a_saved_draft(): void
+    public function test_continuing_a_saved_draft_opens_the_qc_station_at_its_resi(): void
     {
         $this->giveStock(5);
         $this->importOrder('SPXID111', [['FLT-OLI-STD', 2]]);
         $this->actingAs($this->admin)->postJson(route('admin.outbounds.marketplace.store'), ['code' => 'SPXID111']);
 
         $outbound = Outbound::where('tracking_number', 'SPXID111')->firstOrFail();
+
+        // Satu layar untuk QC: "Lanjutkan Scan" membuka QC Kemas di resinya.
+        $this->actingAs($this->admin)->get(route('admin.outbounds.scan', $outbound))
+            ->assertRedirect(route('admin.outbounds.marketplace', ['outbound' => $outbound->id]));
+
+        // Resinya sudah pernah discan, jadi stasiun langsung membukanya.
+        $this->actingAs($this->admin)->get(route('admin.outbounds.marketplace', ['outbound' => $outbound->id]))
+            ->assertOk()
+            ->assertSee("resume: 'SPXID111'", false);
+    }
+
+    public function test_a_draft_whose_resi_was_never_scanned_asks_for_the_label(): void
+    {
+        $this->giveStock(5);
+        $this->importOrder('SPXID111', [['FLT-OLI-STD', 2]]);
+        $this->actingAs($this->admin)->postJson(route('admin.outbounds.marketplace.store'), ['code' => 'SPXID111']);
+
+        $outbound = Outbound::where('tracking_number', 'SPXID111')->firstOrFail();
+        $outbound->update(['resi_verified_at' => null]);
+
+        $this->actingAs($this->admin)->get(route('admin.outbounds.marketplace', ['outbound' => $outbound->id]))
+            ->assertOk()
+            ->assertSee('resume: null', false)
+            ->assertSee('Melanjutkan resi');
+    }
+
+    public function test_a_manual_marketplace_document_keeps_its_own_scan_page(): void
+    {
+        $this->giveStock(5);
+        $this->importOrder('SPXID111', [['FLT-OLI-STD', 2]]);
+        $this->actingAs($this->admin)->postJson(route('admin.outbounds.marketplace.store'), ['code' => 'SPXID111']);
+
+        // Dokumen tanpa data import tidak bisa dicari stasiun lewat resinya.
+        $outbound = Outbound::where('tracking_number', 'SPXID111')->firstOrFail();
+        $outbound->update(['shipment_order_id' => null]);
 
         $this->actingAs($this->admin)->get(route('admin.outbounds.scan', $outbound))
             ->assertOk()

@@ -115,31 +115,6 @@ class SummaryCardTest extends TestCase
         );
     }
 
-    /* --------------------------------------------------- data import ---- */
-
-    public function test_the_import_cards_follow_the_filter(): void
-    {
-        $this->makeOrder('SPXID111', Carbon::today(), 'SPX');
-        $this->makeOrder('JNE111', Carbon::today(), 'JNE');
-
-        $summary = $this->summary('admin.imports.index', ['courier' => 'SPX']);
-
-        $this->assertSame(1, $summary['orders']);
-        $this->assertSame(1, $summary['items'], 'Baris barang ikut menyempit bersama pesanannya.');
-
-        // Jumlah berkas menghitung unggahan, bukan pesanan, jadi tetap apa adanya.
-        $this->assertSame(2, $summary['batches']);
-    }
-
-    public function test_the_import_cards_follow_the_date_filter(): void
-    {
-        $this->makeOrder('SPXID111', Carbon::today());
-        $this->makeOrder('SPXID222', Carbon::today()->subMonth());
-
-        $this->assertSame(1, $this->summary('admin.imports.index')['orders']);
-        $this->assertSame(2, $this->summary('admin.imports.index', ['range' => DateRange::ALL])['orders']);
-    }
-
     /* --------------------------------------------------- helpers --------- */
 
     /**

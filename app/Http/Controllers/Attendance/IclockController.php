@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Attendance;
 
+use App\Billing\ModuleAccess;
 use App\Http\Controllers\Controller;
 use App\Models\AttendanceDevice;
 use App\Services\Attendance\MachinePunchIngestion;
@@ -81,6 +82,13 @@ class IclockController extends Controller
             ->first();
 
         abort_if(! $device, 401, 'Mesin tidak dikenal atau nonaktif.');
+
+        // Paket klien tanpa modul Absensi & Karyawan: tolak seperti mesin tak dikenal.
+        abort_unless(
+            app(ModuleAccess::class)->enabled((int) $device->tenant_id, ModuleAccess::ATTENDANCE),
+            401,
+            'Mesin tidak dikenal atau nonaktif.',
+        );
 
         $device->forceFill(['last_seen_at' => now(), 'last_ip' => $request->ip()])->saveQuietly();
 

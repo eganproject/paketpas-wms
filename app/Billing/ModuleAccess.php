@@ -1,0 +1,181 @@
+<?php
+
+namespace App\Billing;
+
+use App\Models\Tenant;
+
+/**
+ * Modul berbayar yang dibuka lewat paket langganan (lihat docs/BILLING.md,
+ * bagian "Modul per paket").
+ *
+ * Urutan penentuan apakah satu modul terbuka untuk satu tenant:
+ *  1. Setelan manual admin platform di halaman Klien
+ *     (tenants.module_overrides): "selalu aktif" atau "selalu mati".
+ *  2. Tenant tanpa langganan (mis. tenant 1, data lama): terbuka, sama
+ *     seperti tenant tanpa langganan tidak dibatasi paket.
+ *  3. Selain itu: terbuka hanya bila paket langganannya menyertakan modul
+ *     itu (plans.modules).
+ *
+ * Gagal-tertutup: tanpa tenant, tenant tak dikenal, langganan tanpa paket,
+ * atau kode modul tak dikenal berarti tertutup. Menutup modul tidak pernah
+ * menghapus data; begitu dibuka lagi semuanya kembali seperti semula.
+ */
+class ModuleAccess
+{
+    public const ATTENDANCE = 'attendance';
+
+    /**
+     * Modul yang bisa dijual terpisah.
+     *
+     * 'abilities': awalan hak akses (permission) milik modul. Bila modul
+     * tertutup, semua hak akses berawalan ini ditolak untuk siapa pun,
+     * termasuk Super Admin, jadi menu, tombol, dan halaman ikut hilang.
+     */
+    public const MODULES = [
+        self::ATTENDANCE => [
+            'label' => 'Absensi & Karyawan',
+            'description' => 'Kehadiran, izin/cuti, rekap, data karyawan, jabatan, jam kerja, lokasi & mesin absen, absen dari HP.',
+            'abilities' => ['attendance.', 'leaves.', 'attendance-settings.', 'employees.', 'work-shifts.'],
+        ],
+    ];
+
+    public const OVERRIDE_PLAN = 'plan';
+
+    public const OVERRIDE_ON = 'on';
+
+    public const OVERRIDE_OFF = 'off';
+
+    public const OVERRIDE_LABELS = [
+        self::OVERRIDE_PLAN => 'Ikut paket',
+        self::OVERRIDE_ON => 'Selalu aktif',
+        self::OVERRIDE_OFF => 'Selalu mati',
+    ];
+
+    /** Kunci atribut request tempat setelan manual per tenant diingat. */
+    private const MEMO = 'module_access.overrides';
+
+    public function __construct(private readonly BillingState $billing) {}
+
+    public static function label(string $module): string
+    {
+        return self::MODULES[$module]['label'] ?? $module;
+    }
+
+    /** @return list<string> */
+    public static function codes(): array
+    {
+        return array_keys(self::MODULES);
+    }
+
+    /**
+     * Daftar modul untuk tampilan (tanpa awalan hak akses).
+     *
+     * @return list<array{code: string, label: string, description: string}>
+     */
+    public static function catalog(): array
+    {
+        return collect(self::MODULES)
+            ->map(fn (array $module, string $code) => [
+                'code' => $code,
+                'label' => $module['label'],
+                'description' => $module['description'],
+            ])
+            ->values()
+            ->all();
+    }
+
+    public function enabled(?int $tenantId, string $module): bool
+    {
+        if ($tenantId === null || ! isset(self::MODULES[$module])) {
+            return false;
+        }
+
+        $overrides = $this->overrides($tenantId);
+
+        if ($overrides === null) {
+            // Tenant tidak ada (atau sudah dihapus): tertutup.
+            return false;
+        }
+
+        if (array_key_exists($module, $overrides)) {
+            return $overrides[$module];
+        }
+
+        $subscription = $this->billing->subscription($tenantId);
+
+        if ($subscription === null) {
+            return true;
+        }
+
+        return (bool) $subscription->plan?->includesModule($module);
+    }
+
+    /** Dari mana keputusan untuk tenant ini datang, untuk halaman admin. */
+    public function source(?int $tenantId, string $module): string
+    {
+        $overrides = $tenantId === null ? null : $this->overrides($tenantId);
+
+        if ($overrides !== null && array_key_exists($module, $overrides)) {
+            return $overrides[$module] ? self::OVERRIDE_ON : self::OVERRIDE_OFF;
+        }
+
+        return self::OVERRIDE_PLAN;
+    }
+
+    /** Modul pemilik hak akses ini, atau null bila bukan hak akses modul. */
+    public static function moduleForAbility(string $ability): ?string
+    {
+        foreach (self::MODULES as $code => $module) {
+            foreach ($module['abilities'] as $prefix) {
+                if (str_starts_with($ability, $prefix)) {
+                    return $code;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /** Hak akses ini milik modul yang tertutup untuk tenant tersebut. */
+    public function deniesAbility(?int $tenantId, string $ability): bool
+    {
+        $module = self::moduleForAbility($ability);
+
+        return $module !== null && ! $this->enabled($tenantId, $module);
+    }
+
+    public function forget(?int $tenantId = null): void
+    {
+        $attributes = request()->attributes;
+        $memo = $attributes->get(self::MEMO, []);
+
+        if ($tenantId === null) {
+            $memo = [];
+        } else {
+            unset($memo[$tenantId]);
+        }
+
+        $attributes->set(self::MEMO, $memo);
+    }
+
+    /**
+     * Setelan manual tenant, dibaca sekali per request (atau per perintah
+     * konsol). Sengaja tidak diingat lintas request, supaya perubahan dari
+     * proses lain langsung berlaku.
+     *
+     * @return array<string, bool>|null null bila tenant tidak ada
+     */
+    private function overrides(int $tenantId): ?array
+    {
+        $attributes = request()->attributes;
+        $memo = $attributes->get(self::MEMO, []);
+
+        if (! array_key_exists($tenantId, $memo)) {
+            $tenant = Tenant::query()->find($tenantId, ['id', 'module_overrides']);
+            $memo[$tenantId] = $tenant === null ? false : $tenant->moduleOverrides();
+            $attributes->set(self::MEMO, $memo);
+        }
+
+        return $memo[$tenantId] === false ? null : $memo[$tenantId];
+    }
+}

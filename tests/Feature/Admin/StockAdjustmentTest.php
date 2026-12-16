@@ -74,7 +74,7 @@ class StockAdjustmentTest extends TestCase
 
         $this->actingAs($this->admin)->post(route('admin.adjustments.store'), [
             'date' => now()->format('Y-m-d'),
-            'reason' => 'Stok opname',
+            'reason' => 'Koreksi salah input',
             'items' => [['product_id' => $this->filter->id, 'actual_quantity' => 18]],
         ])->assertSessionHasNoErrors();
 
@@ -92,6 +92,45 @@ class StockAdjustmentTest extends TestCase
             'date' => now()->format('Y-m-d'),
             'items' => [['product_id' => $this->filter->id, 'actual_quantity' => 5]],
         ])->assertSessionHasErrors('reason');
+    }
+
+    public function test_opname_and_damage_are_no_longer_offered_as_reasons(): void
+    {
+        foreach (['Stok opname', 'Barang rusak / kedaluwarsa'] as $reason) {
+            $this->actingAs($this->admin)->post(route('admin.adjustments.store'), [
+                'date' => now()->format('Y-m-d'),
+                'reason' => $reason,
+                'items' => [['product_id' => $this->filter->id, 'actual_quantity' => 5]],
+            ])->assertSessionHasErrors('reason');
+        }
+
+        $this->actingAs($this->admin)->get(route('admin.adjustments.create'))
+            ->assertOk()
+            ->assertDontSee('value="Stok opname"', false);
+    }
+
+    public function test_an_old_document_keeps_its_old_reason(): void
+    {
+        // Dokumen lama tercatat "Stok opname"; alasannya tetap terbaca dan
+        // tetap bisa disimpan saat dokumennya disunting.
+        $adjustment = $this->makeAdjustment([[$this->filter, 10, 8]]);
+
+        $this->actingAs($this->admin)->get(route('admin.adjustments.edit', $adjustment))
+            ->assertOk()
+            ->assertSee('Stok opname');
+
+        $this->actingAs($this->admin)->put(route('admin.adjustments.update', $adjustment), [
+            'date' => now()->format('Y-m-d'),
+            'reason' => 'Stok opname',
+            'items' => [['product_id' => $this->filter->id, 'actual_quantity' => 7]],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame('Stok opname', $adjustment->refresh()->reason);
+
+        // Saringan daftar tetap bisa mencari alasan lama.
+        $this->actingAs($this->admin)->get(route('admin.adjustments.index', ['reason' => 'Stok opname']))
+            ->assertOk()
+            ->assertSee($adjustment->code);
     }
 
     public function test_a_negative_count_is_rejected(): void

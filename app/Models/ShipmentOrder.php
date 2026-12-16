@@ -13,7 +13,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Satu pesanan hasil import TikTok, dikenali dari nomor resinya.
+ * Satu pesanan gudang, dikenali dari nomor resinya. Berasal dari pesanan
+ * toko yang ditarik lewat API (channelOrder) atau, untuk data lama, dari
+ * berkas Import Resi (import). Lihat docs/FULFILLMENT.md.
  */
 class ShipmentOrder extends Model
 {
@@ -97,6 +99,12 @@ class ShipmentOrder extends Model
     public function items(): HasMany
     {
         return $this->hasMany(ShipmentOrderItem::class);
+    }
+
+    /** Pesanan toko asalnya, bila pesanan ini datang dari Shopee/TikTok lewat API. */
+    public function channelOrder(): HasOne
+    {
+        return $this->hasOne(ChannelOrder::class);
     }
 
     public function outbounds(): HasMany

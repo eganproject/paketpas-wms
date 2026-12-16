@@ -61,8 +61,10 @@ class ChannelSyncTest extends TestCase
         $this->assertSame([$a->id, $b->id, null], $order->items->pluck('product_id')->all());
         $this->assertStringContainsString('TIDAK-ADA', $order->sync_error);
 
-        $run = ChannelSyncRun::latest('id')->first();
+        $run = ChannelSyncRun::where('operation', 'orders_pull')->latest('id')->first();
         $this->assertSame(['orders_pull', 'success', 1], [$run->operation, $run->status, $run->items_count]);
+        // Pesanan baru menahan stok: toko langsung dikirimi angka barunya.
+        $this->assertTrue(ChannelSyncRun::where('operation', 'stock_push')->exists());
         $this->assertNotNull($this->account->refresh()->orders_synced_until);
         $this->assertNotNull($this->account->last_order_poll_at);
     }

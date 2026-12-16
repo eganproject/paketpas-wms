@@ -7,6 +7,7 @@ use App\Models\ChannelAccount;
 use App\Models\ChannelListing;
 use App\Models\ChannelReturn;
 use App\Models\ChannelSyncRun;
+use App\Platform\MarketplaceCredentials;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -51,6 +52,10 @@ class ChannelAccountController extends Controller implements HasMiddleware
             'accounts' => $accounts,
             'lastRuns' => $lastRuns,
             'syncEnabled' => (bool) config('channels.sync_enabled'),
+            'missingCredentials' => [
+                'shopee' => app(MarketplaceCredentials::class)->missing('shopee'),
+                'tiktok_shop' => app(MarketplaceCredentials::class)->missing('tiktok_shop'),
+            ],
         ]);
     }
 

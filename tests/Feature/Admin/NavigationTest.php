@@ -42,7 +42,7 @@ class NavigationTest extends TestCase
         }
 
         // Menu samping dibuat pendek: halaman berkaitan menjadi tab.
-        foreach (['Beranda', 'Persetujuan', 'Pesanan', 'Pre Order', 'Stasiun Gudang', 'Penerimaan',
+        foreach (['Beranda', 'Persetujuan', 'Pesanan', 'Pre Order', 'Stasiun Gudang', 'Barang Masuk', 'Retur',
             'Penjualan Manual', 'Koreksi Stok', 'Barang', 'Pemasok', 'Kehadiran', 'Karyawan',
             'Laporan Stok', 'Laporan Penjualan', 'Pengguna &amp; Akses', 'Akses API Stok', 'Langganan',
             'Klien', 'Tagihan Klien', 'Paket Langganan', 'Aplikasi Android'] as $entry) {
@@ -62,7 +62,7 @@ class NavigationTest extends TestCase
         $platform = collect($this->sectionsFor($this->admin))->firstWhere('key', 'platform');
         $settings = collect($this->sectionsFor($this->admin))->firstWhere('key', 'settings');
 
-        $this->assertSame(['Klien', 'Tagihan Klien', 'Paket Langganan', 'Aplikasi Android'],
+        $this->assertSame(['Klien', 'Tagihan Klien', 'Paket Langganan', 'Kunci Marketplace', 'Aplikasi Android'],
             collect($platform['items'])->pluck('label')->all());
         // Pengaturan klien tidak lagi bercampur dengan halaman platform.
         $this->assertNotContains('Klien', collect($settings['items'])->pluck('label')->all());
@@ -174,25 +174,41 @@ class NavigationTest extends TestCase
 
     public function test_detail_and_standalone_pages_show_no_tab_bar(): void
     {
-        foreach ([route('admin.products.index'), route('admin.suppliers.index'), route('admin.imports.create')] as $url) {
+        foreach ([route('admin.products.index'), route('admin.suppliers.index'), route('admin.imports.create'), route('admin.inbounds.index')] as $url) {
             $this->actingAs($this->admin)->get($url)->assertOk()->assertDontSee('data-page-tabs', false);
         }
     }
 
     public function test_every_tab_page_renders_its_tab_bar(): void
     {
-        foreach (['orders.index', 'orders.packing', 'imports.index', 'orders.deadlines', 'po-periods.index',
-            'outbounds.marketplace', 'outbounds.handover', 'returns.marketplace', 'inbounds.index', 'returns.index',
+        foreach (['orders.index', 'orders.packing', 'channels.orders.index', 'imports.batches', 'orders.deadlines', 'po-periods.index',
+            'outbounds.marketplace', 'outbounds.handover', 'returns.marketplace', 'returns.index',
             'opnames.index', 'adjustments.index', 'disposals.index', 'attendance.index', 'attendance-leaves.index',
             'attendance.report', 'employees.index', 'work-shifts.index', 'attendance-settings.index',
             'reports.stock', 'movements.index', 'reports.restock', 'reports.owner', 'imports.daily', 'imports.couriers',
-            'users.index', 'roles.index', 'permissions.index'] as $route) {
+            'users.index', 'roles.index', 'channels.returns.index'] as $route) {
             $html = $this->actingAs($this->admin)->get(route('admin.'.$route))->assertOk()->getContent();
 
             $this->assertStringContainsString('data-page-tabs', $html, $route);
             $this->assertMatchesRegularExpression(
                 '/href="'.preg_quote(route('admin.'.$route), '/').'"[^>]*aria-current="page"/', $this->tabs($html), $route);
         }
+    }
+
+    public function test_the_three_return_pages_share_one_menu(): void
+    {
+        foreach (['returns.marketplace', 'returns.index', 'channels.returns.index'] as $route) {
+            $tabs = $this->tabs($this->actingAs($this->admin)->get(route('admin.'.$route))->assertOk()->getContent());
+
+            foreach (['Stasiun Retur', 'Dokumen Retur', 'Retur dari Toko'] as $label) {
+                $this->assertStringContainsString($label, $tabs, $route);
+            }
+        }
+
+        // Halaman Hak Akses tersendiri sudah tidak ada; hak akses diatur di Peran.
+        $sidebar = preg_replace('/>\s+/', '>', $this->sidebar());
+        $this->assertStringNotContainsString('>Hak Akses', $sidebar);
+        $this->assertStringNotContainsString('>Retur Toko', $sidebar);
     }
 
     public function test_the_command_palette_still_finds_pages_inside_tabs(): void
