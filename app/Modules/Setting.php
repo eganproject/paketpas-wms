@@ -43,6 +43,9 @@ final class Setting
 
     private int $maxLength = 255;
 
+    /** @var array<int, mixed> aturan validasi tambahan */
+    private array $extraRules = [];
+
     /** @param  array<string, string>  $options */
     private function __construct(
         public readonly string $key,
@@ -109,6 +112,18 @@ final class Setting
     public function max(float|int $max): self
     {
         $this->max = (float) $max;
+
+        return $this;
+    }
+
+    /**
+     * Aturan validasi Laravel tambahan, mis. memeriksa daftar email.
+     *
+     * @param  array<int, mixed>  $rules
+     */
+    public function validateWith(array $rules): self
+    {
+        $this->extraRules = [...$this->extraRules, ...$rules];
 
         return $this;
     }
@@ -222,7 +237,7 @@ final class Setting
             }
         }
 
-        return array_merge(['nullable'], $rules);
+        return array_merge(['nullable'], $rules, $this->extraRules);
     }
 
     /** @return array<string, mixed> */

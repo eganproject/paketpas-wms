@@ -37,3 +37,7 @@ if (config('billing.scheduler_enabled')) {
 // langganan): dokumen selama tertutup ikut dijurnal. Ringan bila tidak ada
 // yang berubah (satu baca setelan per klien).
 Schedule::command('accounting:catch-up')->everyFiveMinutes()->withoutOverlapping(60)->onOneServer()->name('accounting-catch-up');
+
+// Otomatisasi opsional per klien (restock, perencanaan produksi, laporan
+// harian, pengingat batas kirim). Semua bawaan mati; lihat docs/OTOMATISASI.md.
+Schedule::command('automation:run')->everyTenMinutes()->withoutOverlapping(30)->onOneServer()->name('automation-run');

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Automation\ShipSlaNotifier;
 use App\Http\Controllers\Controller;
 use App\Models\Inbound;
 use App\Models\Outbound;
@@ -85,6 +86,7 @@ class DashboardController extends Controller implements HasMiddleware
             'lowStockProducts' => Product::lowStock()->where('is_active', true)->orderBy('stock')->take(6)->get(),
             'movements' => StockMovement::with('product')->latest('id')->take(8)->get(),
             'couriers' => $this->ordersPerCourier($range),
+            'sla' => $this->shipSla($request),
             'pendingOutbounds' => Outbound::with('items')
                 ->where('status', Outbound::STATUS_DRAFT)
                 ->notCancelled()
@@ -92,6 +94,44 @@ class DashboardController extends Controller implements HasMiddleware
                 ->take(5)
                 ->get(),
         ]);
+    }
+
+    /**
+     * Pengingat batas kirim (Otomatisasi: Pengingat Batas Kirim): resi
+     * terbuka yang batasnya tinggal N jam atau sudah lewat. Null bila
+     * otomatisasinya mati atau pengguna tidak melihat pesanan.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function shipSla(Request $request): ?array
+    {
+        if (module_setting(\App\Modules\Definitions\ShipSla::ENABLED) !== true || ! $request->user()->can('imports.view')) {
+            return null;
+        }
+
+        $hours = ShipSlaNotifier::warnHours();
+        $multi = \App\Models\Warehouse::isMulti();
+
+        return [
+            'hours' => $hours,
+            'count' => ShipSlaNotifier::due($hours)->count(),
+            'overdue' => ShipSlaNotifier::due($hours)->where('shipment_orders.ship_by', '<', now())->count(),
+            'orders' => ShipSlaNotifier::due($hours)
+                ->with('warehouse:id,name')
+                ->orderBy('shipment_orders.ship_by')
+                ->limit(8)
+                ->get(['shipment_orders.id', 'shipment_orders.tracking_number', 'shipment_orders.order_number',
+                    'shipment_orders.marketplace', 'shipment_orders.store_name', 'shipment_orders.ship_by', 'shipment_orders.warehouse_id'])
+                ->map(fn (ShipmentOrder $order) => [
+                    'id' => $order->id,
+                    'tracking_number' => $order->tracking_number,
+                    'order_number' => $order->order_number,
+                    'store' => trim(($order->marketplace ?? '').' '.($order->store_name ?? '')),
+                    'warehouse' => $multi ? $order->warehouse?->name : null,
+                    'ship_by' => $order->ship_by,
+                    'overdue' => $order->ship_by->isPast(),
+                ])->all(),
+        ];
     }
 
     /**

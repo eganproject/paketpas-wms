@@ -104,3 +104,6 @@ bila prasyaratnya tidak ada (Super Admin selalu lolos). Modul baru boleh menamba
 | `returns.require_reason` | Retur wajib alasan (dokumen & stasiun) | tidak |
 | `disposals.supplier_return_alert_days` | Retur pemasok dianggap terlambat (hari) | 14 |
 | `attendance.*` | Selfie, luar radius, metode absen bawaan | — |
+| `auto_restock.*`, `production_planning.*`, `daily_report.*`, `ship_sla.*` | Otomatisasi opsional, lihat docs/OTOMATISASI.md | mati |
+
+Setelan teks boleh diberi aturan validasi tambahan: `Setting::text(...)->validateWith([EmailList::rule()])`.

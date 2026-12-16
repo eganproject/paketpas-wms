@@ -10,6 +10,8 @@ import { DataTable } from "@/components/ui/data-table";
 import { Field } from "@/components/ui/field";
 import { DateInput } from "@/components/ui/input";
 import { ItemPicker } from "@/components/manufacturing/item-picker";
+import { Badge } from "@/components/ui/badge";
+import { originLabel } from "@/components/manufacturing/po-share";
 import { ActionButton, NumberInput, PageShell, StatusBadge, TotalRow, formatQty, num } from "@/components/manufacturing/kit";
 import type { MaterialOption, ProductionMaterialRow, ProductionOrderRow, ProductionOutputRow } from "@/components/manufacturing/types";
 import { useAdminAction } from "@/hooks/use-admin-action";
@@ -112,6 +114,7 @@ export default function ProductionDetailPage() {
         d ? (
           <span className="inline-flex flex-wrap items-center gap-2">
             <span className="font-mono">{d.order.code}</span> <StatusBadge status={d.order.status} label={d.order.status_label} />
+            {originLabel(d.order.origin) ? <Badge tone="purple">{originLabel(d.order.origin)}</Badge> : null}
             {d.order.is_late ? <StatusBadge status="cancelled" label="Lewat target" /> : null}
           </span>
         ) : (
