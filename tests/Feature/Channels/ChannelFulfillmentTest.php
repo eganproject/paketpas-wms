@@ -325,6 +325,48 @@ class ChannelFulfillmentTest extends TestCase
     }
 
 
+    public function test_bulk_labels_come_back_in_the_chosen_order_and_are_kept_for_reprints(): void
+    {
+        config(['channels.sync_enabled' => true, 'channels.fulfillment.shipping_enabled' => true]);
+        Storage::fake('local');
+        $this->ingest('ORD-1', tracking: 'SPX1');
+        $this->ingest('ORD-2', tracking: 'SPX2');
+        $this->ingest('ORD-3', tracking: 'SPX3');
+        $this->ingest('ORD-NO-RESI', tracking: null);
+        $this->fake->labels['SHOP-A|ORD-1'] = '%PDF-1';
+        $this->fake->labels['SHOP-A|ORD-2'] = '%PDF-2';
+        // ORD-3: label belum siap di marketplace.
+        $ids = ChannelOrder::query()->orderBy('id')->pluck('id', 'external_order_id');
+        $chosen = [$ids['ORD-2'], $ids['ORD-3'], $ids['ORD-1'], $ids['ORD-NO-RESI']];
+
+        $response = $this->actingAs($this->admin)->postJson(route('admin.channels.orders.labels'), ['ids' => $chosen])->assertOk();
+
+        $this->assertSame(['%PDF-2', '%PDF-1'], array_map('base64_decode', array_column($response->json('files'), 'pdf')));
+        $this->assertSame([$ids['ORD-2'], $ids['ORD-1']], $response->json('printed'));
+        $this->assertSame(['ORD-3'], $response->json('pending'));
+        $this->assertSame(['ORD-NO-RESI'], array_keys($response->json('failed')));
+        $this->assertStringStartsWith('2 label siap dicetak', $response->json('message'));
+        Storage::disk('local')->assertExists('tenants/'.$this->shop->tenant_id.'/channel-labels/'.$ids['ORD-1'].'.pdf');
+
+        // Cetak ulang: dari simpanan, tanpa memanggil marketplace lagi.
+        $calls = $this->fake->callCount('shippingLabel');
+        $this->actingAs($this->admin)->postJson(route('admin.channels.orders.labels'), ['ids' => [$ids['ORD-1'], $ids['ORD-2']]])
+            ->assertOk()
+            ->assertJsonPath('printed', [$ids['ORD-1'], $ids['ORD-2']]);
+        $this->assertSame($calls, $this->fake->callCount('shippingLabel'));
+    }
+
+    public function test_bulk_labels_are_off_with_shipping_and_capped_per_request(): void
+    {
+        $this->ingest('ORD-1', tracking: 'SPX1');
+        $id = ChannelOrder::sole()->id;
+
+        $this->actingAs($this->admin)->postJson(route('admin.channels.orders.labels'), ['ids' => [$id]])->assertNotFound();
+
+        config(['channels.sync_enabled' => true, 'channels.fulfillment.shipping_enabled' => true, 'channels.fulfillment.max_batch' => 1]);
+        $this->actingAs($this->admin)->postJson(route('admin.channels.orders.labels'), ['ids' => [$id, $id]])->assertUnprocessable();
+    }
+
     public function test_rollback_is_refused_while_shop_orders_exist(): void
     {
         $this->ingest('ORD-1', tracking: 'SPX111');
