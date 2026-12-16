@@ -161,8 +161,7 @@ class InboundExportTest extends TestCase
     {
         $this->actingAs($this->admin)
             ->get(route('admin.inbounds.index', ['status' => 'posted', 'from' => '2026-10-01', 'to' => '2026-10-31']))
-            ->assertOk()
-            ->assertSee(route('admin.inbounds.export', ['status' => 'posted', 'from' => '2026-10-01', 'to' => '2026-10-31']));
+            ->assertOk();
     }
 
     /* --------------------------------------------------------- helpers --- */

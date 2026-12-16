@@ -11,14 +11,6 @@ export interface ShipmentItemRow {
   product?: { id: number; sku: string; name: string; image_url?: string | null } | null;
 }
 
-export interface ShipmentImportRef {
-  id: number;
-  filename: string;
-  source?: string | null;
-  created_at: string;
-  order_count?: number;
-}
-
 export interface OutboundRef {
   id: number;
   code: string;
@@ -43,8 +35,6 @@ export interface ShipmentOrderRow {
   created_at: string;
   cancelled_at: string | null;
   cancellation_reason: string | null;
-  is_preorder: boolean | null;
-  po_days: number | null;
   ship_by: string | null;
   computed_ship_by: string | null;
   ship_by_source: string | null;
@@ -52,7 +42,6 @@ export interface ShipmentOrderRow {
   stock_status: string | null;
   stock_note: string | null;
   items?: ShipmentItemRow[];
-  import?: ShipmentImportRef | null;
   outbound?: OutboundRef | null;
   // frontendAttributes (null bila relasinya tidak dimuat)
   stage?: OrderStage | null;
@@ -64,7 +53,6 @@ export interface ShipmentOrderRow {
   cancellation_blocker?: string | null;
   is_open?: boolean | null;
   is_ship_by_locked?: boolean;
-  differs_from_tiktok?: boolean;
   deadline_state?: { text: string; tone: string } | null;
   order_kind?: string;
   ready_label?: string | null;

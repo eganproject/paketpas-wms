@@ -63,7 +63,6 @@ const SHORTCUTS = [
   { label: "QC Kemas", icon: Icons.packageCheck, href: "/admin/outbounds/marketplace", can: "outbounds.scan" },
   { label: "Serah Terima Paket", icon: Icons.truck, href: "/admin/outbounds/handover", can: "outbounds.view" },
   { label: "Stasiun Retur", icon: Icons.scan, href: "/admin/returns/marketplace", can: "returns.scan" },
-  { label: "Import Resi", icon: Icons.import, href: "/admin/imports/create", can: "imports.create" },
   { label: "Barang", icon: Icons.package, href: "/admin/products", can: "products.view" },
   { label: "Laporan Stok", icon: Icons.chart, href: "/admin/reports/stock", can: "reports.view" },
 ];
@@ -326,8 +325,8 @@ export default function DashboardPage() {
               })
             )}
             <Can ability="imports.view">
-              <Link href="/imports" className="flex items-center justify-between rounded-lg bg-stone-100 px-3 py-2 text-sm font-medium text-stone-800 transition-colors hover:bg-stone-200">
-                Lihat data resi <Icons.chevronRight className="size-4" aria-hidden="true" />
+              <Link href="/orders" className="flex items-center justify-between rounded-lg bg-stone-100 px-3 py-2 text-sm font-medium text-stone-800 transition-colors hover:bg-stone-200">
+                Lihat pesanan <Icons.chevronRight className="size-4" aria-hidden="true" />
               </Link>
             </Can>
           </CardBody>

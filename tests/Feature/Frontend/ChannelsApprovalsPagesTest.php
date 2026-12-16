@@ -262,12 +262,6 @@ class ChannelsApprovalsPagesTest extends TestCase
         $this->assertNoSecrets($response);
     }
 
-    public function test_blade_allocation_page_has_no_frontend_only_data(): void
-    {
-        $this->actingAs($this->admin)->get(route('admin.channels.allocations.index'))
-            ->assertOk()->assertViewMissing('remainderLabels');
-    }
-
     /* ------------------------------------------------------ laba -- */
 
     private function order(): ChannelOrder

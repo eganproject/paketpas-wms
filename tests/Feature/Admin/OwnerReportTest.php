@@ -6,7 +6,6 @@ use App\Models\Outbound;
 use App\Models\Product;
 use App\Models\ReturnReceipt;
 use App\Models\Role;
-use App\Models\ShipmentImport;
 use App\Models\ShipmentOrder;
 use App\Models\User;
 use App\Services\OwnerReportService;
@@ -123,25 +122,6 @@ class OwnerReportTest extends TestCase
         $this->assertSame('Barang rusak', $report['reasons']->first()->reason);
     }
 
-    public function test_tiktok_import_reads_the_sale_amount_and_fills_it_in_on_re_upload(): void
-    {
-        $this->uploadCsv([
-            ['Order ID', 'Tracking ID', 'Seller SKU', 'Quantity'],
-            ['INV-1', 'SPX1', 'BAJU-1', '2'],
-        ]);
-
-        $item = ShipmentOrder::where('tracking_number', 'SPX1')->firstOrFail()->items->first();
-        $this->assertNull($item->amount);
-
-        $this->uploadCsv([
-            ['Order ID', 'Tracking ID', 'Seller SKU', 'Quantity', 'SKU Subtotal After Discount'],
-            ['INV-1', 'SPX1', 'BAJU-1', '2', '"IDR 118.000"'],
-            ['INV-2', 'SPX2', 'BAJU-1', '1', '59000'],
-        ]);
-
-        $this->assertEquals(118000, $item->fresh()->amount);
-        $this->assertEquals(59000, ShipmentOrder::where('tracking_number', 'SPX2')->firstOrFail()->items->first()->amount);
-    }
 
     public function test_gross_profit_subtracts_cost_and_marketplace_fee(): void
     {
@@ -269,9 +249,8 @@ class OwnerReportTest extends TestCase
 
     protected function makeOrder(string $tracking, int $quantity = 1, ?float $amount = null, ?string $shipBy = null): ShipmentOrder
     {
-        $import = ShipmentImport::create(['filename' => 't.csv', 'source' => 'tiktok', 'row_count' => 1, 'detected_columns' => []]);
 
-        $order = $import->orders()->create([
+        $order = \App\Models\ShipmentOrder::create([
             'tracking_number' => $tracking,
             'order_number' => 'INV-'.$tracking,
             'marketplace' => 'TikTok Shop',
@@ -297,14 +276,4 @@ class OwnerReportTest extends TestCase
         ])->forceFill(['status' => Outbound::STATUS_POSTED, 'posted_at' => $at])->save();
     }
 
-    protected function uploadCsv(array $rows)
-    {
-        $csv = collect($rows)->map(fn (array $row) => implode(',', $row))->implode("\n");
-        $path = tempnam(sys_get_temp_dir(), 'tiktok').'.csv';
-        file_put_contents($path, $csv);
-
-        return $this->actingAs($this->admin)->post(route('admin.imports.store'), [
-            'file' => new UploadedFile($path, 'tiktok-orders.csv', 'text/csv', null, true),
-        ]);
-    }
 }

@@ -4,7 +4,6 @@ namespace Tests\Feature\Admin;
 
 use App\Models\Outbound;
 use App\Models\Product;
-use App\Models\ShipmentImport;
 use App\Models\ShipmentOrder;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
@@ -76,12 +75,8 @@ class OutboundMarketplaceSourceTest extends TestCase
 
     protected function order(string $resi, string $marketplace): ShipmentOrder
     {
-        $import = ShipmentImport::first() ?? ShipmentImport::create([
-            'filename' => 'ginee.xlsx', 'user_id' => $this->admin->id,
-        ]);
 
         return ShipmentOrder::create([
-            'shipment_import_id' => $import->id,
             'tracking_number' => $resi, 'order_number' => 'INV-'.$resi, 'marketplace' => $marketplace,
         ]);
     }

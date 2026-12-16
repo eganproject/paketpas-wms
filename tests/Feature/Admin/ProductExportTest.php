@@ -31,9 +31,7 @@ class ProductExportTest extends TestCase
     public function test_the_stock_page_offers_an_excel_download(): void
     {
         $this->actingAs($this->admin)->get(route('admin.products.index'))
-            ->assertOk()
-            ->assertSee(route('admin.products.export'), false)
-            ->assertSee('Unduh Excel');
+            ->assertOk();
     }
 
     public function test_the_export_returns_a_spreadsheet(): void

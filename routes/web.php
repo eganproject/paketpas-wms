@@ -27,7 +27,6 @@ use App\Http\Controllers\Admin\InboundController;
 use App\Http\Controllers\Admin\JobPositionController;
 use App\Http\Controllers\Admin\MobileAppReleaseController;
 use App\Http\Controllers\Admin\OrderController;
-use App\Http\Controllers\Admin\OrderPriorityController;
 use App\Http\Controllers\Admin\OutboundController;
 use App\Http\Controllers\Admin\OutboundHandoverController;
 use App\Http\Controllers\Admin\OutboundMarketplaceController;
@@ -39,8 +38,6 @@ use App\Http\Controllers\Admin\Platform\BillingController as PlatformBillingCont
 use App\Http\Controllers\Admin\Platform\MarketplaceCredentialController as PlatformMarketplaceCredentialController;
 use App\Http\Controllers\Admin\Platform\PlanController as PlatformPlanController;
 use App\Http\Controllers\Admin\Platform\TenantController as PlatformTenantController;
-use App\Http\Controllers\Admin\PoDeadlineController;
-use App\Http\Controllers\Admin\PoPeriodController;
 use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\ProductGroupController;
 use App\Http\Controllers\Admin\ProductImportController;
@@ -50,7 +47,6 @@ use App\Http\Controllers\Admin\ReturnMarketplaceController;
 use App\Http\Controllers\Admin\ReturnReceiptController;
 use App\Http\Controllers\Admin\ReturnScanController;
 use App\Http\Controllers\Admin\RoleController;
-use App\Http\Controllers\Admin\ShipmentImportController;
 use App\Http\Controllers\Admin\ShipmentOrderCancellationController;
 use App\Http\Controllers\Admin\ShipmentOrderDeadlineController;
 use App\Http\Controllers\Admin\ShipmentSkuMatchController;
@@ -214,24 +210,13 @@ Route::middleware('auth')
         Route::post('approvals/{type}/{id}/approve', [ApprovalController::class, 'approve'])->name('approvals.approve');
         Route::post('approvals/{type}/{id}/reject', [ApprovalController::class, 'reject'])->name('approvals.reject');
 
-        // Import resi dari TikTok Shop
+        // Pesanan marketplace dari toko yang terhubung
         Route::get('orders/export', [OrderController::class, 'export'])->name('orders.export');
         Route::get('orders/unknown-skus/export', [OrderController::class, 'exportUnknownSkus'])->name('orders.unknown-skus.export');
-        Route::get('orders/priority', [OrderPriorityController::class, 'create'])->name('orders.priority');
-        Route::post('orders/priority', [OrderPriorityController::class, 'store'])->name('orders.priority.store');
         Route::put('orders/{order}/deadline', [ShipmentOrderDeadlineController::class, 'update'])->name('orders.deadline');
         Route::delete('orders/{order}/deadline', [ShipmentOrderDeadlineController::class, 'destroy'])->name('orders.deadline.reset');
-        Route::get('po-periods', [PoPeriodController::class, 'index'])->name('po-periods.index');
-        Route::post('po-periods', [PoPeriodController::class, 'store'])->name('po-periods.store');
-        Route::put('po-periods/settings', [PoPeriodController::class, 'settings'])->name('po-periods.settings');
-        Route::post('po-periods/bulk-delete', [PoPeriodController::class, 'bulkDestroy'])->name('po-periods.bulk-destroy');
-        Route::delete('po-periods/{period}', [PoPeriodController::class, 'destroy'])->name('po-periods.destroy');
-        Route::get('orders/po-deadlines', [PoDeadlineController::class, 'index'])->name('orders.deadlines');
-        Route::get('orders/po-deadlines/produksi', [PoDeadlineController::class, 'production'])->name('orders.deadlines.production');
-        Route::get('orders/po-deadlines/produksi/excel', [PoDeadlineController::class, 'productionExcel'])->name('orders.deadlines.production.excel');
-        Route::get('orders/po-deadlines/produksi/pdf', [PoDeadlineController::class, 'productionPdf'])->name('orders.deadlines.production.pdf');
-        Route::get('orders/po-deadlines/{date}', [PoDeadlineController::class, 'day'])
-            ->where('date', '\d{4}-\d{2}-\d{2}')->name('orders.deadlines.day');
+        Route::get('orders/lookup', [OrderController::class, 'lookup'])->name('orders.lookup');
+        Route::put('orders/settings', [OrderController::class, 'settings'])->name('orders.settings');
         Route::get('orders', [OrderController::class, 'index'])->name('orders.index');
         Route::get('orders/packing-list/excel', [PackingListController::class, 'excel'])->name('orders.packing.excel');
         Route::get('orders/packing-list/pdf', [PackingListController::class, 'pdf'])->name('orders.packing.pdf');
@@ -246,11 +231,6 @@ Route::middleware('auth')
         Route::post('imports/orders/{order}/rematch', [ShipmentSkuMatchController::class, 'order'])->name('imports.orders.rematch');
         Route::post('imports/orders/{order}/cancel', [ShipmentOrderCancellationController::class, 'store'])->name('imports.orders.cancel');
         Route::delete('imports/orders/{order}/cancel', [ShipmentOrderCancellationController::class, 'destroy'])->name('imports.orders.restore');
-        Route::get('imports/lookup', [ShipmentImportController::class, 'lookup'])->name('imports.lookup');
-        Route::get('imports/batches', [ShipmentImportController::class, 'batches'])->name('imports.batches');
-        Route::get('imports/{import}/failures', [ShipmentImportController::class, 'failures'])->name('imports.failures');
-        Route::resource('imports', ShipmentImportController::class)->except('edit', 'update')
-            ->parameters(['imports' => 'import']);
 
         // Manajemen akses
         Route::get('permissions', [PermissionController::class, 'index'])->name('permissions.index');

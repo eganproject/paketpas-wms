@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Admin\Channels;
 use App\Channels\ChannelStockCalculator;
 use App\Channels\StockAllocator;
 use App\Http\Controllers\Controller;
-use App\Http\Middleware\NextFrontendResponses;
 use App\Models\AppSetting;
 use App\Models\ChannelAccount;
 use App\Models\ChannelStockAllocation;
@@ -52,9 +51,7 @@ class ChannelAllocationController extends Controller implements HasMiddleware
             $preview = $previewProduct ? $this->calculator->preview($previewProduct) : null;
         }
 
-        $next = NextFrontendResponses::wantsNext($request)
-            ? ['remainderLabels' => StockAllocator::remainderLabels()]
-            : [];
+        $next = ['remainderLabels' => StockAllocator::remainderLabels()];
 
         return view('admin.channels.allocations', $next + [
             'accounts' => ChannelAccount::query()->orderBy('name')->get(),

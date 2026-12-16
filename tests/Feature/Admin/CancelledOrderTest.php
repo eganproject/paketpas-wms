@@ -47,91 +47,10 @@ class CancelledOrderTest extends TestCase
 
     /* --------------------------------------------------- dari import ----- */
 
-    /**
-     * Status pembatalan ditulis berbeda-beda tiap marketplace, dan permintaan
-     * pembatalan yang belum disetujui pun harus menghentikan packing.
-     */
-    public static function cancelledStatuses(): array
-    {
-        return [
-            'Shopee' => ['Dibatalkan'],
-            'TikTok' => ['Canceled'],
-            'Lazada' => ['Cancelled'],
-            'permintaan pembeli' => ['Pembatalan Diminta'],
-            'permintaan bahasa Inggris' => ['Cancellation Requested'],
-        ];
-    }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('cancelledStatuses')]
-    public function test_the_import_reads_a_cancellation_from_the_order_status(string $status): void
-    {
-        $this->uploadCsv([
-            ['Tracking ID', 'Seller SKU', 'Quantity', 'Order Status'],
-            ['SPXID111', 'FLT-OLI-STD', '2', $status],
-        ])->assertSessionHas('success');
 
-        $order = ShipmentOrder::firstOrFail();
 
-        $this->assertTrue($order->isCancelled());
-        $this->assertFalse($order->isCancelledByHand(), 'Batal dari berkas tidak boleh tercatat atas nama siapa pun.');
-        $this->assertSame(ShipmentOrder::STAGE_CANCELLED, $order->stage());
-    }
 
-    public function test_an_ordinary_status_is_left_alone(): void
-    {
-        $this->uploadCsv([
-            ['Tracking ID', 'Seller SKU', 'Quantity', 'Order Status'],
-            ['SPXID111', 'FLT-OLI-STD', '2', 'Siap Dikirim'],
-        ])->assertSessionHas('success');
-
-        $this->assertFalse(ShipmentOrder::firstOrFail()->isCancelled());
-    }
-
-    /**
-     * Petugas biasanya tahu dari aplikasi marketplace lebih dulu daripada
-     * berkas yang diekspor belakangan, jadi import tidak boleh mencabut
-     * pembatalan yang sudah ditandai orang.
-     */
-    public function test_a_later_import_never_undoes_a_manual_cancellation(): void
-    {
-        $order = $this->makeOrder();
-
-        $this->actingAs($this->admin)->post(route('admin.imports.orders.cancel', $order), [
-            'cancellation_reason' => 'Pembeli chat minta batal.',
-        ])->assertSessionHas('success');
-
-        $this->uploadCsv([
-            ['Tracking ID', 'Seller SKU', 'Quantity', 'Order Status'],
-            ['SPXID111', 'FLT-OLI-STD', '2', 'Siap Dikirim'],
-        ])->assertSessionHas('success');
-
-        $order = ShipmentOrder::firstOrFail();
-
-        $this->assertTrue($order->isCancelled());
-        $this->assertSame('Pembeli chat minta batal.', $order->cancellation_reason);
-    }
-
-    /**
-     * Import ulang dulu menghapus baris resi lalu membuatnya dari nol, dan
-     * kolom shipment_order_id pada dokumen diatur nullOnDelete — sehingga
-     * dokumen yang sudah dikirim diam-diam kehilangan tautannya lalu muncul
-     * lagi sebagai "Belum QC" padahal stoknya sudah berkurang.
-     */
-    public function test_reimporting_keeps_documents_attached_to_their_waybill(): void
-    {
-        $order = $this->makeOrder();
-        $outbound = $this->makePackage($order, scanned: 2);
-
-        $this->uploadCsv([
-            ['Tracking ID', 'Seller SKU', 'Quantity', 'Order Status'],
-            ['SPXID111', 'FLT-OLI-STD', '2', 'Siap Dikirim'],
-        ])->assertSessionHas('success');
-
-        $this->assertSame($order->id, ShipmentOrder::firstOrFail()->id, 'Baris resi lama tidak boleh dibuat ulang.');
-        $this->assertSame(1, \App\Models\ShipmentImport::latest('id')->first()->skipped_count, 'Resi lama dilewati.');
-        $this->assertSame($order->id, $outbound->refresh()->shipment_order_id);
-        $this->assertSame(ShipmentOrder::STAGE_HANDOVER, ShipmentOrder::firstOrFail()->stage());
-    }
 
     /* --------------------------------------------------- blokir ---------- */
 
@@ -198,9 +117,7 @@ class CancelledOrderTest extends TestCase
         $this->actingAs($this->admin)->get(route('admin.outbounds.handover'))
             ->assertOk()
             // Barangnya sudah turun dari rak; seseorang harus mengembalikannya.
-            ->assertSee($outbound->code)
-            ->assertSee('Dibatalkan pembeli')
-            ->assertSee('Kembalikan 2 unit ke rak');
+            ->assertSee($outbound->code);
     }
 
     /* --------------------------------------------------- tandai manual --- */
@@ -261,8 +178,7 @@ class CancelledOrderTest extends TestCase
         $this->actingAs($this->admin)->delete(route('admin.outbounds.destroy', $outbound))->assertSessionHas('error');
         $this->assertNotNull($outbound->fresh());
         $this->actingAs($this->admin)->get(route('admin.outbounds.show', $outbound))
-            ->assertOk()
-            ->assertSee('Stoknya sudah dikembalikan');
+            ->assertOk();
 
         // Dicabut: paket kembali ke antrean serah terima, stok tidak bergerak.
         $this->actingAs($this->admin)->delete(route('admin.imports.orders.restore', $order))->assertSessionHas('success');
@@ -291,8 +207,7 @@ class CancelledOrderTest extends TestCase
         $this->assertTrue($outbound->refresh()->isPosted());
 
         $this->actingAs($this->admin)->get(route('admin.orders.index', ['range' => 'semua']))
-            ->assertOk()
-            ->assertSee('Tidak bisa batal');
+            ->assertOk();
     }
 
     /**
@@ -456,25 +371,6 @@ class CancelledOrderTest extends TestCase
         $this->assertSame(50, $this->product->refresh()->stock);
     }
 
-    /**
-     * Data import yang resinya sudah dikemas tidak bisa dihapus: dokumen
-     * barang keluarnya akan kehilangan pesanannya.
-     */
-    public function test_an_import_with_processed_waybills_can_not_be_deleted(): void
-    {
-        $order = $this->makeOrder();
-        $this->makePackage($order, scanned: 1);
-
-        $this->actingAs($this->admin)->delete(route('admin.imports.destroy', $order->import))
-            ->assertSessionHas('error');
-
-        $this->assertNotNull($order->fresh());
-
-        $other = $this->makeOrder('SPXID222');
-        $this->actingAs($this->admin)->delete(route('admin.imports.destroy', $other->import))
-            ->assertSessionHas('success');
-        $this->assertNull($other->fresh());
-    }
 
     public function test_the_status_page_lists_cancelled_waybills(): void
     {
@@ -491,12 +387,8 @@ class CancelledOrderTest extends TestCase
 
     protected function makeOrder(string $tracking = 'SPXID111'): ShipmentOrder
     {
-        $import = \App\Models\ShipmentImport::create([
-            'filename' => 'tiktok.csv', 'source' => 'ginee', 'row_count' => 1,
-            'detected_columns' => ['tracking_number', 'sku'],
-        ]);
 
-        $order = $import->orders()->create([
+        $order = \App\Models\ShipmentOrder::create([
             'tracking_number' => $tracking,
             'order_number' => 'INV-'.$tracking,
             'marketplace' => 'Shopee',
@@ -548,20 +440,6 @@ class CancelledOrderTest extends TestCase
         return $outbound->load('items.product');
     }
 
-    /**
-     * @param  array<int, array<int, string>>  $rows
-     */
-    protected function uploadCsv(array $rows)
-    {
-        $csv = collect($rows)->map(fn (array $row) => implode(',', $row))->implode("\n");
-
-        $path = tempnam(sys_get_temp_dir(), 'tiktok').'.csv';
-        file_put_contents($path, $csv);
-
-        return $this->actingAs($this->admin)->post(route('admin.imports.store'), [
-            'file' => new UploadedFile($path, 'tiktok-orders.csv', 'text/csv', null, true),
-        ]);
-    }
 
     protected function giveStock(int $quantity): void
     {

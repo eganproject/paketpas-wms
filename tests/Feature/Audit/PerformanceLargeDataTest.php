@@ -5,7 +5,6 @@ namespace Tests\Feature\Audit;
 use App\Models\Inbound;
 use App\Models\Outbound;
 use App\Models\Product;
-use App\Models\ShipmentImport;
 use App\Models\ShipmentOrder;
 use App\Models\User;
 use App\Services\OrderPlanner;
@@ -43,7 +42,7 @@ class PerformanceLargeDataTest extends TestCase
 
     protected function order(string $resi, ?string $orderNumber = null): ShipmentOrder
     {
-        $order = ShipmentImport::create(['filename' => 't.xlsx', 'source' => 'tiktok'])->orders()->create([
+        $order = \App\Models\ShipmentOrder::create([
             'tracking_number' => $resi, 'order_number' => $orderNumber ?? 'INV-'.$resi, 'marketplace' => 'TikTok Shop',
         ]);
         $order->items()->create(['sku' => 'KAOS-01', 'product_id' => $this->product->id, 'quantity' => 1]);

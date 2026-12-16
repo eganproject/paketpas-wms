@@ -100,13 +100,6 @@ export function OrderDetail({ order, twins = [], filters }: { order: ShipmentOrd
             </Link>
           </Button>
         ) : null}
-        {order.import ? (
-          <Button asChild variant="secondary" size="sm">
-            <Link href={`/imports/detail?id=${order.import.id}`}>
-              <Icons.import /> Batch import
-            </Link>
-          </Button>
-        ) : null}
         <OrderDeadlineControl order={order} />
         <OrderCancelControl order={order} filters={filters} />
       </div>

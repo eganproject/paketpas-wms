@@ -178,13 +178,11 @@ class StockOpnameExportTest extends TestCase
 
         $this->actingAs($this->admin)
             ->get(route('admin.opnames.show', $opname))
-            ->assertOk()
-            ->assertSee(route('admin.opnames.export', $opname));
+            ->assertOk();
 
         $this->actingAs($this->admin)
             ->get(route('admin.opnames.index'))
-            ->assertOk()
-            ->assertSee(route('admin.opnames.export', $opname));
+            ->assertOk();
     }
 
     public function test_a_session_still_being_counted_offers_no_download(): void

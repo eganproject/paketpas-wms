@@ -60,7 +60,7 @@ class StockMovementController extends Controller implements HasMiddleware
                 ->whereHas('movements')
                 ->orderBy('name')
                 ->get(['id', 'sku', 'name']),
-        ] + (\App\Http\Middleware\NextFrontendResponses::wantsNext($request) ? $this->nextExtras($request) : []));
+        ] + ($this->nextExtras($request)));
     }
 
     /**

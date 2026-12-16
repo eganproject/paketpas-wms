@@ -6,7 +6,6 @@ use App\Models\Inbound;
 use App\Models\Outbound;
 use App\Models\Product;
 use App\Models\ReturnReceipt;
-use App\Models\ShipmentImport;
 use App\Models\ShipmentOrder;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
@@ -102,9 +101,8 @@ class ContinuousAuditPass3Test extends TestCase
 
     protected function makeOrder(string $tracking, string $sku, ?int $productId): ShipmentOrder
     {
-        $import = ShipmentImport::firstOrCreate(['filename' => 'tiktok.xlsx'], ['source' => 'tiktok']);
 
-        $order = $import->orders()->create([
+        $order = \App\Models\ShipmentOrder::create([
             'tracking_number' => $tracking, 'order_number' => 'INV-'.$tracking,
             'marketplace' => 'TikTok Shop', 'buyer_name' => 'B',
         ]);

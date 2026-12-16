@@ -46,7 +46,7 @@ class FrontendAdapterTest extends TestCase
         return Product::create($attributes + ['sku' => $sku, 'name' => 'Barang '.$sku, 'unit' => 'pcs', 'min_stock' => 0]);
     }
 
-    public function test_blade_pages_are_unchanged_without_the_header(): void
+    public function test_a_browser_without_the_header_gets_the_redirect_page(): void
     {
         $this->actingAs($this->admin)->get(route('admin.products.index'))
             ->assertOk()
@@ -275,53 +275,18 @@ class FrontendAdapterTest extends TestCase
         }
     }
 
-    public function test_login_opens_the_new_view_only_when_it_is_installed_and_chosen(): void
+    public function test_login_opens_the_new_view(): void
     {
-        $root = storage_path('frontend-test-'.uniqid());
-        mkdir($root, 0777, true);
-        file_put_contents($root.'/index.html', '<html>beranda</html>');
-
-        try {
-            $login = fn () => $this->post('/login', ['email' => 'admin@paketpas.test', 'password' => 'password']);
-
-            config(['frontend.root' => $root, 'frontend.ui' => 'next']);
-            $login()->assertRedirect('/app');
-            $this->post('/logout');
-
-            config(['frontend.ui' => 'blade']);
-            $login()->assertRedirect(route('admin.dashboard', absolute: false));
-            $this->post('/logout');
-
-            config(['frontend.ui' => 'next', 'frontend.root' => $root.'/belum-ada']);
-            $login()->assertRedirect(route('admin.dashboard', absolute: false));
-        } finally {
-            @unlink($root.'/index.html');
-            @rmdir($root);
-        }
+        $this->post('/login', ['email' => 'admin@paketpas.test', 'password' => 'password'])->assertRedirect('/app');
     }
 
-    public function test_blade_menu_links_to_the_same_page_in_the_new_view(): void
+    public function test_old_admin_addresses_lead_to_the_same_page_in_the_new_view(): void
     {
         $this->assertSame('/app/products/detail/edit?id=5', \App\Http\Controllers\Frontend\AppShellController::appUrlFor('admin/products/5/edit'));
-        $this->assertSame('/app/orders/po-deadlines/detail?id=2026-12-16', \App\Http\Controllers\Frontend\AppShellController::appUrlFor('admin/orders/po-deadlines/2026-12-16'));
         $this->assertSame('/app?tab=a', \App\Http\Controllers\Frontend\AppShellController::appUrlFor('admin', ['tab' => 'a']));
 
-        $root = storage_path('frontend-test-'.uniqid());
-        mkdir($root, 0777, true);
-        file_put_contents($root.'/index.html', '<html></html>');
-
-        try {
-            $this->actingAs($this->admin);
-            config(['frontend.root' => $root.'/belum-ada']);
-            $this->get(route('admin.products.index'))->assertDontSee('Buka tampilan baru');
-
-            config(['frontend.root' => $root]);
-            $this->get(route('admin.products.index', ['search' => 'kaos']))
-                ->assertSee('Buka tampilan baru')
-                ->assertSee('/app/products?search=kaos', false);
-        } finally {
-            @unlink($root.'/index.html');
-            @rmdir($root);
-        }
+        $this->actingAs($this->admin);
+        $html = $this->get(route('admin.products.index', ['search' => 'kaos']))->assertOk()->baseResponse->getContent();
+        $this->assertStringContainsString('url=/app/products?search=kaos', $html);
     }
 }

@@ -3,13 +3,17 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AppSetting;
 use App\Models\ShipmentOrder;
 use App\Models\ShipmentOrderItem;
 use App\Services\OrderPlanner;
+use App\Services\ShipmentOrderResolver;
 use App\Services\TableExport;
 use App\Support\DateRange;
 use App\Support\Listing;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
@@ -67,7 +71,6 @@ class OrderController extends Controller implements HasMiddleware
         'tomorrow' => 'Sampai besok',
         'priority' => 'Prioritas',
         'missing' => 'Belum ada batas kirim',
-        'mismatch' => 'Beda dengan TikTok',
     ];
 
     /**
@@ -85,6 +88,7 @@ class OrderController extends Controller implements HasMiddleware
     {
         return [
             new Middleware('can:imports.view'),
+            new Middleware('can:products.update', only: ['settings']),
         ];
     }
 
@@ -102,7 +106,6 @@ class OrderController extends Controller implements HasMiddleware
         $orders = $this->filtered($request)
             ->with([
                 'items',
-                'import',
                 'returns:id,shipment_order_id,code,status',
                 'outbound' => fn ($query) => $query
                     ->withSum('items', 'quantity')
@@ -132,7 +135,45 @@ class OrderController extends Controller implements HasMiddleware
             'stores' => $distinct('store_name'),
             'couriers' => $distinct('courier'),
             'searchTerms' => count($this->terms($request)),
+            'normalShipDays' => AppSetting::normalShipDays(),
         ]);
+    }
+
+    /**
+     * Cari satu pesanan dari nomor resi atau nomor pesanan (dipakai form
+     * Penjualan Manual dan Penerimaan Retur untuk mengisi barangnya).
+     */
+    public function lookup(Request $request, ShipmentOrderResolver $resolver): JsonResponse
+    {
+        $code = $request->validate([
+            'resi' => ['required', 'string', 'max:191'],
+        ])['resi'];
+
+        $order = $resolver->resolve($code);
+
+        if (! $order) {
+            return response()->json(['found' => false], 404);
+        }
+
+        return response()->json(['found' => true] + $resolver->toPayload($order));
+    }
+
+    /**
+     * Aturan batas kirim untuk pesanan yang tidak membawa batas kirim dari
+     * marketplace: waktu bayar + sekian hari (Instan: hari yang sama).
+     */
+    public function settings(Request $request, OrderPlanner $planner): RedirectResponse
+    {
+        $data = $request->validate([
+            'normal_ship_days' => ['required', 'integer', 'min:0', 'max:30'],
+        ], [], ['normal_ship_days' => 'batas kirim']);
+
+        AppSetting::put(AppSetting::NORMAL_SHIP_DAYS, (string) $data['normal_ship_days']);
+        $planner->refresh(force: true);
+
+        return redirect()
+            ->route('admin.orders.index')
+            ->with('success', "Pesanan kini harus dikirim paling lambat {$data['normal_ship_days']} hari setelah dibayar.");
     }
 
     /**
@@ -411,7 +452,7 @@ class OrderController extends Controller implements HasMiddleware
 
     /**
      * Saringan kesiapan stok dan batas kirim mencari di seluruh resi yang
-     * belum dikirim. Bawaan "diunggah hari ini" justru menyembunyikan resi PO
+     * belum dikirim. Bawaan "diunggah hari ini" justru menyembunyikan resi
      * lama yang paling mendesak, jadi ia hanya berlaku bila dipilih sendiri.
      */
     protected function dateApplies(Request $request): bool
@@ -445,7 +486,6 @@ class OrderController extends Controller implements HasMiddleware
                 'SUM(CASE WHEN shipment_orders.ship_by <= ? THEN 1 ELSE 0 END) AS deadline_tomorrow',
                 'SUM(CASE WHEN shipment_orders.is_priority = TRUE THEN 1 ELSE 0 END) AS deadline_priority',
                 'SUM(CASE WHEN shipment_orders.ship_by IS NULL THEN 1 ELSE 0 END) AS deadline_missing',
-                "SUM(CASE WHEN shipment_orders.ship_by_source = 'tiktok' AND (shipment_orders.computed_ship_by IS NULL OR shipment_orders.computed_ship_by > shipment_orders.ship_by) THEN 1 ELSE 0 END) AS deadline_mismatch",
             ]), [
                 $now->toDateTimeString(),
                 $now->copy()->endOfDay()->toDateTimeString(),
@@ -468,13 +508,8 @@ class OrderController extends Controller implements HasMiddleware
 
     public static function orderKind(ShipmentOrder $order): string
     {
-        return match (true) {
-            $order->po_days > 0 => 'PO '.$order->po_days.' hari',
-            $order->is_preorder === false => 'Normal',
-            $order->po_days === 0 => 'PO · siap stok',
-            (bool) $order->is_preorder => 'PO',
-            default => '',
-        };
+        // Hanya pengiriman yang harus berangkat hari itu juga yang ditandai.
+        return OrderPlanner::isExpress($order->shipping_method) ? 'Instan' : '';
     }
 
     public static function readyLabel(ShipmentOrder $order): string

@@ -7,7 +7,6 @@ describe("pemetaan alamat /admin ↔ /app", () => {
     ["/admin/products?search=kaos&page=2", "/app/products?search=kaos&page=2"],
     ["/admin/products/5", "/app/products/detail?id=5"],
     ["/admin/products/5/edit", "/app/products/detail/edit?id=5"],
-    ["/admin/orders/po-deadlines/2026-12-01", "/app/orders/po-deadlines/detail?id=2026-12-01"],
     ["http://paketpas.test/admin/inbounds/12/edit", "/app/inbounds/detail/edit?id=12"],
   ])("%s → %s", (admin, app) => {
     expect(adminToApp(admin)).toBe(app);

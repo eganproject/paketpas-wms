@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Admin;
 
-use App\Models\ShipmentImport;
 use App\Models\ShipmentOrder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -97,12 +96,8 @@ class FlagCancelledWaybillsTest extends TestCase
 
     protected function makeOrder(string $tracking, ?string $status): ShipmentOrder
     {
-        $import = ShipmentImport::create([
-            'filename' => 'ginee.csv', 'source' => 'ginee', 'row_count' => 1,
-            'detected_columns' => ['tracking_number', 'sku'],
-        ]);
 
-        return $import->orders()->create([
+        return \App\Models\ShipmentOrder::create([
             'tracking_number' => $tracking,
             'order_number' => 'INV-'.$tracking,
             'order_status' => $status,

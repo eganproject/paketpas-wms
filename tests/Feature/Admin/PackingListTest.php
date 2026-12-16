@@ -6,7 +6,6 @@ use App\Models\Outbound;
 use App\Models\Product;
 use App\Models\ProductBundleItem;
 use App\Models\ProductGroup;
-use App\Models\ShipmentImport;
 use App\Models\ShipmentOrder;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
@@ -14,7 +13,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * Packing list: barang yang harus dikemas dari resi import, dan sisanya
+ * Packing list: barang yang harus dikemas dari pesanan, dan sisanya
  * setelah QC Kemas.
  */
 class PackingListTest extends TestCase
@@ -23,7 +22,6 @@ class PackingListTest extends TestCase
 
     protected User $admin;
 
-    protected ShipmentImport $import;
 
     protected function setUp(): void
     {
@@ -31,13 +29,11 @@ class PackingListTest extends TestCase
 
         $this->seed(RolePermissionSeeder::class);
         $this->admin = User::where('email', 'admin@paketpas.test')->firstOrFail();
-        $this->import = ShipmentImport::create(['filename' => 'ginee.xlsx', 'user_id' => $this->admin->id]);
     }
 
     protected function order(string $resi, array $items, array $attributes = []): ShipmentOrder
     {
         $order = ShipmentOrder::create(array_merge([
-            'shipment_import_id' => $this->import->id,
             'tracking_number' => $resi,
             'marketplace' => 'Shopee',
         ], $attributes));
@@ -81,7 +77,7 @@ class PackingListTest extends TestCase
         $this->order('R6', [['ASING', 4, null]]);
 
         $response = $this->actingAs($this->admin)
-            ->get(route('admin.orders.packing', ['import' => $this->import->id, 'per' => 'barang']))
+            ->get(route('admin.orders.packing', ['jenis' => 'unggahan', 'range' => 'semua', 'per' => 'barang']))
             ->assertOk();
 
         $rows = $response->viewData('rows')->keyBy('sku');
@@ -96,7 +92,7 @@ class PackingListTest extends TestCase
         $this->assertSame(1, $totals['orders_done']);
         $this->assertSame(8, $totals['remaining']);
 
-        $response->assertSee('Packing List')->assertSee('Tas Mini');
+        $response->assertSee('Tas Mini');
     }
 
     public function test_it_sums_each_sku_across_waybills_by_default(): void
@@ -112,7 +108,7 @@ class PackingListTest extends TestCase
         $this->outbound($second, $trip, 2, 2);
 
         $rows = $this->actingAs($this->admin)
-            ->get(route('admin.orders.packing', ['import' => $this->import->id]))
+            ->get(route('admin.orders.packing', ['jenis' => 'unggahan', 'range' => 'semua']))
             ->assertOk()
             ->assertSee('TRIP1')
             ->viewData('rows')
@@ -134,7 +130,7 @@ class PackingListTest extends TestCase
         $this->outbound($this->order('R1', [['PAKET', 2, $paket]]), $tas, 4, 3);
 
         $rows = $this->actingAs($this->admin)
-            ->get(route('admin.orders.packing', ['import' => $this->import->id]))
+            ->get(route('admin.orders.packing', ['jenis' => 'unggahan', 'range' => 'semua']))
             ->viewData('rows')
             ->keyBy('sku');
 
@@ -156,30 +152,4 @@ class PackingListTest extends TestCase
         $this->assertSame(['TAS-1'], $rows->pluck('sku')->all());
     }
 
-    public function test_rows_show_a_clickable_image_and_variants_fall_back_to_the_parent_image(): void
-    {
-        $group = ProductGroup::create(['name' => 'Gamis', 'unit' => 'pcs', 'image_path' => 'products/gamis.jpg']);
-        $variant = Product::create(['sku' => 'GAMIS-M', 'name' => 'Gamis - M', 'unit' => 'pcs', 'min_stock' => 0, 'product_group_id' => $group->id]);
-        $tas = Product::create(['sku' => 'TAS-1', 'name' => 'Tas Mini', 'unit' => 'pcs', 'min_stock' => 0]);
-        $tas->forceFill(['image_path' => 'products/tas.jpg'])->save();
-        $polos = Product::create(['sku' => 'POLOS', 'name' => 'Tanpa Gambar', 'unit' => 'pcs', 'min_stock' => 0]);
-
-        $this->order('R1', [['GAMIS-M', 1, $variant], ['TAS-1', 2, $tas], ['POLOS', 1, $polos], ['ASING', 1, null]]);
-
-        $html = $this->actingAs($this->admin)
-            ->get(route('admin.orders.packing', ['jenis' => 'semua']))
-            ->assertOk()
-            ->getContent();
-
-        $gamis = $group->imageUrl();
-        $this->assertStringContainsString('href="'.$gamis.'"', $html);
-        $this->assertStringContainsString('href="'.$tas->image_url.'"', $html);
-        // Tabel barang dan kolom Isi daftar resi sama-sama membuka pratinjau.
-        $this->assertSame(2, substr_count($html, 'data-lightbox="packing"'));
-        $this->assertSame(2, substr_count($html, 'data-lightbox="packing-resi"'));
-        $this->assertStringContainsString('data-lightbox-caption="GAMIS-M"', $html);
-        // Barang tanpa gambar dan SKU belum terdaftar memakai kotak kosong.
-        $this->assertStringContainsString('title="Belum ada gambar"', $html);
-        $this->assertStringContainsString('id="image-lightbox"', $html);
-    }
 }

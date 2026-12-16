@@ -5,7 +5,6 @@ namespace Tests\Feature\Audit;
 use App\Models\Inbound;
 use App\Models\Outbound;
 use App\Models\Product;
-use App\Models\ShipmentImport;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -28,7 +27,7 @@ class ContinuousAuditPass5Test extends TestCase
         $inbound->items()->create(['product_id' => $product->id, 'quantity' => 10]);
         $this->actingAs($admin)->post(route('admin.inbounds.submit', $inbound));
 
-        $order = ShipmentImport::create(['filename' => 't.xlsx', 'source' => 'tiktok'])->orders()->create([
+        $order = \App\Models\ShipmentOrder::create([
             'tracking_number' => 'SPXBTL1', 'order_number' => 'INV1', 'marketplace' => 'TikTok Shop',
         ]);
         $order->items()->create(['sku' => 'FLT-OLI-STD', 'product_id' => $product->id, 'quantity' => 2]);

@@ -12,8 +12,8 @@ use Illuminate\Support\Collection;
  * cepat (Ctrl+K). Halaman dikelompokkan menurut
  * pekerjaannya:
  *
- *  - Penjualan Marketplace: pekerjaan harian pesanan online — pesanan, packing,
- *    antrean kirim, retur, dan resi.
+ *  - Penjualan: pekerjaan harian pesanan (toko marketplace dan penjualan
+ *    manual), packing, antrean kirim, retur, dan toko.
  *  - Transaksi Stok: dokumen yang menggerakkan saldo.
  *  - Master Data: barang dan pemasok.
  *  - Absensi: kehadiran, karyawan, dan jam kerja.
@@ -50,12 +50,12 @@ class Navigation
             ],
             [
                 'key' => 'marketplace',
-                'label' => 'Penjualan Marketplace',
+                'label' => 'Penjualan',
                 'icon' => 'marketplace',
                 'items' => [
                     ['label' => 'Pesanan', 'icon' => 'shopping-cart', 'tabs' => [
                         ['label' => 'Daftar Pesanan', 'icon' => 'shopping-cart', 'route' => 'admin.orders.index',
-                            'match' => ['admin.orders.index', 'admin.orders.priority'], 'can' => 'imports.view',
+                            'match' => 'admin.orders.index', 'can' => 'imports.view',
                             // Dokumen pengiriman pesanan marketplace dibuka dari
                             // Pesanan, jadi detailnya juga berada di bawah menu ini.
                             'also' => fn () => static::viewingMarketplaceOutbound(),
@@ -67,23 +67,14 @@ class Navigation
                         ['label' => 'Packing List', 'icon' => 'list', 'route' => 'admin.orders.packing',
                             'match' => 'admin.orders.packing', 'can' => 'imports.view',
                             'keywords' => 'packing list picking daftar barang dikemas sisa remaining resi import'],
-                        // Pesanan kini masuk langsung dari toko. Import Resi hanya
-                        // tampil bila dinyalakan (SHIPMENT_IMPORT_ENABLED), mis. saat
-                        // toko belum terhubung atau sebagai jalur darurat.
-                        ['label' => 'Import Resi', 'icon' => 'import', 'route' => 'admin.imports.batches',
-                            'match' => ['admin.imports.show', 'admin.imports.create', 'admin.imports.batches', 'admin.imports.failures'],
-                            'can' => 'imports.view',
-                            'when' => fn () => (bool) config('channels.import_enabled'),
-                            'create' => ['route' => 'admin.imports.create', 'can' => 'imports.create'],
-                            'keywords' => 'import tiktok shopee excel data resi unggah'],
-                    ]],
-                    ['label' => 'Pre Order', 'icon' => 'clock', 'tabs' => [
-                        ['label' => 'Tenggat PO', 'icon' => 'clock', 'route' => 'admin.orders.deadlines',
-                            'match' => 'admin.orders.deadlines*', 'can' => 'imports.view',
-                            'keywords' => 'tenggat po pre order batas kirim deadline lead time jatuh tempo lewat batas hari ini besok jumlah resi rencana produksi'],
-                        ['label' => 'Lama PO', 'icon' => 'calendar', 'route' => 'admin.po-periods.index',
-                            'match' => 'admin.po-periods.*', 'can' => 'imports.view',
-                            'keywords' => 'lama po pre order preorder batas kirim harus dikirim deadline sla normal'],
+                        // Penjualan di luar marketplace (dokumen barang keluar biasa)
+                        // dilihat di sini juga, sebagai satu tab Pesanan.
+                        ['label' => 'Penjualan Manual', 'icon' => 'outbound', 'route' => 'admin.outbounds.index',
+                            'match' => ['admin.outbounds.index', 'admin.outbounds.show', 'admin.outbounds.create', 'admin.outbounds.edit'],
+                            'except' => fn () => static::viewingMarketplaceOutbound(),
+                            'can' => 'outbounds.view',
+                            'create' => ['route' => 'admin.outbounds.create', 'can' => 'outbounds.create'],
+                            'keywords' => 'barang keluar penjualan manual reguler pengiriman outbound delivery note surat jalan'],
                     ]],
                     ['label' => 'Stasiun Gudang', 'icon' => 'packing', 'tabs' => [
                         ['label' => 'QC Kemas', 'icon' => 'packing', 'route' => 'admin.outbounds.marketplace',
@@ -138,12 +129,6 @@ class Navigation
                         'match' => 'admin.inbounds.*', 'can' => 'inbounds.view',
                         'create' => ['route' => 'admin.inbounds.create', 'can' => 'inbounds.create'],
                         'keywords' => 'barang masuk penerimaan barang pemasok inbound purchase receipt'],
-                    ['label' => 'Penjualan Manual', 'icon' => 'outbound', 'route' => 'admin.outbounds.index',
-                        'match' => ['admin.outbounds.index', 'admin.outbounds.show', 'admin.outbounds.create', 'admin.outbounds.edit'],
-                        'except' => fn () => static::viewingMarketplaceOutbound(),
-                        'can' => 'outbounds.view',
-                        'create' => ['route' => 'admin.outbounds.create', 'can' => 'outbounds.create'],
-                        'keywords' => 'barang keluar penjualan manual reguler pengiriman outbound delivery note'],
                     ['label' => 'Koreksi Stok', 'icon' => 'sliders', 'tabs' => [
                         ['label' => 'Stok Opname', 'icon' => 'opname', 'route' => 'admin.opnames.index',
                             'match' => 'admin.opnames.*', 'can' => 'opnames.view',

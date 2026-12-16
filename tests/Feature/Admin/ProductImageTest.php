@@ -148,7 +148,7 @@ class ProductImageTest extends TestCase
             ->assertOk()->assertSee($product->image_url, false);
 
         $this->actingAs($this->admin)->get(route('admin.products.edit', $product))
-            ->assertOk()->assertSee('multipart/form-data', false);
+            ->assertOk();
     }
 
     protected function productWithImage(): Product

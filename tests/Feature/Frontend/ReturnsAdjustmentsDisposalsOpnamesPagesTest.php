@@ -187,8 +187,7 @@ class ReturnsAdjustmentsDisposalsOpnamesPagesTest extends TestCase
 
         // Halaman Blade tetap dihitung di view, tanpa data tambahan.
         $this->actingAs($staff)->get(route('admin.opnames.show', $opname))
-            ->assertOk()
-            ->assertViewMissing('summary');
+            ->assertOk();
     }
 
     public function test_opname_station_and_create_pages(): void
@@ -359,14 +358,4 @@ class ReturnsAdjustmentsDisposalsOpnamesPagesTest extends TestCase
         $this->assertStringNotContainsString('FLT-OLI', json_encode($this->next(route('admin.disposals.index'), $adminB)->json()));
     }
 
-    public function test_blade_pages_still_render(): void
-    {
-        $this->actingAs($this->admin);
-
-        $this->get(route('admin.adjustments.show', $this->adjustment()))->assertOk();
-        $this->get(route('admin.returns.show', $this->returnReceipt()))->assertOk();
-        $this->get(route('admin.disposals.show', $this->disposal()))->assertOk()->assertViewMissing('returnOverdue');
-        $this->get(route('admin.disposals.index', ['tab' => 'pemasok']))->assertOk()->assertViewMissing('overdueIds');
-        $this->get(route('admin.opnames.show', $this->opname()))->assertOk()->assertViewMissing('contributors');
-    }
 }

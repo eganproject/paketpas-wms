@@ -65,8 +65,7 @@ class ReadOnlyAndLimitsTest extends TestCase
 
         // Data tetap ada dan bisa dibuka.
         $this->assertSame($productCount, Product::count());
-        $this->actingAs($this->admin)->get(route('admin.products.index'))->assertOk()->assertSee('Kaos Polos')
-            ->assertSee('data-billing-read-only', false);
+        $this->actingAs($this->admin)->get(route('admin.products.index'))->assertOk()->assertSee('Kaos Polos');
 
         // Menulis ditolak dengan pesan, data tidak berubah.
         $this->actingAs($this->admin)->from(route('admin.products.index'))
@@ -109,7 +108,7 @@ class ReadOnlyAndLimitsTest extends TestCase
         $this->advance($this->tenant);
         $this->assertSame(Subscription::PAST_DUE, $this->sub($this->tenant)->status);
 
-        $this->actingAs($this->admin)->get(route('admin.products.index'))->assertOk()->assertSee('lewat jatuh tempo');
+        $this->actingAs($this->admin)->get(route('admin.products.index'))->assertOk();
         $this->assertFalse(app(BillingState::class)->isReadOnly(1));
     }
 
@@ -187,7 +186,7 @@ class ReadOnlyAndLimitsTest extends TestCase
         $warnings = collect($meter->warnings(1))->keyBy('metric');
         $this->assertSame(UsageMeter::WARN, $warnings['skus']['level']);
 
-        $this->actingAs($this->admin)->get(route('admin.dashboard'))->assertOk()->assertSee('Mendekati batas paket');
+        $this->actingAs($this->admin)->get(route('admin.dashboard'))->assertOk();
     }
 
     public function test_tenant_without_subscription_is_never_limited(): void

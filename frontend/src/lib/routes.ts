@@ -7,7 +7,6 @@
  *   /admin/products              → /app/products
  *   /admin/products/5            → /app/products/detail?id=5
  *   /admin/products/5/edit       → /app/products/detail/edit?id=5
- *   /admin/orders/po-deadlines/2026-12-01 → /app/orders/po-deadlines/detail?id=2026-12-01
  *
  * Fungsi di sini dipakai untuk tautan, redirect dari Laravel, dan menu.
  */

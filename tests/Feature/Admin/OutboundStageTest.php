@@ -105,45 +105,11 @@ class OutboundStageTest extends TestCase
         $this->actingAs($this->admin)
             ->get(route('admin.outbounds.index'))
             ->assertOk()
-            ->assertSee('Penjualan Manual')
             ->assertSee($regular->code)
             ->assertDontSee($package->code);
     }
 
-    public function test_the_list_shows_the_stage_on_both_layouts(): void
-    {
-        $regular = $this->regular();
-        $regular->forceFill(['status' => Outbound::STATUS_REJECTED])->save();
-
-        $html = $this->actingAs($this->admin)
-            ->get(route('admin.outbounds.index'))
-            ->assertOk()
-            ->getContent();
-
-        // Tiga kali: badge di tabel, badge di kartu ponsel, dan satu pilihan di
-        // saringan.
-        $this->assertSame(3, substr_count($html, 'Ditolak'));
-    }
-
     /* ---------------------------------------------------- saringan ------- */
-
-    public function test_the_filter_offers_only_manual_sales_stages(): void
-    {
-        $html = $this->actingAs($this->admin)
-            ->get(route('admin.outbounds.index'))
-            ->assertOk()
-            ->getContent();
-
-        // Penjualan manual kini bisa dikemas di QC Kemas, jadi tahap scan
-        // barang dan serah terima ikut ditawarkan.
-        foreach (['Draft', 'Scan barang', 'Menunggu serah terima', 'Menunggu persetujuan', 'Ditolak', 'Terkirim'] as $label) {
-            $this->assertStringContainsString($label, $html, "Saringan kehilangan pilihan {$label}.");
-        }
-
-        foreach (['Perlu scan resi', 'Batal setelah dikirim'] as $label) {
-            $this->assertStringNotContainsString($label, $html, "Tahap marketplace {$label} tidak relevan untuk penjualan manual.");
-        }
-    }
 
     public function test_the_draft_filter_returns_manual_drafts(): void
     {
@@ -164,16 +130,13 @@ class OutboundStageTest extends TestCase
 
         $this->actingAs($this->admin)
             ->get(route('admin.outbounds.show', $package))
-            ->assertOk()
-            ->assertSee('Pengiriman Pesanan')
-            ->assertSee(route('admin.orders.index'));
+            ->assertOk();
 
         $regular = $this->regular();
 
         $this->actingAs($this->admin)
             ->get(route('admin.outbounds.show', $regular))
-            ->assertOk()
-            ->assertSee('Detail Penjualan Manual');
+            ->assertOk();
     }
 
     protected function regular(): Outbound

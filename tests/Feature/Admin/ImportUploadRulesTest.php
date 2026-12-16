@@ -35,7 +35,6 @@ class ImportUploadRulesTest extends TestCase
     public static function importPages(): array
     {
         return [
-            'import resi' => ['admin.imports.store'],
             'import barang' => ['admin.products.import.store'],
         ];
     }
@@ -79,19 +78,6 @@ class ImportUploadRulesTest extends TestCase
         $this->assertStringContainsString('.csv', $message);
     }
 
-    /**
-     * Penjagaan sebenarnya ada di pembaca spreadsheet: berkas berakhiran
-     * benar tetapi isinya bukan spreadsheet tetap ditolak, dengan pesan yang
-     * menjelaskan alih-alih galat mentah.
-     */
-    public function test_a_file_that_is_not_really_a_spreadsheet_is_refused_by_the_reader(): void
-    {
-        $this->actingAs($this->admin)->post(route('admin.imports.store'), [
-            'file' => UploadedFile::fake()->createWithContent('ginee.xlsx', 'ini bukan spreadsheet'),
-        ])->assertSessionHasErrors('file');
-
-        $this->assertDatabaseCount('shipment_imports', 0);
-    }
 
     /**
      * Aturannya tidak boleh diam-diam kembali memakai `mimes:`, karena di
@@ -100,7 +86,6 @@ class ImportUploadRulesTest extends TestCase
     public function test_the_rule_does_not_depend_on_content_sniffing(): void
     {
         foreach ([
-            'app/Http/Controllers/Admin/ShipmentImportController.php',
             'app/Http/Controllers/Admin/ProductImportController.php',
         ] as $path) {
             $source = file_get_contents(base_path($path));

@@ -37,12 +37,6 @@ class AppShellController extends Controller
         return (string) config('frontend.root', storage_path('frontend'));
     }
 
-    /** True bila tampilan baru dipilih dan hasil build-nya sudah terpasang. */
-    public static function preferred(): bool
-    {
-        return config('frontend.ui', 'next') === 'next' && static::installed();
-    }
-
     /** True bila hasil build tampilan baru sudah terpasang. */
     public static function installed(): bool
     {
@@ -77,10 +71,10 @@ class AppShellController extends Controller
         return $query ? $path.'?'.http_build_query($query) : $path;
     }
 
-    /** Halaman pertama setelah masuk: /app bila tersedia, selain itu /admin. */
+    /** Halaman pertama setelah masuk. */
     public static function home(): string
     {
-        return static::preferred() ? '/app' : route('admin.dashboard', absolute: false);
+        return '/app';
     }
 
     public function __invoke(Request $request, ?string $path = null): Response|BinaryFileResponse
@@ -89,7 +83,7 @@ class AppShellController extends Controller
 
         if ($root === false || ! is_file($root.'/index.html')) {
             return response(
-                'Tampilan baru belum dibangun. Jalankan langkah build di DEPLOY.md bagian 17, atau buka /admin.',
+                'Tampilan admin belum dipasang. Jalankan langkah build di DEPLOY.md bagian 17.',
                 503,
                 ['Content-Type' => 'text/plain; charset=UTF-8'],
             );

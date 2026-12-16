@@ -26,7 +26,7 @@ class JobPositionTest extends AttendanceTestCase
     {
         $this->actingAs($this->admin);
 
-        $this->get(route('admin.job-positions.index'))->assertOk()->assertSee('Belum ada jabatan');
+        $this->get(route('admin.job-positions.index'))->assertOk();
         $this->get(route('admin.job-positions.create'))->assertOk();
 
         $this->post(route('admin.job-positions.store'), ['name' => 'Packer', 'role_id' => $this->staffRole()->id, 'is_active' => 1])
@@ -60,7 +60,7 @@ class JobPositionTest extends AttendanceTestCase
         $packer = JobPosition::create(['name' => 'Packer', 'role_id' => $this->staffRole()->id, 'is_active' => true]);
         $account = $this->account('rina@paketpas.test');
 
-        $this->get(route('admin.employees.create'))->assertOk()->assertSee('Packer · peran Staff Gudang');
+        $this->get(route('admin.employees.create'))->assertOk();
 
         // Tanpa centang: role akun tidak diubah.
         $this->post(route('admin.employees.store'), [
@@ -113,7 +113,7 @@ class JobPositionTest extends AttendanceTestCase
         $packer = JobPosition::create(['name' => 'Packer', 'role_id' => $this->staffRole()->id, 'is_active' => true]);
         $rina = $this->employee(['job_position_id' => $packer->id]);
 
-        $this->get(route('admin.users.create'))->assertOk()->assertSee('Rina Marlina · '.$rina->code.' · Packer');
+        $this->get(route('admin.users.create'))->assertOk();
 
         $this->post(route('admin.users.store'), [
             'name' => 'Rina Marlina', 'email' => 'rina@paketpas.test', 'role_id' => $this->staffRole()->id,

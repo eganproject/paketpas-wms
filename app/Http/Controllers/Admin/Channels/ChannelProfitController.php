@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Admin\Channels;
 
 use App\Channels\OrderProfitCalculator;
 use App\Http\Controllers\Controller;
-use App\Http\Middleware\NextFrontendResponses;
 use App\Models\ChannelAccount;
 use App\Models\ChannelOrder;
 use Carbon\CarbonImmutable;
@@ -72,15 +71,13 @@ class ChannelProfitController extends Controller implements HasMiddleware
         $rows = $orders->getCollection()->mapWithKeys(fn (ChannelOrder $o) => [$o->id => $this->profits->forOrder($o)]);
         $byAccount = collect($byAccount)->sortBy('name');
 
-        if (NextFrontendResponses::wantsNext($request)) {
-            // JSON memuat semua kunci; HPP/laba hanya untuk prices.view_cost,
-            // sama dengan kolom yang digambar Blade. Daftar per toko dikirim
-            // sebagai list agar urutan nama tetap.
-            $orders->getCollection()->each->makeHidden(['buyer_name', 'finance_breakdown']);
-            $rows = $rows->map(fn (array $row) => $this->visibleRow($row, $canViewCost));
-            $total = $this->visibleRow($total, $canViewCost);
-            $byAccount = $byAccount->map(fn (array $sum, $id) => ['id' => $id] + $this->visibleRow($sum, $canViewCost))->values();
-        }
+        // JSON memuat semua kunci; HPP/laba hanya untuk prices.view_cost,
+        // Daftar per toko dikirim
+        // sebagai list agar urutan nama tetap.
+        $orders->getCollection()->each->makeHidden(['buyer_name', 'finance_breakdown']);
+        $rows = $rows->map(fn (array $row) => $this->visibleRow($row, $canViewCost));
+        $total = $this->visibleRow($total, $canViewCost);
+        $byAccount = $byAccount->map(fn (array $sum, $id) => ['id' => $id] + $this->visibleRow($sum, $canViewCost))->values();
 
         return view('admin.channels.profit', [
             'orders' => $orders,
@@ -104,19 +101,17 @@ class ChannelProfitController extends Controller implements HasMiddleware
         $row = $this->profits->forOrder($order);
         $next = [];
 
-        if (NextFrontendResponses::wantsNext($request)) {
-            $order->makeHidden(['buyer_name', 'finance_breakdown']);
-            $row = $this->visibleRow($row, $canViewCost);
-            // Isian manual tampil di Blade untuk semua yang boleh melihat
-            // halaman ini; manual_other_cost ikut terbuang penyaring laba
-            // bila dikirim dengan nama kolomnya, jadi dikirim terpisah.
-            $next['manual'] = [
-                'fee' => $order->manual_fee_amount,
-                'shipping' => $order->manual_shipping_cost,
-                'other' => $order->manual_other_cost,
-                'note' => $order->manual_note,
-            ];
-        }
+        $order->makeHidden(['buyer_name', 'finance_breakdown']);
+        $row = $this->visibleRow($row, $canViewCost);
+        // Isian manual tampil untuk semua yang boleh melihat halaman ini;
+        // manual_other_cost ikut terbuang penyaring laba
+        // bila dikirim dengan nama kolomnya, jadi dikirim terpisah.
+        $next['manual'] = [
+            'fee' => $order->manual_fee_amount,
+            'shipping' => $order->manual_shipping_cost,
+            'other' => $order->manual_other_cost,
+            'note' => $order->manual_note,
+        ];
 
         return view('admin.channels.profit-show', $next + [
             'order' => $order,

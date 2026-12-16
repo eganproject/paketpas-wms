@@ -91,7 +91,7 @@ class BillingController extends Controller implements HasMiddleware
     {
         $invoice->loadMissing(['items', 'plan']);
 
-        return Pdf::loadView('billing.invoice-pdf', [
+        return Pdf::loadView('pdf.invoice', [
             'invoice' => $invoice,
             'cycles' => Subscription::CYCLES,
         ])->setPaper('a4')->download($invoice->fileName());

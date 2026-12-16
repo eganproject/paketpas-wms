@@ -17,12 +17,9 @@ use Illuminate\Support\Facades\DB;
  * Dua hal dihitung sekaligus untuk setiap resi yang belum dikirim dan belum
  * batal:
  *
- * 1. Batas kirim. Pesanan PO: waktu bayar + lama PO barangnya, memakai
- *    periode lama PO yang berlaku pada waktu bayar itu (beberapa barang:
- *    yang terlama). Pesanan Normal: waktu bayar + aturan Normal; Instan /
- *    besok sampai: hari yang sama. Batas yang dikunci orang atau oleh upload
- *    "Harus dikirim menurut TikTok", atau yang tertulis di berkas Shopee,
- *    tidak ditimpa.
+ * 1. Batas kirim. Waktu bayar + aturan batas kirim (Pengaturan Pesanan);
+ *    Instan / besok sampai: hari yang sama. Batas dari marketplace, dari
+ *    berkas Shopee, atau yang diubah orang tidak ditimpa.
  *
  * 2. Kesiapan stok. Stok di rak dibagi ke resi Belum QC, yang paling
  *    mendesak lebih dulu (prioritas, lalu batas kirim, lalu waktu bayar).
@@ -38,7 +35,7 @@ use Illuminate\Support\Facades\DB;
 class OrderPlanner
 {
     /** Naikkan bila rumusnya berubah, supaya semua resi dihitung ulang. */
-    public const VERSION = 1;
+    public const VERSION = 2;
 
     public const READY = 'siap';
 
@@ -46,13 +43,9 @@ class OrderPlanner
 
     public const UNKNOWN_SKU = 'sku';
 
-    public const SOURCE_PO = 'po';
-
     public const SOURCE_NORMAL = 'normal';
 
     public const SOURCE_MANUAL = 'manual';
-
-    public const SOURCE_TIKTOK = 'tiktok';
 
     /** Batas kirim yang tertulis di berkas eksport Shopee. */
     public const SOURCE_SHOPEE = 'shopee';
@@ -61,7 +54,7 @@ class OrderPlanner
     public const SOURCE_MARKETPLACE = 'marketplace';
 
     /** Sumber batas kirim yang dikunci: tidak ditimpa hitungan sistem. */
-    public const LOCKED_SOURCES = [self::SOURCE_MANUAL, self::SOURCE_TIKTOK, self::SOURCE_SHOPEE, self::SOURCE_MARKETPLACE];
+    public const LOCKED_SOURCES = [self::SOURCE_MANUAL, self::SOURCE_SHOPEE, self::SOURCE_MARKETPLACE];
 
     /** Penggalan nama layanan kirim yang harus berangkat hari itu juga. */
     public const EXPRESS_MARKERS = ['instan', 'instant', 'same day', 'sameday', 'besok sampai', 'next day'];
@@ -111,7 +104,7 @@ class OrderPlanner
 
     /**
      * Ringkasan beberapa tabel yang memengaruhi hasil. Berubah bila stok,
-     * resi, hasil scan, resep paket, lama PO, atau pengaturan berubah.
+     * resi, hasil scan, resep paket, atau pengaturan berubah.
      */
     public function fingerprint(): string
     {
@@ -140,9 +133,6 @@ class OrderPlanner
                     (SELECT MAX(id) FROM outbounds WHERE tenant_id = :t) AS f5,
                     (SELECT COUNT(*) FROM product_bundle_items WHERE tenant_id = :t) AS f6,
                     (SELECT MAX(updated_at) FROM product_bundle_items WHERE tenant_id = :t) AS f7,
-                    (SELECT COUNT(*) FROM product_po_periods WHERE tenant_id = :t) AS f8,
-                    (SELECT MAX(updated_at) FROM product_po_periods WHERE tenant_id = :t) AS f9,
-                    (SELECT MAX(id) FROM product_po_periods WHERE tenant_id = :t) AS f10,
                     (SELECT COUNT(*) FROM app_settings WHERE tenant_id = :t) AS f11,
                     (SELECT MAX(updated_at) FROM app_settings WHERE tenant_id = :t) AS f12
             ) base
@@ -208,12 +198,11 @@ class OrderPlanner
         $items = $this->orderItems();
         $outbounds = $this->openOutbounds(array_keys($orders));
         $products = $this->products();
-        $periods = new PoPeriodResolver;
         $normalDays = AppSetting::normalShipDays();
 
         // 1. Batas kirim.
         foreach ($orders as $id => &$order) {
-            $deadline = $this->deadline($order, $items[$id] ?? [], $products, $periods, $normalDays);
+            $deadline = $this->deadline($order, $normalDays);
 
             $order['new'] = $deadline + [
                 'stock_status' => null,
@@ -296,66 +285,20 @@ class OrderPlanner
 
     /**
      * @param  array<string, mixed>  $order
-     * @param  array<int, array<string, mixed>>  $items
-     * @param  array<int, array<string, mixed>>  $products
      * @return array<string, mixed>
      */
-    protected function deadline(array $order, array $items, array $products, PoPeriodResolver $periods, int $normalDays): array
+    protected function deadline(array $order, int $normalDays): array
     {
         $ref = Carbon::parse($order['ref']);
         $express = self::isExpress($order['shipping_method']);
-        $computed = null;
-        $poDays = null;
-        $source = null;
-
-        $normal = function () use ($ref, $express, $normalDays) {
-            return $express ? $ref->copy()->endOfDay() : $ref->copy()->addDays($normalDays);
-        };
-
-        if ($order['is_preorder'] === 0) {
-            $computed = $normal();
-            $source = self::SOURCE_NORMAL;
-        } else {
-            $days = [];
-            $missing = false;
-
-            foreach ($items as $item) {
-                $value = $item['product_id'] ? $periods->daysFor((int) $item['product_id'], $products, $ref) : null;
-
-                if ($value === null) {
-                    $missing = true;
-                } else {
-                    $days[] = $value;
-                }
-            }
-
-            if ($order['is_preorder'] === null && $days === []) {
-                // Data lama tanpa penanda PO dan tanpa lama PO: belum bisa dihitung.
-                $missing = true;
-            }
-
-            if (! $missing && $days !== []) {
-                $poDays = max($days);
-
-                if ($poDays > 0) {
-                    $computed = $ref->copy()->addDays($poDays);
-                    $source = self::SOURCE_PO;
-                } else {
-                    $computed = $normal();
-                    $source = self::SOURCE_NORMAL;
-                }
-            }
-        }
-
+        $computed = ($express ? $ref->copy()->endOfDay() : $ref->copy()->addDays($normalDays))->toDateTimeString();
         $locked = in_array($order['ship_by_source'], self::LOCKED_SOURCES, true);
-        $computedValue = $computed?->toDateTimeString();
 
         return [
-            'computed_ship_by' => $computedValue,
-            'po_days' => $poDays,
-            'ship_by' => $locked ? $order['ship_by'] : $computedValue,
-            'ship_by_source' => $locked ? $order['ship_by_source'] : $source,
-            'is_priority' => $express || $order['ship_by_source'] === self::SOURCE_TIKTOK,
+            'computed_ship_by' => $computed,
+            'ship_by' => $locked ? $order['ship_by'] : $computed,
+            'ship_by_source' => $locked ? $order['ship_by_source'] : self::SOURCE_NORMAL,
+            'is_priority' => $express,
         ];
     }
 
@@ -430,22 +373,20 @@ class OrderPlanner
                 ->whereColumn('outbounds.shipment_order_id', 'shipment_orders.id')
                 ->where('outbounds.status', Outbound::STATUS_POSTED))
             ->select([
-                'id', 'is_preorder', 'paid_at', 'order_date', 'created_at', 'shipping_method',
-                'computed_ship_by', 'po_days', 'ship_by', 'ship_by_source', 'is_priority',
+                'id', 'paid_at', 'order_date', 'created_at', 'shipping_method',
+                'computed_ship_by', 'ship_by', 'ship_by_source', 'is_priority',
                 'stock_status', 'stock_note',
             ])
             ->cursor();
 
         foreach ($rows as $row) {
             $orders[(int) $row->id] = [
-                'is_preorder' => $row->is_preorder === null ? null : (int) $row->is_preorder,
                 'ref' => (string) ($row->paid_at ?? $row->order_date ?? $row->created_at),
                 'shipping_method' => $row->shipping_method,
                 'ship_by' => $row->ship_by ? Carbon::parse($row->ship_by)->toDateTimeString() : null,
                 'ship_by_source' => $row->ship_by_source,
                 'old' => [
                     'computed_ship_by' => $row->computed_ship_by ? Carbon::parse($row->computed_ship_by)->toDateTimeString() : null,
-                    'po_days' => $row->po_days === null ? null : (int) $row->po_days,
                     'ship_by' => $row->ship_by ? Carbon::parse($row->ship_by)->toDateTimeString() : null,
                     'ship_by_source' => $row->ship_by_source,
                     'is_priority' => (bool) $row->is_priority,
@@ -592,7 +533,7 @@ class OrderPlanner
      */
     protected function write(array $orders): void
     {
-        $columns = ['computed_ship_by', 'po_days', 'ship_by', 'ship_by_source', 'is_priority', 'stock_status', 'stock_note'];
+        $columns = ['computed_ship_by', 'ship_by', 'ship_by_source', 'is_priority', 'stock_status', 'stock_note'];
         $changed = [];
 
         foreach ($orders as $id => $order) {
@@ -615,7 +556,6 @@ class OrderPlanner
         // MySQL dan SQLite mengubahnya sendiri, jadi cast hanya untuk pgsql.
         $casts = DB::connection()->getDriverName() === 'pgsql' ? [
             'computed_ship_by' => 'timestamp',
-            'po_days' => 'integer',
             'ship_by' => 'timestamp',
             'is_priority' => 'boolean',
         ] : [];

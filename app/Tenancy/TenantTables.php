@@ -11,7 +11,7 @@ final class TenantTables
 {
     public const ALL = [
         'users', 'roles', 'app_settings',
-        'products', 'product_groups', 'product_bundle_items', 'product_imports', 'product_po_periods',
+        'products', 'product_groups', 'product_bundle_items', 'product_imports',
         'suppliers', 'supplier_replacements', 'supplier_replacement_items',
         'inbounds', 'inbound_items',
         'outbounds', 'outbound_items', 'outbound_bundles',
@@ -19,7 +19,7 @@ final class TenantTables
         'stock_opnames', 'stock_opname_items',
         'damaged_disposals', 'damaged_disposal_items',
         'return_receipts', 'return_receipt_items', 'return_receipt_foreign_items',
-        'shipment_imports', 'shipment_import_failures', 'shipment_orders', 'shipment_order_items',
+        'shipment_orders', 'shipment_order_items',
         'stock_api_sync_records', 'stock_api_allowed_ips',
         'job_positions', 'work_shifts', 'holidays', 'employees',
         'attendance_locations', 'attendance_devices', 'attendance_punches', 'attendance_leaves',

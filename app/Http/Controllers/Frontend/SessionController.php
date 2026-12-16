@@ -15,7 +15,7 @@ use Illuminate\Http\Request;
 /**
  * Data awal tampilan Next.js: siapa yang masuk, tenantnya, izin, status
  * langganan, dan menu yang boleh dibuka. Menu memakai sumber yang sama
- * dengan sidebar Blade (App\Support\Navigation).
+ * dengan App\Support\Navigation.
  */
 class SessionController extends Controller
 {

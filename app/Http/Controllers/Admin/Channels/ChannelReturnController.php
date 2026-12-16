@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Admin\Channels;
 
 use App\Channels\ChannelReturnLinker;
 use App\Http\Controllers\Controller;
-use App\Http\Middleware\NextFrontendResponses;
 use App\Models\ChannelAccount;
 use App\Models\ChannelReturn;
 use App\Support\Listing;
@@ -53,9 +52,7 @@ class ChannelReturnController extends Controller implements HasMiddleware
             ->paginate(Listing::perPage($request, 50))
             ->withQueryString();
 
-        $next = NextFrontendResponses::wantsNext($request)
-            ? ['linkLabels' => ChannelReturn::linkLabels()]
-            : [];
+        $next = ['linkLabels' => ChannelReturn::linkLabels()];
 
         return view('admin.channels.returns', $next + [
             'returns' => $returns,

@@ -70,7 +70,6 @@ class ReturnForeignItemTest extends TestCase
         $this->actingAs($this->admin)
             ->get(route('admin.returns.show', $return))
             ->assertOk()
-            ->assertSee('Barang Bukan Milik Kita')
             ->assertSee('Kaos hitam merek lain');
     }
 

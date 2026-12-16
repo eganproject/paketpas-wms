@@ -9,8 +9,6 @@ use App\Models\ChannelReturn;
 use App\Models\Product;
 use App\Models\ReturnReceipt;
 use App\Services\BundleExploder;
-use App\Services\ShopeeImportService;
-use App\Services\TikTokImportService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -250,8 +248,8 @@ class ChannelReturnLinker
     public static function marketplaceLabel(string $channel): string
     {
         return match ($channel) {
-            'shopee' => ShopeeImportService::MARKETPLACE,
-            'tiktok_shop' => TikTokImportService::MARKETPLACE,
+            'shopee' => 'Shopee',
+            'tiktok_shop' => 'TikTok Shop',
             default => Str::headline($channel),
         };
     }

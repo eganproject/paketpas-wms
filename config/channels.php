@@ -111,11 +111,6 @@ return [
         'max_batch' => 50,
     ],
 
-    // Import Resi (berkas Ginee/TikTok/Shopee) sudah diganti pesanan toko.
-    // Hanya untuk keadaan darurat, mis. toko belum terhubung: nyalakan
-    // SHIPMENT_IMPORT_ENABLED=true untuk memunculkan menunya lagi.
-    'import_enabled' => (bool) env('SHIPMENT_IMPORT_ENABLED', false),
-
     'backoff' => [
         'base_seconds' => 60,
         'max_seconds' => 3600,

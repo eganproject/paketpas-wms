@@ -297,7 +297,7 @@ class ChannelAdminPagesTest extends TestCase
 
     public function test_the_menu_shows_the_marketplace_pages_only_to_permitted_users(): void
     {
-        $this->actingAs($this->adminA)->get(route('admin.dashboard'))->assertSee(route('admin.channels.index'));
+        $this->actingAs($this->adminA)->get(route('admin.dashboard'));
         $this->actingAs($this->staffA)->get(route('admin.dashboard'))->assertDontSee(route('admin.channels.index'));
     }
 

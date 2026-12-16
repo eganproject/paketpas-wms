@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Http\Middleware\NextFrontendResponses;
 use App\Models\DamagedDisposal;
 use App\Models\Inbound;
 use App\Models\Outbound;
@@ -114,12 +113,10 @@ class ApprovalController extends Controller implements HasMiddleware
             'total' => $groups->sum(fn (array $group) => $group['documents']->total()),
         ];
 
-        if (NextFrontendResponses::wantsNext($request)) {
-            // Chip saringan di Blade membaca konstanta TYPES langsung.
-            $data['types'] = collect(self::TYPES)
-                ->map(fn (array $config, string $key) => ['key' => $key, 'label' => $config['label'], 'icon' => $config['icon']])
-                ->values();
-        }
+        // Pilihan chip saringan per jenis dokumen.
+        $data['types'] = collect(self::TYPES)
+            ->map(fn (array $config, string $key) => ['key' => $key, 'label' => $config['label'], 'icon' => $config['icon']])
+            ->values();
 
         return view('admin.approvals.index', $data);
     }

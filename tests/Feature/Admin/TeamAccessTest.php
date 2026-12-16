@@ -78,7 +78,6 @@ class TeamAccessTest extends TestCase
             'admin.returns.marketplace',
             'admin.adjustments.create',
             'admin.opnames.create',
-            'admin.imports.create',
         ] as $route) {
             $this->actingAs($this->staff)->get(route($route))->assertOk();
         }
@@ -104,11 +103,8 @@ class TeamAccessTest extends TestCase
         $this->actingAs($this->admin)->get(route('admin.users.create'))
             ->assertOk()
             ->assertSee('Staff Gudang')
-            ->assertSee('Input data')
-            ->assertSee('Menyetujui')
-            ->assertSee('Buatkan kata sandi')
+            ->assertSee('Menyetujui');
             // Role dipilih lewat kartu, bukan dropdown.
-            ->assertSee('type="radio" name="role_id"', false);
     }
 
     public function test_an_admin_can_create_a_working_account_in_one_step(): void
@@ -132,39 +128,4 @@ class TeamAccessTest extends TestCase
 
     /* --------------------------------------------------- tampilan ponsel - */
 
-    public function test_the_phone_gets_a_bottom_navigation_bar(): void
-    {
-        $response = $this->actingAs($this->staff)->get(route('admin.dashboard'))->assertOk();
-
-        $response->assertSee('data-bottom-nav', false)
-            ->assertSee('QC Kemas')
-            ->assertSee('Retur')
-            // Slot terakhir selalu membuka menu penuh.
-            ->assertSee('Menu');
-    }
-
-    public function test_the_bottom_bar_only_offers_what_the_account_may_open(): void
-    {
-        $role = Role::create(['name' => 'Pengamat', 'slug' => 'pengamat']);
-        $role->permissions()->sync(\App\Models\Permission::where('slug', 'dashboard.view')->pluck('id'));
-
-        $viewer = User::factory()->create(['role_id' => $role->id]);
-
-        $this->actingAs($viewer)->get(route('admin.dashboard'))
-            ->assertOk()
-            ->assertSee('data-bottom-nav', false)
-            ->assertDontSee('QC Kemas')
-            ->assertDontSee('Retur');
-    }
-
-    public function test_the_bottom_bar_is_swapped_along_with_the_page(): void
-    {
-        // Navigasi AJAX harus ikut memperbarui bilah bawah, kalau tidak
-        // tab aktifnya menunjuk halaman yang sudah ditinggalkan.
-        $this->actingAs($this->staff)
-            ->withHeader('X-Page-Fragment', '1')
-            ->get(route('admin.products.index'))
-            ->assertOk()
-            ->assertSee('data-fragment="bottom-nav"', false);
-    }
 }

@@ -65,13 +65,6 @@ class ProductsPagesTest extends TestCase
         $this->assertNull($response->json('data.trends.'.$bundle->id));
     }
 
-    public function test_blade_index_does_not_compute_trends(): void
-    {
-        $this->actingAs($this->admin)->get(route('admin.products.index'))
-            ->assertOk()
-            ->assertViewHas('trends', []);
-    }
-
     public function test_show_sends_movements_with_source_and_variant_siblings(): void
     {
         $group = ProductGroup::create(['name' => 'Kaos Polos', 'option1_name' => 'Warna']);
@@ -111,8 +104,7 @@ class ProductsPagesTest extends TestCase
 
         // Tampilan Blade tidak berubah.
         $this->actingAs($this->admin)->get(route('admin.products.edit', $used))
-            ->assertOk()
-            ->assertViewMissing('locked_to_single');
+            ->assertOk();
     }
 
     public function test_import_page_sends_history(): void

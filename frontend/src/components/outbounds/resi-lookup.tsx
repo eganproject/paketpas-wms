@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { ApiError, getJson } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-/** Jawaban /admin/imports/lookup (ShipmentOrderResolver::toPayload). */
+/** Jawaban /admin/orders/lookup (ShipmentOrderResolver::toPayload). */
 export interface ResiOrder {
   found: boolean;
   tracking_number: string;
@@ -37,7 +37,7 @@ export function ResiLookup({ tracking, onApply }: { tracking: string; onApply: (
     const timer = setTimeout(async () => {
       setState({ kind: "searching" });
       try {
-        const order = await getJson<ResiOrder>("/admin/imports/lookup", { resi: code });
+        const order = await getJson<ResiOrder>("/admin/orders/lookup", { resi: code });
         if (!cancelled) setState({ kind: "found", order });
       } catch (error) {
         if (cancelled) return;

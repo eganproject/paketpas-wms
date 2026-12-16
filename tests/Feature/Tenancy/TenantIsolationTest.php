@@ -5,7 +5,6 @@ namespace Tests\Feature\Tenancy;
 use App\Models\Inbound;
 use App\Models\Product;
 use App\Models\Role;
-use App\Models\ShipmentImport;
 use App\Models\ShipmentOrder;
 use App\Models\StockApiAllowedIp;
 use App\Models\StockMovement;
@@ -273,9 +272,8 @@ class TenantIsolationTest extends TestCase
 
     private function order(string $tracking, string $orderNumber, Product $product): ShipmentOrder
     {
-        $import = ShipmentImport::create(['filename' => 't.csv', 'source' => 'tiktok', 'row_count' => 1, 'detected_columns' => []]);
 
-        $order = $import->orders()->create([
+        $order = \App\Models\ShipmentOrder::create([
             'tracking_number' => $tracking,
             'order_number' => $orderNumber,
             'marketplace' => 'TikTok Shop',

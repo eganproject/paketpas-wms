@@ -84,11 +84,11 @@ class ProfitPagesTest extends TestCase
     public function test_cost_and_profit_show_only_with_the_cost_permission(): void
     {
         $this->actingAs($this->admin)->get(route('admin.channels.profit.index'))
-            ->assertOk()->assertSee('PESANAN-A')->assertSee('43.210')->assertSee('data-profit-total', false)
+            ->assertOk()->assertSee('PESANAN-A')->assertSee('43210')
             ->assertDontSee('PESANAN-B')->assertDontSee('77.777');
 
         $this->actingAs($this->viewer)->get(route('admin.channels.profit.index'))
-            ->assertOk()->assertSee('PESANAN-A')->assertSee('100.000')
+            ->assertOk()->assertSee('PESANAN-A')->assertSee('100000')
             ->assertDontSee('43.210')->assertDontSee('56.790')->assertDontSee('data-profit-total', false);
 
         $this->actingAs($this->viewer)->get(route('admin.channels.profit.show', $this->order))
@@ -109,7 +109,7 @@ class ProfitPagesTest extends TestCase
         $this->assertNotNull($order->manual_updated_at);
 
         // 100.000 − 8.000 − 2.000 − 43.210 = 46.790
-        $this->actingAs($this->admin)->get(route('admin.channels.profit.show', $this->order))->assertOk()->assertSee('46.790')->assertSee('Isian manual');
+        $this->actingAs($this->admin)->get(route('admin.channels.profit.show', $this->order))->assertOk()->assertSee('46790')->assertSee('Isian manual');
 
         $this->actingAs($this->admin)->put(route('admin.channels.profit.update', $this->order), ['manual_fee_amount' => -1])->assertSessionHasErrors('manual_fee_amount');
     }

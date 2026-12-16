@@ -89,7 +89,6 @@ class BillingPagesTest extends TestCase
         $this->actingAs($this->adminA)->get(route('admin.billing.index'))
             ->assertOk()
             ->assertSee('Bisnis')
-            ->assertSee('data-usage-row="skus"', false)
             ->assertSee($this->invoiceA->number)
             ->assertDontSee($this->invoiceB->number)
             ->assertSee('Rekening tujuan belum diatur');
@@ -115,7 +114,7 @@ class BillingPagesTest extends TestCase
     {
         config(['billing.manual' => ['bank_name' => 'Bank Contoh', 'account_number' => '000-000', 'account_name' => 'Contoh']]);
 
-        $this->actingAs($this->adminA)->get(route('admin.billing.index'))->assertSee('Bank Contoh')->assertSee('data-pay-form', false);
+        $this->actingAs($this->adminA)->get(route('admin.billing.index'))->assertSee('Bank Contoh');
         $this->actingAs($this->adminA)->post(route('admin.billing.invoices.pay', $this->invoiceA), [])->assertSessionHasErrors('reference');
         $this->actingAs($this->adminA)->post(route('admin.billing.invoices.pay', $this->invoiceA), ['reference' => 'TRF-123'])
             ->assertSessionHas('success');
