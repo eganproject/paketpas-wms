@@ -263,13 +263,20 @@ class InboundsOutboundsSuppliersPagesTest extends TestCase
     {
         $package = $this->package('SPXID3', 2, 0, verified: false);
 
+        // Paket dari data pesanan dibuka di QC Kemas pada resinya.
         $this->next(route('admin.outbounds.scan', $package))
+            ->assertOk()
+            ->assertJsonPath('redirect', '/admin/outbounds/marketplace?outbound='.$package->id);
+
+        // Dokumen marketplace buatan tangan (tanpa data pesanan) tetap punya panel scan.
+        $handmade = $this->package('SPXID4', 2, 0, verified: false);
+        $handmade->forceFill(['shipment_order_id' => null])->save();
+
+        $this->next(route('admin.outbounds.scan', $handmade))
             ->assertOk()
             ->assertJsonPath('view', 'admin.outbounds.scan')
             ->assertJsonPath('data.progress.resi_verified', false)
-            ->assertJsonPath('data.progress.total', 2)
-            ->assertJsonPath('data.outbound.shipment_order.order_number', 'ORD-SPXID3')
-            ->assertJsonPath('data.outbound.marketplace', 'Shopee');
+            ->assertJsonPath('data.progress.total', 2);
 
         // Endpoint scan tetap menjawab JSON apa adanya.
         $this->actingAs($this->admin)

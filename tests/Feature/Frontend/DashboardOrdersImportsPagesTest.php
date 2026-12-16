@@ -189,10 +189,10 @@ class DashboardOrdersImportsPagesTest extends TestCase
 
     public function test_import_pages_send_batches_detail_and_reports(): void
     {
+        // Data Resi lama kini satu dengan Pesanan.
         $this->next(route('admin.imports.index'))
             ->assertOk()
-            ->assertJsonPath('view', 'admin.imports.index')
-            ->assertJsonStructure(['data' => ['orders' => ['data' => [['tracking_number', 'items', 'is_fully_matched']], 'meta'], 'marketplaces', 'couriers']]);
+            ->assertJsonPath('redirect', '/admin/orders');
 
         $this->next(route('admin.imports.batches'))
             ->assertOk()

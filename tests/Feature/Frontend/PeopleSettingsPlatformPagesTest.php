@@ -313,16 +313,15 @@ class PeopleSettingsPlatformPagesTest extends TestCase
 
         $this->send('POST', '/admin/roles', ['name' => ''])->assertStatus(422)->assertJsonValidationErrors(['name']);
 
-        $permissions = $this->next("/admin/permissions?role={$staff->id}")->assertOk()
-            ->assertJsonPath('view', 'admin.permissions.index')
-            ->assertJsonPath('data.role.id', $staff->id)
-            ->assertJsonPath('data.grantable', null)
-            ->assertJsonStructure(['data' => ['roles' => [['id', 'users_count', 'permissions', 'job_positions']]]]);
-        $this->assertSame('Staf Gudang', collect($permissions->json('data.roles'))->firstWhere('id', $staff->id)['job_positions'][0]['name']);
+        // Hak akses kini diatur di halaman Peran; alamat lama diarahkan ke sana.
+        $this->next("/admin/permissions?role={$staff->id}")->assertOk()
+            ->assertJsonPath('redirect', "/admin/roles/{$staff->id}/edit");
+        $this->next('/admin/roles/'.$staff->id.'/edit')->assertOk()
+            ->assertJsonPath('data.grantable', null);
 
         $ids = Permission::whereIn('slug', ['products.view'])->pluck('id')->all();
         $this->send('PUT', '/admin/permissions', ['role_id' => $staff->id, 'permissions' => $ids])->assertOk()
-            ->assertJsonPath('redirect', "/admin/permissions?role={$staff->id}")
+            ->assertJsonPath('redirect', "/admin/roles/{$staff->id}/edit")
             ->assertJsonPath('flash.success', 'Hak akses Staff Gudang berhasil disimpan.');
 
         foreach (['/admin/roles', '/admin/permissions'] as $uri) {
