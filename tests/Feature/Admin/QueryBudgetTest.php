@@ -76,6 +76,10 @@ class QueryBudgetTest extends TestCase
     {
         $queries = $this->measure($route);
 
+        // +1 di setiap halaman: setelan modul klien (Absensi & Karyawan) untuk
+        // menu samping, satu baris tenants per request.
+        $budget += 1;
+
         $this->assertLessThanOrEqual(
             $budget,
             $queries,

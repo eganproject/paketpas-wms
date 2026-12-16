@@ -692,7 +692,11 @@ class OwnerReportService
         $attendance = collect();
         $employees = $users->pluck('employee')->filter();
 
-        if ($employees->isNotEmpty() && $range->from && $range->to) {
+        // Kehadiran hanya dihitung bila modul Absensi & Karyawan terbuka.
+        $attendanceEnabled = app(\App\Billing\ModuleAccess::class)
+            ->enabled(\App\Tenancy\TenantContext::current()->id(), \App\Billing\ModuleAccess::ATTENDANCE);
+
+        if ($attendanceEnabled && $employees->isNotEmpty() && $range->from && $range->to) {
             $from = CarbonImmutable::parse($range->from);
             $to = CarbonImmutable::parse($range->to);
 

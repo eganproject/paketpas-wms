@@ -74,8 +74,20 @@ export interface SessionData {
     past_due: boolean;
     grace_ends_at: string | null;
   } | null;
+  /** Modul per paket (mis. Absensi & Karyawan) dan statusnya untuk klien ini. */
+  modules?: SessionModule[];
+  module_override_labels?: Record<ModuleOverride, string>;
   navigation: NavSection[];
   csrf_token: string;
+}
+
+export type ModuleOverride = "plan" | "on" | "off";
+
+export interface SessionModule {
+  code: string;
+  label: string;
+  description: string;
+  enabled: boolean;
 }
 
 export type Id = number | string;

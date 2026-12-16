@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Billing\ModuleAccess;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -29,7 +30,7 @@ class Plan extends Model
 
     protected $fillable = [
         'code', 'name', 'description', 'price_monthly', 'price_yearly', 'trial_days',
-        'max_stores', 'max_users', 'max_orders_per_month', 'max_skus', 'is_active', 'sort_order',
+        'max_stores', 'max_users', 'max_orders_per_month', 'max_skus', 'modules', 'is_active', 'sort_order',
     ];
 
     protected function casts(): array
@@ -42,6 +43,7 @@ class Plan extends Model
             'max_users' => 'integer',
             'max_orders_per_month' => 'integer',
             'max_skus' => 'integer',
+            'modules' => 'array',
             'is_active' => 'boolean',
             'sort_order' => 'integer',
         ];
@@ -62,6 +64,22 @@ class Plan extends Model
         $column = self::LIMITS[$metric] ?? null;
 
         return $column === null ? null : $this->getAttribute($column);
+    }
+
+    /**
+     * Modul berbayar yang dibuka paket ini (lihat App\Billing\ModuleAccess).
+     * Kode yang tidak dikenal diabaikan.
+     *
+     * @return list<string>
+     */
+    public function moduleCodes(): array
+    {
+        return array_values(array_intersect(ModuleAccess::codes(), (array) ($this->modules ?? [])));
+    }
+
+    public function includesModule(string $module): bool
+    {
+        return in_array($module, $this->moduleCodes(), true);
     }
 
     public function price(string $cycle): int

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin\Platform;
 
+use App\Billing\ModuleAccess;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\NextFrontendResponses;
 use App\Models\Tenant;
@@ -37,7 +38,15 @@ class TenantController extends Controller implements HasMiddleware
             ->orderBy('id')
             ->get();
 
-        return view('admin.platform.tenants.index', compact('tenants'));
+        $modules = app(ModuleAccess::class);
+        // Status modul tiap klien: setelan manual dan hasil akhirnya.
+        $moduleState = $tenants->mapWithKeys(fn (Tenant $tenant) => [$tenant->id => collect(ModuleAccess::codes())
+            ->mapWithKeys(fn (string $code) => [$code => [
+                'source' => $modules->source($tenant->id, $code),
+                'enabled' => $modules->enabled($tenant->id, $code),
+            ]])->all()]);
+
+        return view('admin.platform.tenants.index', compact('tenants', 'moduleState'));
     }
 
     public function store(Request $request, TenantProvisioner $provisioner): RedirectResponse
@@ -68,8 +77,16 @@ class TenantController extends Controller implements HasMiddleware
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'is_active' => ['boolean'],
+            // Setelan manual modul berbayar: ikut paket / selalu aktif / selalu mati.
+            'modules' => ['sometimes', 'array'],
+            'modules.*' => ['string', Rule::in(array_keys(ModuleAccess::OVERRIDE_LABELS))],
         ]);
         $data['is_active'] = $request->boolean('is_active');
+
+        foreach (array_intersect_key($data['modules'] ?? [], ModuleAccess::MODULES) as $module => $mode) {
+            $tenant->setModuleOverride($module, $mode);
+        }
+        unset($data['modules']);
 
         if (! $data['is_active'] && $tenant->id === $request->user()->tenant_id) {
             throw ValidationException::withMessages([

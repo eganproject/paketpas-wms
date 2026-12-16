@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Billing\ModuleAccess;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreUserRequest;
 use App\Http\Requests\Admin\UpdateUserRequest;
@@ -65,6 +66,7 @@ class UserController extends Controller implements HasMiddleware
             // kemampuan tiap role dengan bahasa manusia.
             'roles' => $this->assignableRoles(),
             'employees' => $this->linkableEmployees(null),
+            'linkEmployees' => $this->employeesEnabled(),
         ]);
     }
 
@@ -75,7 +77,10 @@ class UserController extends Controller implements HasMiddleware
         unset($data['employee_id']);
 
         $user = User::create($data);
-        $this->linkEmployee($user, $employeeId);
+
+        if ($this->employeesEnabled()) {
+            $this->linkEmployee($user, $employeeId);
+        }
 
         return redirect()
             ->route('admin.users.index')
@@ -99,6 +104,7 @@ class UserController extends Controller implements HasMiddleware
             // kemampuan tiap role dengan bahasa manusia.
             'roles' => $this->assignableRoles(),
             'employees' => $this->linkableEmployees($user),
+            'linkEmployees' => $this->employeesEnabled(),
         ]);
     }
 
@@ -114,7 +120,8 @@ class UserController extends Controller implements HasMiddleware
 
         $user->update($data);
 
-        if ($request->has('employee_id')) {
+        // Modul Absensi & Karyawan tertutup: tautan karyawan tidak diubah.
+        if ($request->has('employee_id') && $this->employeesEnabled()) {
             $this->linkEmployee($user, $employeeId);
         }
 
@@ -150,12 +157,24 @@ class UserController extends Controller implements HasMiddleware
      */
     protected function linkableEmployees(?User $user)
     {
+        if (! $this->employeesEnabled()) {
+            return collect();
+        }
+
         return Employee::query()
             ->with('jobPosition:id,name,role_id')
             ->where(fn ($query) => $query->whereNull('user_id')->when($user, fn ($q) => $q->orWhere('user_id', $user->id)))
             ->where(fn ($query) => $query->where('is_active', true)->when($user, fn ($q) => $q->orWhere('user_id', $user->id)))
             ->orderBy('name')
             ->get(['id', 'code', 'name', 'phone', 'position', 'job_position_id', 'user_id']);
+    }
+
+    /**
+     * Data karyawan termasuk modul berbayar Absensi & Karyawan.
+     */
+    protected function employeesEnabled(): bool
+    {
+        return app(ModuleAccess::class)->enabled(auth()->user()?->tenant_id, ModuleAccess::ATTENDANCE);
     }
 
     /**

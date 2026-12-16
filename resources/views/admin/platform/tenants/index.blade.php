@@ -50,6 +50,7 @@
                         <th>Kode</th>
                         <th>Pengguna</th>
                         <th>Token API stok</th>
+                        <th>Modul</th>
                         <th>Status</th>
                         <th class="text-right">Aksi</th>
                     </tr>
@@ -69,6 +70,21 @@
                             <td class="font-mono text-sm">{{ $tenant->slug }}</td>
                             <td class="text-sm">{{ $tenant->users_count }}</td>
                             <td class="text-sm text-ink-600">{{ $tenant->stock_api_token_hash ? 'Ada' : 'Belum ada' }}</td>
+                            <td class="space-y-1">
+                                @foreach (\App\Billing\ModuleAccess::MODULES as $code => $module)
+                                    @php $state = $moduleState[$tenant->id][$code]; @endphp
+                                    <div data-tenant-module="{{ $code }}" data-enabled="{{ $state['enabled'] ? 'yes' : 'no' }}">
+                                        <p class="text-xs text-ink-500">{{ $module['label'] }}:
+                                            <x-ui.badge :variant="$state['enabled'] ? 'green' : 'gray'">{{ $state['enabled'] ? 'Terbuka' : 'Tertutup' }}</x-ui.badge>
+                                        </p>
+                                        <x-ui.select name="modules[{{ $code }}]" form="update-tenant-{{ $tenant->id }}" class="mt-1 w-36">
+                                            @foreach (\App\Billing\ModuleAccess::OVERRIDE_LABELS as $mode => $label)
+                                                <option value="{{ $mode }}" @selected($state['source'] === $mode)>{{ $label }}</option>
+                                            @endforeach
+                                        </x-ui.select>
+                                    </div>
+                                @endforeach
+                            </td>
                             <td>
                                 <input type="hidden" name="is_active" value="0" form="update-tenant-{{ $tenant->id }}">
                                 <label class="inline-flex cursor-pointer items-center gap-2">
@@ -96,7 +112,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="7" class="py-6 text-center text-sm text-ink-400">Belum ada klien. Tambahkan lewat formulir di atas.</td></tr>
+                        <tr><td colspan="8" class="py-6 text-center text-sm text-ink-400">Belum ada klien. Tambahkan lewat formulir di atas.</td></tr>
                     @endforelse
                 </tbody>
             </table>

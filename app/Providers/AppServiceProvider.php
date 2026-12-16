@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Billing\ModuleAccess;
 use App\Channels\ChannelRegistry;
 use App\Channels\ChannelStockNotifier;
 use App\Models\MobileToken;
@@ -120,6 +121,12 @@ class AppServiceProvider extends ServiceProvider
             // platform; Super Admin sebuah tenant pun tidak lolos di sini.
             if (self::isPlatformAbility($ability)) {
                 return $user->isPlatformAdmin();
+            }
+
+            // Modul berbayar yang tidak termasuk paket klien ini (mis.
+            // Absensi & Karyawan): ditolak untuk siapa pun, Super Admin juga.
+            if (app(ModuleAccess::class)->deniesAbility($user->tenant_id, $ability)) {
+                return false;
             }
 
             if ($user->isSuperAdmin()) {

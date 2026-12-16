@@ -53,6 +53,12 @@
                     @if ($subscription->cancel_at_period_end)
                         <div class="text-ink-500">Berhenti di akhir periode ini.</div>
                     @endif
+                    @foreach (\App\Billing\ModuleAccess::MODULES as $code => $module)
+                        @php $moduleOn = app(\App\Billing\ModuleAccess::class)->enabled($subscription->tenant_id, $code); @endphp
+                        <div data-billing-module="{{ $code }}" data-enabled="{{ $moduleOn ? 'yes' : 'no' }}">
+                            {{ $module['label'] }}: <strong>{{ $moduleOn ? 'termasuk' : 'tidak termasuk paket ini' }}</strong>
+                        </div>
+                    @endforeach
                 </dl>
             </div>
 

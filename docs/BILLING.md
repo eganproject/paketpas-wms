@@ -7,6 +7,8 @@ gateway palsu khusus tes.
 
 ## Yang diputuskan Ega (belum diisi)
 
+- **Paket mana yang membuka Absensi & Karyawan**, dan harganya. Lihat
+  "Modul per paket".
 - **Harga & batas paket.** `PlanSeeder` hanya membuat contoh `dasar`,
   `bisnis`, `pro` dengan harga Rp 0 dan **nonaktif**. Isi harga dan batas
   di menu Langganan > Paket (admin platform), lalu aktifkan. Seeder tidak
@@ -30,7 +32,8 @@ gateway palsu khusus tes.
 
 - `plans` (global): kode, nama, harga bulanan/tahunan, `trial_days`
   opsional, batas `max_stores`, `max_users`, `max_orders_per_month`,
-  `max_skus` (kosong = tanpa batas), `is_active`.
+  `max_skus` (kosong = tanpa batas), `modules` (modul berbayar yang dibuka,
+  lihat "Modul per paket"), `is_active`.
 - `subscriptions` (per tenant, satu baris per tenant), `subscription_events`
   (riwayat perubahan status).
 - `invoices`, `invoice_items`, `payments` (per tenant).
@@ -90,6 +93,54 @@ adalah **batas keras** (`PlanLimitGuard` menolak menambah baris baru atau
 mengaktifkan lagi). Pesanan hanya **batas lunak** (peringatan saja),
 supaya gudang tidak berhenti mengirim di tengah bulan. Ubah lewat
 `billing.hard_limits`.
+
+## Modul per paket
+
+Sebagian fitur adalah modul berbayar yang hanya terbuka bila paket
+langganan klien menyertakannya. Saat ini satu modul:
+
+| Kode | Nama | Isi |
+|---|---|---|
+| `attendance` | Absensi & Karyawan | Kehadiran harian, izin/sakit/cuti, rekap, data karyawan, jabatan, jam kerja & hari libur, lokasi & mesin absen, absen dari HP |
+
+Modul dijual lewat paket, bukan sebagai biaya terpisah: klien yang ingin
+absensi pindah ke paket yang menyertakannya. Jadi tidak ada baris invoice
+tambahan; harga paket itulah harganya.
+
+Penentuan per klien (`App\Billing\ModuleAccess`):
+
+1. Setelan manual admin platform di halaman Klien
+   (`tenants.module_overrides`): "Selalu aktif" atau "Selalu mati".
+2. Klien tanpa langganan: terbuka (sama seperti tanpa batas paket).
+3. Selain itu: terbuka hanya bila `plans.modules` paketnya berisi kode
+   modul itu. Diatur lewat centang di halaman Paket Langganan.
+
+Tenant 1 dikunci "Selalu aktif" oleh migrasi supaya absensi yang sudah
+berjalan tidak tertutup bila kelak tenant 1 diberi paket.
+
+Bila modul tertutup, gagal-tertutup di semua pintu:
+
+- Hak akses `attendance.*`, `leaves.*`, `attendance-settings.*`,
+  `employees.*`, `work-shifts.*` ditolak untuk semua pengguna klien itu,
+  termasuk Super Admin, jadi menu, tombol, dan pencarian cepat ikut hilang.
+- Rute web modul dibungkus middleware `module:attendance` (403).
+- API HP `/api/mobile/absen*` dibungkus `module:attendance,mobile`
+  (JSON 403 dengan `module_disabled`), dan `can.absen` di `/api/mobile/me`
+  bernilai `false`.
+- Mesin fingerprint klien itu diperlakukan seperti mesin tak dikenal (401);
+  tap tidak disimpan. Mesin ZKTeco biasanya mengirim ulang tap yang belum
+  diterima setelah modul dibuka lagi, selama masih tersimpan di mesin,
+  tetapi itu perilaku mesin dan tidak dijamin.
+- Form Pengguna tidak menampilkan dan tidak mengubah tautan karyawan.
+- Tab Kinerja Tim di Ringkasan Bisnis tidak menghitung kehadiran.
+
+Tidak ada data yang dihapus. Tanpa tenant, tenant tak dikenal, langganan
+tanpa paket, atau kode modul tak dikenal = tertutup. Tes:
+`tests/Feature/Billing/PlanModulesTest.php`.
+
+Menambah modul baru: tambahkan entri di `ModuleAccess::MODULES` (label,
+keterangan, awalan hak akses), bungkus rutenya dengan `module:<kode>`, lalu
+centang di paket yang menyertakannya.
 
 ## Pembayaran
 

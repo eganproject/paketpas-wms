@@ -389,6 +389,27 @@ Detail di `docs/BILLING.md`. Ringkasnya:
 4. Pesanan yang masuk sebelum pembaruan ini belum punya HPP per baris; laba
    pesanan itu tampil kosong.
 
+## 16. Modul per paket (Absensi & Karyawan)
+
+Detail di `docs/BILLING.md`, bagian "Modul per paket". Ringkasnya:
+
+1. `php artisan migrate` (kolom `plans.modules` dan
+   `tenants.module_overrides`). Migrasi ini mengunci tenant 1 ke
+   "Selalu aktif" untuk Absensi & Karyawan, jadi absensi yang sudah
+   berjalan tidak berubah. Tidak ada izin baru, tidak perlu seeder.
+2. Di Admin Platform > Paket Langganan, centang **Absensi & Karyawan** pada
+   paket yang boleh memakainya. Paket yang sudah ada tidak berisi modul
+   apa pun setelah migrasi.
+3. Klien yang langganannya memakai paket tanpa modul itu langsung
+   kehilangan menu Absensi, halaman absensi/karyawan/jabatan/jam kerja/
+   lokasi & mesin absen, absen dari HP, dan mesin fingerprintnya ditolak.
+   Datanya tetap ada dan kembali utuh setelah pindah paket.
+4. Pengecualian per klien: Admin Platform > Klien, kolom Modul
+   ("Ikut paket", "Selalu aktif", "Selalu mati").
+5. Klien tanpa langganan sama sekali tetap mendapat semua modul.
+6. Rollback (`php artisan migrate:rollback --step=1`) hanya menghapus dua
+   kolom itu; semua klien kembali punya akses penuh.
+
 ## 17. Tampilan admin baru (Next.js, alamat `/app`)
 
 Tampilan admin baru (gaya "nomor 5") ada di folder `frontend/`. Ia **tidak
