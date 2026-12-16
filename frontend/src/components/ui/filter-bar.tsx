@@ -66,6 +66,8 @@ export type FilterDef =
       kind: "month";
       key: string;
       label: string;
+      /** Bulan yang dipakai server saat kosong (mis. bulan ini); ditampilkan, tapi tidak dihitung sebagai saringan. */
+      fallback?: string;
       primary?: boolean;
       hidden?: boolean;
     };
@@ -105,7 +107,7 @@ function activePills(defs: FilterDef[], get: (key: string) => string): ActivePil
       pills.push({ id: def.key, label: `${def.label}: ${option?.label ?? value}`, clear: { [def.key]: null } });
     } else if (def.kind === "month") {
       const value = get(def.key);
-      if (value) pills.push({ id: def.key, label: `${def.label}: ${formatMonth(value)}`, clear: { [def.key]: null } });
+      if (value && value !== def.fallback) pills.push({ id: def.key, label: `${def.label}: ${formatMonth(value)}`, clear: { [def.key]: null } });
     } else {
       const [fromKey, toKey, rangeKey] = keysOf(def);
       const from = get(fromKey);
@@ -141,7 +143,7 @@ function FilterControl({ def, get, update }: { def: FilterDef; get: (key: string
     );
   }
   if (def.kind === "month") {
-    return <MonthInput className="w-full sm:w-44" value={get(def.key)} onChange={(e) => update({ [def.key]: e.target.value })} aria-label={def.label} />;
+    return <MonthInput className="w-full sm:w-44" value={get(def.key) || def.fallback || ""} onChange={(e) => update({ [def.key]: e.target.value || null })} aria-label={def.label} />;
   }
   const [fromKey, toKey, rangeKey] = keysOf(def);
   const all = get(rangeKey) === "semua";

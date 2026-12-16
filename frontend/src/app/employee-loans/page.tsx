@@ -10,8 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { EmptyState, ErrorState } from "@/components/ui/feedback";
-import { FilterChips, SearchInput, Toolbar } from "@/components/ui/filters";
-import { Select } from "@/components/ui/input";
+import { FilterBar } from "@/components/ui/filter-bar";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
 import { StatCard } from "@/components/ui/stat";
@@ -35,7 +34,6 @@ export default function EmployeeLoansPage() {
   const { data, isLoading, isFetching, error, refetch } = useAdminPage<LoansIndex>("/admin/employee-loans", query);
   const [creating, setCreating] = useState(false);
   const rows = data?.loans.data ?? [];
-  const filtered = Boolean(get("search") || get("status") || get("kind") || get("employee") || get("position"));
   const setOpen = (key: string | null) => update({ buka: key }, { resetPage: false, replace: false });
 
   const progress: Column<HrRequest> = {
@@ -75,29 +73,26 @@ export default function EmployeeLoansPage() {
         <StatCard label="Lunas" value={data ? formatNumber(data.counts.paid_off ?? 0) : "…"} tone="success" icon={<Icons.check />} />
       </div>
       <Card className="overflow-hidden">
-        <div className="space-y-3 border-b border-line p-3 sm:p-4">
-          <FilterChips label="Status" value={get("status")} onChange={(status) => update({ status })} chips={statusChips(data?.counts, [{ value: "paid_off", label: "Lunas" }])} />
-          <Toolbar>
-            <SearchInput value={get("search")} onChange={(search) => update({ search })} placeholder="Cari karyawan..." className="min-w-0 flex-1" />
-            <Select
-              aria-label="Jenis"
-              value={get("kind")}
-              onChange={(e) => update({ kind: e.target.value })}
-              options={[
-                { value: "", label: "Kasbon & pinjaman" },
-                { value: "kasbon", label: "Kasbon" },
-                { value: "pinjaman", label: "Pinjaman" },
-              ]}
-              className="sm:w-44"
-            />
-            <Select aria-label="Karyawan" value={get("employee")} onChange={(e) => update({ employee: e.target.value })} placeholder="Semua karyawan" options={[{ value: "", label: "Semua karyawan" }, ...employeeOptions(data?.employees)]} className="sm:w-52" />
-            <Select aria-label="Jabatan" value={get("position")} onChange={(e) => update({ position: e.target.value })} placeholder="Semua jabatan" options={[{ value: "", label: "Semua jabatan" }, ...namedOptions(data?.positions)]} className="sm:w-40" />
-            {filtered ? (
-              <Button variant="ghost" onClick={() => update({ search: null, status: null, kind: null, employee: null, position: null })}>
-                <Icons.refresh /> Reset
-              </Button>
-            ) : null}
-          </Toolbar>
+        <div className="border-b border-line p-3 sm:p-4">
+          <FilterBar
+            search="Cari karyawan..."
+            chips={{ key: "status", label: "Status", chips: statusChips(data?.counts, [{ value: "paid_off", label: "Lunas" }]), all: false }}
+            filters={[
+              {
+                kind: "select",
+                key: "kind",
+                label: "Jenis",
+                primary: true,
+                placeholder: "Kasbon & pinjaman",
+                options: [
+                  { value: "kasbon", label: "Kasbon" },
+                  { value: "pinjaman", label: "Pinjaman" },
+                ],
+              },
+              { kind: "select", key: "employee", label: "Karyawan", options: employeeOptions(data?.employees) },
+              { kind: "select", key: "position", label: "Jabatan", options: namedOptions(data?.positions) },
+            ]}
+          />
         </div>
         {error ? (
           <ErrorState error={error} onRetry={() => refetch()} />

@@ -2,12 +2,13 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Http\Controllers\Admin\Concerns\HrRequestIndex;
-use App\Http\Controllers\Controller;
 use App\Hr\RequestFactory;
 use App\Hr\RequestPresenter;
+use App\Http\Controllers\Admin\Concerns\HrRequestIndex;
+use App\Http\Controllers\Controller;
 use App\Models\AttendanceCorrection;
 use App\Models\Employee;
+use App\Models\JobPosition;
 use App\Support\Listing;
 use App\Tenancy\TenantRule;
 use Illuminate\Http\RedirectResponse;
@@ -33,8 +34,8 @@ class AttendanceCorrectionController extends Controller implements HasMiddleware
     {
         $month = $this->month($request);
         $base = AttendanceCorrection::query()
-            ->whereDate('date', '>=', $month->format('Y-m-d'))
-            ->whereDate('date', '<=', $month->endOfMonth()->format('Y-m-d'));
+            ->where('date', '>=', $month->format('Y-m-d'))
+            ->where('date', '<', $month->addMonth()->format('Y-m-d'));
         $this->filterEmployee($base, $request);
         $counts = $this->statusCounts($base);
 
@@ -52,6 +53,7 @@ class AttendanceCorrectionController extends Controller implements HasMiddleware
             'counts' => $counts,
             'month' => $month->format('Y-m'),
             'employees' => $this->employeeOptions(),
+            'positions' => JobPosition::query()->orderBy('name')->get(['id', 'name']),
         ]);
     }
 

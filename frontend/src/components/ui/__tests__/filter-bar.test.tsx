@@ -37,6 +37,16 @@ describe("FilterBar", () => {
     expect(screen.getByRole("button", { name: "Hapus filter Tanggal: semua" })).toBeInTheDocument();
   });
 
+  it("bulan bawaan server tidak dihitung sebagai filter, bulan lain dihitung", () => {
+    mockApi({});
+    const def = [{ kind: "month" as const, key: "month", label: "Bulan", primary: true, fallback: "2026-12" }];
+    const first = renderPage(<FilterBar filters={def} />, { url: "/overtimes?month=2026-12" });
+    expect(screen.queryByRole("button", { name: /Hapus filter Bulan/ })).not.toBeInTheDocument();
+    first.unmount();
+    renderPage(<FilterBar filters={def} />, { url: "/overtimes?month=2026-11" });
+    expect(screen.getByRole("button", { name: /Hapus filter Bulan: / })).toBeInTheDocument();
+  });
+
   it("filter tersembunyi (mis. gudang bila hanya satu) tidak tampil", () => {
     mockApi({});
     renderPage(<FilterBar filters={[{ ...filters[2], primary: true, hidden: true }]} />, { url: "/x?warehouse=2" });

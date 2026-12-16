@@ -10,8 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { EmptyState, ErrorState } from "@/components/ui/feedback";
-import { FilterChips, SearchInput, Toolbar } from "@/components/ui/filters";
-import { MonthInput, Select } from "@/components/ui/input";
+import { FilterBar } from "@/components/ui/filter-bar";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
 import { StatCard } from "@/components/ui/stat";
@@ -50,10 +49,8 @@ export default function OvertimesPage() {
   const { data, isLoading, isFetching, error, refetch } = useAdminPage<OvertimesIndex>("/admin/overtimes", query);
   const [creating, setCreating] = useState(false);
   const tab = get("tab") === "recap" ? "recap" : "requests";
-  const month = get("month") || data?.month || "";
   const rows = data?.requests?.data ?? [];
   const recap = data?.recap?.data ?? [];
-  const filtered = Boolean(get("search") || get("status") || get("employee") || get("position") || get("compensation"));
   const setOpen = (key: string | null) => update({ buka: key }, { resetPage: false, replace: false });
 
   const recapColumns: Column<RecapRow>[] = [
@@ -80,35 +77,26 @@ export default function OvertimesPage() {
   ];
 
   const filters = (
-    <div className="space-y-3 border-b border-line p-3 sm:p-4">
-      {tab === "requests" ? <FilterChips label="Status" value={get("status")} onChange={(status) => update({ status })} chips={statusChips(data?.counts)} /> : null}
-      <Toolbar>
-        <SearchInput value={get("search")} onChange={(search) => update({ search })} placeholder="Cari nama karyawan..." className="min-w-0 flex-1" />
-        <Select aria-label="Jabatan" value={get("position")} onChange={(e) => update({ position: e.target.value })} placeholder="Semua jabatan" options={[{ value: "", label: "Semua jabatan" }, ...namedOptions(data?.positions)]} className="sm:w-44" />
-        {tab === "requests" ? (
-          <>
-            <Select aria-label="Karyawan" value={get("employee")} onChange={(e) => update({ employee: e.target.value })} placeholder="Semua karyawan" options={[{ value: "", label: "Semua karyawan" }, ...employeeOptions(data?.employees)]} className="sm:w-52" />
-            <Select
-              aria-label="Kompensasi"
-              value={get("compensation")}
-              onChange={(e) => update({ compensation: e.target.value })}
-              placeholder="Semua kompensasi"
-              options={[
-                { value: "", label: "Semua kompensasi" },
-                { value: "paid", label: "Dibayar" },
-                { value: "leave", label: "Ganti cuti" },
-              ]}
-              className="sm:w-44"
-            />
-          </>
-        ) : null}
-        <MonthInput aria-label="Bulan" value={month} onChange={(e) => update({ month: e.target.value || null })} className="sm:w-44" />
-        {filtered ? (
-          <Button variant="ghost" onClick={() => update({ search: null, status: null, employee: null, position: null, compensation: null })}>
-            <Icons.refresh /> Reset
-          </Button>
-        ) : null}
-      </Toolbar>
+    <div className="border-b border-line p-3 sm:p-4">
+      <FilterBar
+        search="Cari nama karyawan..."
+        chips={tab === "requests" ? { key: "status", label: "Status", chips: statusChips(data?.counts), all: false } : undefined}
+        filters={[
+          { kind: "month", key: "month", label: "Bulan", primary: true, fallback: data?.month },
+          { kind: "select", key: "position", label: "Jabatan", options: namedOptions(data?.positions) },
+          { kind: "select", key: "employee", label: "Karyawan", options: employeeOptions(data?.employees), hidden: tab !== "requests" },
+          {
+            kind: "select",
+            key: "compensation",
+            label: "Kompensasi",
+            options: [
+              { value: "paid", label: "Dibayar" },
+              { value: "leave", label: "Ganti cuti" },
+            ],
+            hidden: tab !== "requests",
+          },
+        ]}
+      />
     </div>
   );
 
