@@ -53,6 +53,12 @@ class ChannelPriceChange extends Model
         return $this->belongsTo(ChannelAccount::class, 'channel_account_id');
     }
 
+    /** @return array<string, mixed> */
+    public function frontendAttributes(): array
+    {
+        return ['field_label' => $this->fieldLabel()];
+    }
+
     public function fieldLabel(): string
     {
         return self::FIELD_LABELS[$this->field] ?? $this->field;

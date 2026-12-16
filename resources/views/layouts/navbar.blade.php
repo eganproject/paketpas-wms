@@ -56,6 +56,9 @@
                     <div class="my-1 border-t border-ink-100"></div>
 
                     <x-dropdown-link :href="route('profile.edit')" icon="user">Profil Saya</x-dropdown-link>
+                    @if (request()->is('admin*') && \App\Http\Controllers\Frontend\AppShellController::installed())
+                        <x-dropdown-link :href="\App\Http\Controllers\Frontend\AppShellController::appUrlFor(request()->path(), request()->query())" icon="sparkles">Buka tampilan baru</x-dropdown-link>
+                    @endif
                     <button type="button" @click="$dispatch('toggle-sidebar')"
                             class="hidden w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-start text-sm text-ink-700 transition hover:bg-control lg:flex">
                         <x-icon name="panel-left" class="h-4 w-4 text-ink-500" />

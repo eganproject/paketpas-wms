@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Admin\ApprovalController;
+use App\Http\Controllers\Frontend\AppShellController;
+use App\Http\Controllers\Frontend\SessionController as FrontendSessionController;
 use App\Http\Controllers\Admin\AttendanceController;
 use App\Http\Controllers\Admin\AttendanceLeaveController;
 use App\Http\Controllers\Admin\AttendanceReportController;
@@ -90,6 +92,9 @@ Route::middleware('auth')
     ->name('admin.')
     ->group(function () {
         Route::get('/', DashboardController::class)->name('dashboard');
+
+        // Data awal tampilan Next.js (/app): pengguna, izin, dan menu.
+        Route::get('frontend/session', FrontendSessionController::class)->name('frontend.session');
 
         // Operasional gudang
         Route::get('products/export', [ProductController::class, 'export'])->name('products.export');
@@ -353,5 +358,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
 });
+
+// Tampilan admin Next.js (hasil build statis, lihat frontend/README.md).
+Route::middleware('auth')
+    ->get('app/{path?}', AppShellController::class)
+    ->where('path', '.*')
+    ->name('app');
 
 require __DIR__.'/auth.php';

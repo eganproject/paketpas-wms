@@ -1,0 +1,211 @@
+"use client";
+
+import { useState } from "react";
+import { useSession } from "@/components/session";
+import { Icons } from "@/components/icons";
+import { CreateTenantForm, EditTenantForm, type TenantData } from "@/components/platform/tenant-forms";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { useConfirm } from "@/components/ui/confirm";
+import { DataTable, type Column } from "@/components/ui/data-table";
+import { EmptyState, ErrorState, Skeleton } from "@/components/ui/feedback";
+import { PageHeader } from "@/components/ui/page-header";
+import { Sheet } from "@/components/ui/sheet";
+import { StatCard, StatGrid } from "@/components/ui/stat";
+import { useAdminAction } from "@/hooks/use-admin-action";
+import { useAdminPage } from "@/hooks/use-admin-page";
+import { useQueryState } from "@/hooks/use-query-state";
+import { formatNumber } from "@/lib/format";
+
+interface TenantsIndex {
+  tenants: TenantData[];
+}
+
+interface NewKey {
+  tenant: string;
+  value: string;
+}
+
+export default function PlatformTenantsPage() {
+  const { update, open } = useQueryState();
+  const { session } = useSession();
+  const { data, isLoading, error, refetch } = useAdminPage<TenantsIndex>("/admin/platform/tenants");
+  const confirm = useConfirm();
+  const rotate = useAdminAction({ followRedirect: false });
+  // Token hanya dikirim sekali di jawaban POST dan hanya disimpan di memori halaman ini.
+  const [newKey, setNewKey] = useState<NewKey | null>(null);
+  const [copied, setCopied] = useState(false);
+  const setOpen = (id: number | null) => update({ buka: id }, { resetPage: false, replace: false });
+  const tenants = data?.tenants ?? [];
+  const current = tenants.find((t) => String(t.id) === open);
+
+  const rotateToken = async (tenant: TenantData) => {
+    const ok = await confirm({
+      title: "Buat token API stok baru?",
+      description: "Token lama langsung tidak berlaku. Sistem klien yang memakainya harus diganti ke token baru.",
+      confirmLabel: "Ya, buat token baru",
+    });
+    if (!ok) return;
+    rotate.mutate(
+      { method: "POST", path: `/admin/platform/tenants/${tenant.id}/stock-api-token` },
+      {
+        onSuccess: (result) => {
+          const key = result.new_stock_api_key as NewKey | undefined;
+          if (key && typeof key.value === "string") {
+            setCopied(false);
+            setNewKey(key);
+          }
+        },
+      },
+    );
+  };
+
+  const copy = () => {
+    if (!newKey) return;
+    void navigator.clipboard?.writeText(newKey.value);
+    setCopied(true);
+  };
+
+  if (session && !session.user.is_platform_admin) {
+    return <EmptyState icon={Icons.lock} title="Khusus admin platform" description="Halaman ini hanya untuk admin platform Paketpas." />;
+  }
+
+  const columns: Column<TenantData>[] = [
+    { key: "id", header: "#", hideOnMobile: true, cell: (t) => <span className="text-sm text-stone-500">{t.id}</span> },
+    {
+      key: "name",
+      header: "Nama",
+      primary: true,
+      cell: (t) => (
+        <p className="truncate font-medium text-ink">{t.name}</p>
+      ),
+    },
+    { key: "slug", header: "Kode", cell: (t) => <span className="font-mono text-sm">{t.slug}</span> },
+    { key: "users", header: "Pengguna", align: "right", cell: (t) => <span className="text-sm tabular-nums">{formatNumber(t.users_count)}</span> },
+    { key: "token", header: "Token API stok", cell: (t) => <span className="text-sm text-stone-600">{t.stock_api_token_exists ? "Ada" : "Belum ada"}</span> },
+    { key: "status", header: "Status", cell: (t) => <Badge tone={t.is_active ? "success" : "danger"}>{t.is_active ? "Aktif" : "Nonaktif"}</Badge> },
+    {
+      key: "actions",
+      header: <span className="sr-only">Aksi</span>,
+      align: "right",
+      hideOnMobile: true,
+      cell: (t) => (
+        <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          <Button variant="ghost" size="icon-sm" aria-label={`Ubah ${t.name}`} title="Ubah" onClick={() => setOpen(t.id)}>
+            <Icons.pencil />
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => rotateToken(t)} loading={rotate.isPending && rotate.variables?.path.includes(`/${t.id}/`)}>
+            <Icons.key /> Token API baru
+          </Button>
+        </div>
+      ),
+    },
+  ];
+
+  const active = tenants.filter((t) => t.is_active).length;
+
+  return (
+    <div className="space-y-5">
+      <PageHeader title="Klien" summary="Khusus admin platform. Data operasional tiap klien tetap terpisah dan tidak tampil di sini." />
+
+      {newKey ? (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="status">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-semibold">Token API stok untuk {newKey.tenant}</p>
+              <p className="mt-1 text-xs text-amber-800">Salin sekarang. Token ini hanya ditampilkan sekali.</p>
+            </div>
+            <Button variant="ghost" size="icon-sm" aria-label="Tutup token" onClick={() => setNewKey(null)}>
+              <Icons.close />
+            </Button>
+          </div>
+          <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
+            <p className="min-w-0 flex-1 font-mono text-sm break-all select-all" data-stock-api-token>
+              {newKey.value}
+            </p>
+            <Button variant="secondary" size="sm" onClick={copy}>
+              <Icons.copy /> <span aria-live="polite">{copied ? "Tersalin" : "Salin"}</span>
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      {data ? (
+        <StatGrid>
+          <StatCard label="Klien" value={formatNumber(tenants.length)} />
+          <StatCard label="Aktif" value={formatNumber(active)} tone="success" />
+          <StatCard label="Nonaktif" value={formatNumber(tenants.length - active)} tone={tenants.length - active ? "danger" : "neutral"} />
+          <StatCard label="Punya token API" value={formatNumber(tenants.filter((t) => t.stock_api_token_exists).length)} />
+        </StatGrid>
+      ) : null}
+
+      <Card>
+        <CardHeader title="Klien baru" description="Membuat tenant, tiga role bawaan, dan admin pertamanya (Super Admin di klien itu)." />
+        <CardBody>
+          <CreateTenantForm />
+        </CardBody>
+      </Card>
+
+      <Card className="overflow-hidden">
+        {error ? (
+          <ErrorState error={error} onRetry={() => refetch()} />
+        ) : (
+          <DataTable
+            rows={tenants}
+            columns={columns}
+            rowKey={(t) => t.id}
+            loading={isLoading}
+            onRowClick={(t) => setOpen(t.id)}
+            activeKey={open ? Number(open) : null}
+            caption="Daftar klien"
+            empty={<p className="py-6 text-center text-sm text-stone-400">Belum ada klien. Tambahkan lewat formulir di atas.</p>}
+          />
+        )}
+      </Card>
+
+      <Sheet
+        open={open !== null}
+        onOpenChange={(value) => (!value ? setOpen(null) : undefined)}
+        title={current?.name ?? "Klien"}
+        breadcrumb={<>Klien</>}
+        footer={
+          current ? (
+            <div className="flex justify-end">
+              <Button variant="secondary" loading={rotate.isPending} onClick={() => rotateToken(current)}>
+                <Icons.key /> Token API baru
+              </Button>
+            </div>
+          ) : null
+        }
+      >
+        {current ? (
+          <div className="space-y-5">
+            <dl className="grid grid-cols-2 gap-3 text-sm">
+              <div>
+                <dt className="text-xs text-stone-500">Kode</dt>
+                <dd className="font-mono font-medium text-ink">{current.slug}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-stone-500">Pengguna</dt>
+                <dd className="font-medium text-ink">{formatNumber(current.users_count)}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-stone-500">Token API stok</dt>
+                <dd className="font-medium text-ink">{current.stock_api_token_exists ? "Ada" : "Belum ada"}</dd>
+              </div>
+            </dl>
+            <EditTenantForm key={`${current.id}:${current.updated_at ?? ""}`} tenant={current} />
+          </div>
+        ) : !data ? (
+          <div className="space-y-3" aria-busy="true">
+            <Skeleton className="h-6 w-1/2" />
+            <Skeleton className="h-24" />
+          </div>
+        ) : (
+          <EmptyState title="Klien tidak ditemukan" />
+        )}
+      </Sheet>
+    </div>
+  );
+}

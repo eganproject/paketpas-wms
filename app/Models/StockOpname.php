@@ -321,6 +321,28 @@ class StockOpname extends Model
 
     /* ------------------------------------------------------------ cakupan - */
 
+    /**
+     * Nilai turunan yang dibaca tampilan Next.js (lihat ViewDataSerializer).
+     *
+     * Sengaja tanpa ringkasan selisih: angka itu hanya dikirim controller
+     * kepada yang boleh melihatnya.
+     *
+     * @return array<string, mixed>
+     */
+    public function frontendAttributes(): array
+    {
+        return [
+            'status_label' => $this->statusLabel(),
+            'status_variant' => $this->statusVariant(),
+            'is_editable' => $this->isEditable(),
+            'is_draft' => $this->isDraft(),
+            'is_pending' => $this->isPending(),
+            'is_rejected' => $this->isRejected(),
+            'is_posted' => $this->isPosted(),
+            'scope_label' => $this->scopeLabel(),
+        ];
+    }
+
     public function scopeLabel(): string
     {
         return match ($this->scope) {

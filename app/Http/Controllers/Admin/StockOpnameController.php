@@ -179,7 +179,66 @@ class StockOpnameController extends Controller implements HasMiddleware
             ->paginate(Listing::perPage($request, self::PER_PAGE))
             ->withQueryString();
 
+        if (\App\Http\Middleware\NextFrontendResponses::wantsNext($request)) {
+            return view('admin.opnames.show', compact('opname', 'items', 'maySeeVariance') + $this->nextShowData($opname, $items, $maySeeVariance));
+        }
+
         return view('admin.opnames.show', compact('opname', 'items', 'maySeeVariance'));
+    }
+
+    /**
+     * Data tambahan khusus tampilan Next.js. Halaman Blade menghitung angka
+     * ini di view; JSON harus menyaringnya sendiri supaya saldo tercatat dan
+     * selisih tidak terkirim kepada yang belum boleh melihatnya.
+     *
+     * @return array<string, mixed>
+     */
+    protected function nextShowData(StockOpname $opname, $items, bool $maySeeVariance): array
+    {
+        $opname->load(['submitter', 'approver', 'rejecter']);
+
+        if (! $maySeeVariance) {
+            // Saldo barang sendiri pun adalah saldo tercatat: yang dikirim
+            // hanya identitas barangnya. Objek biasa, bukan array, karena
+            // view Blade tetap dirender lebih dulu dan membaca $item->product->sku.
+            $items->getCollection()->each(function (StockOpnameItem $item) {
+                $item->makeHidden(['system_quantity', 'applied_difference']);
+
+                $product = $item->product;
+
+                $item->setRelation('product', $product ? (object) [
+                    'id' => $product->id,
+                    'sku' => $product->sku,
+                    'barcode' => $product->barcode,
+                    'name' => $product->name,
+                    'unit' => $product->unit,
+                    'location' => $product->location,
+                    'category' => $product->category,
+                ] : null);
+            });
+        }
+
+        $summary = $opname->summary();
+        $contributors = $opname->contributors()->values();
+
+        return [
+            'summary' => $maySeeVariance ? $summary : [
+                'total' => $summary['total'],
+                'counted' => $summary['counted'],
+            ],
+            'progressPercentage' => $opname->progressPercentage(),
+            'postingBlockers' => $opname->isEditable() ? $opname->postingBlockers() : [],
+            'accuracy' => $maySeeVariance ? [
+                'records' => $opname->accuracyPercentage(),
+                'units' => $opname->unitAccuracyPercentage(),
+                'absolute_variance' => $opname->absoluteVariance(),
+            ] : null,
+            'contributors' => $contributors->map(fn (array $row) => $maySeeVariance ? $row : [
+                'name' => $row['name'],
+                'counted' => $row['counted'],
+                'last_at' => $row['last_at'],
+            ])->all(),
+        ];
     }
 
     /**

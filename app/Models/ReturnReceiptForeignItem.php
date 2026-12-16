@@ -55,6 +55,16 @@ class ReturnReceiptForeignItem extends Model
         return $photo?->store(\App\Tenancy\TenantContext::current()->storageDir(self::PHOTO_DIR.'/'.now()->format('Y/m')), self::PHOTO_DISK);
     }
 
+    /** @return array<string, mixed> Nilai turunan untuk tampilan Next.js. */
+    public function frontendAttributes(): array
+    {
+        $url = $this->photoUrl();
+
+        return [
+            'photo_url' => $url ? (parse_url($url, PHP_URL_PATH) ?: null) : null,
+        ];
+    }
+
     public function photoUrl(): ?string
     {
         return $this->photo_path ? route('admin.returns.foreign.photo', $this) : null;

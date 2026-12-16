@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\NextFrontendResponses;
 use App\Http\Requests\Admin\StoreRoleRequest;
 use App\Http\Requests\Admin\UpdateRoleRequest;
 use App\Models\Permission;
@@ -61,13 +62,16 @@ class RoleController extends Controller implements HasMiddleware
             ->with('success', 'Peran berhasil ditambahkan.');
     }
 
-    public function edit(Role $role): View
+    public function edit(Request $request, Role $role): View
     {
         return view('admin.roles.edit', [
             'role' => $role,
             'permissionGroups' => $this->permissionGroups(),
             'assigned' => $role->permissions->pluck('id')->all(),
-        ]);
+        ] + (NextFrontendResponses::wantsNext($request)
+            // Blade menghitung ini langsung di view; tampilan Next.js butuh angkanya.
+            ? ['usersCount' => $role->users()->count()]
+            : []));
     }
 
     public function update(UpdateRoleRequest $request, Role $role): RedirectResponse

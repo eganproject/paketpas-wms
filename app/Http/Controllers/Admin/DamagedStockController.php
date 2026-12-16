@@ -119,6 +119,15 @@ class DamagedStockController extends Controller implements HasMiddleware
 
         $skus = Product::where('damaged_stock', '>', 0)->count();
 
+        $alertDays = \App\Models\AppSetting::supplierReturnAlertDays();
+
+        // Tampilan Next.js: retur mana saja di halaman ini yang terlambat.
+        $next = \App\Http\Middleware\NextFrontendResponses::wantsNext($request)
+            ? ['overdueIds' => $returns
+                ? $returns->getCollection()->filter(fn (DamagedDisposal $return) => $return->isReturnOverdue($alertDays))->pluck('id')->values()
+                : []]
+            : [];
+
         return view('admin.disposals.index', [
             'tab' => $tab,
             'damaged' => $damaged,
@@ -126,7 +135,7 @@ class DamagedStockController extends Controller implements HasMiddleware
             'returns' => $returns,
             'incoming' => $incoming,
             'suppliers' => $tab === 'pemasok' ? Supplier::orderBy('name')->get(['id', 'name']) : collect(),
-            'alertDays' => \App\Models\AppSetting::supplierReturnAlertDays(),
+            'alertDays' => $alertDays,
             'summary' => [
                 'open_returns' => DamagedDisposal::openSupplierReturns()->count(),
                 'overdue_returns' => DamagedDisposal::overdueSupplierReturns()->count(),
@@ -135,7 +144,7 @@ class DamagedStockController extends Controller implements HasMiddleware
                 'pending' => DamagedDisposal::pending()->count(),
                 'documents' => DamagedDisposal::count(),
             ],
-        ]);
+        ] + $next);
     }
 
     /**
@@ -537,6 +546,17 @@ class DamagedStockController extends Controller implements HasMiddleware
     public function show(DamagedDisposal $disposal): View
     {
         $disposal->load('items.product', 'user', 'supplier', 'closer', 'replacements.items.product', 'replacements.user');
+
+        // Tampilan Next.js membaca status persetujuan dan tanda terlambat
+        // dari JSON, bukan dari Blade.
+        if (\App\Http\Middleware\NextFrontendResponses::wantsNext(request())) {
+            $disposal->load(['submitter', 'approver', 'rejecter']);
+
+            return view('admin.disposals.show', [
+                'disposal' => $disposal,
+                'returnOverdue' => $disposal->tracksSupplierReturn() && $disposal->isReturnOverdue(),
+            ]);
+        }
 
         return view('admin.disposals.show', compact('disposal'));
     }

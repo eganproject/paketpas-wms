@@ -88,4 +88,22 @@ class WorkShift extends Model
             ? self::DAY_NAMES[$days->first()].'–'.self::DAY_NAMES[$days->last()]
             : $days->map(fn ($day) => self::DAY_NAMES[$day])->implode(', ');
     }
+
+    /**
+     * Nilai turunan untuk tampilan Next.js (lihat ViewDataSerializer).
+     *
+     * @return array<string, mixed>
+     */
+    public function frontendAttributes(): array
+    {
+        $attributes = $this->getAttributes();
+        $hasTimes = array_key_exists('start_time', $attributes) && array_key_exists('end_time', $attributes);
+
+        return [
+            'time_range' => $hasTimes ? $this->timeRange() : null,
+            'break_range' => array_key_exists('break_start', $attributes) && array_key_exists('break_end', $attributes) ? $this->breakRange() : null,
+            'days_label' => array_key_exists('work_days', $attributes) ? $this->daysLabel() : null,
+            'is_overnight' => $hasTimes ? substr((string) $this->end_time, 0, 5) <= substr((string) $this->start_time, 0, 5) : null,
+        ];
+    }
 }
