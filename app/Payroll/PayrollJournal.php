@@ -101,6 +101,31 @@ class PayrollJournal
         $this->post($run, $run->pay_date ?? now(), "Pembayaran gaji {$run->periodLabel()} ({$run->code})", $this->paymentLines($run), 'payment');
     }
 
+    /**
+     * Samakan jurnal satu proses gaji dengan statusnya sekarang: draft tanpa
+     * jurnal, disetujui = akrual, dibayar = akrual + pembayaran. Dipakai
+     * saat jurnal otomatis dibuat ulang (mis. modul Akuntansi baru
+     * dinyalakan sesudah gaji disetujui atau dibayar).
+     */
+    public function sync(PayrollRun $run): void
+    {
+        if (! $this->available()) {
+            return;
+        }
+
+        if (in_array($run->status, [PayrollRun::APPROVED, PayrollRun::PAID], true)) {
+            $this->poster->post($run, $run->approved_at ?? now(), "Gaji {$run->periodLabel()} ({$run->code})", $this->accrualLines($run), 'accrual');
+        } else {
+            $this->poster->reverse($run, 'accrual');
+        }
+
+        if ($run->status === PayrollRun::PAID) {
+            $this->poster->post($run, $run->pay_date ?? now(), "Pembayaran gaji {$run->periodLabel()} ({$run->code})", $this->paymentLines($run), 'payment');
+        } else {
+            $this->poster->reverse($run, 'payment');
+        }
+    }
+
     public function reverse(PayrollRun $run, string $purpose): void
     {
         if ($this->available()) {

@@ -37,6 +37,8 @@ class AccountChart
         'retained_earnings' => ['3-2000', 'Laba Ditahan', 'equity'],
         'opening_balance' => ['3-9000', 'Ekuitas Saldo Awal', 'equity'],
         'sales' => ['4-1000', 'Penjualan', 'revenue'],
+        // Kontra pendapatan: saldonya debit, mengurangi total pendapatan.
+        'sales_returns' => ['4-1100', 'Retur Penjualan', 'revenue'],
         'other_income' => ['4-9000', 'Pendapatan Lain-lain', 'revenue'],
         'purchase_discount' => ['4-9100', 'Potongan Pembelian', 'revenue'],
         'cogs' => ['5-1000', 'Harga Pokok Penjualan', 'expense'],

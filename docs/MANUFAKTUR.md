@@ -48,14 +48,16 @@ Mengikuti `docs/MULTI-GUDANG.md`:
 - **Jurnal otomatis** (`App\Accounting\AutoJournal`) per dokumen dan tujuan (`purpose`), selalu dibangun ulang dari keadaan dokumen sehingga aman diulang:
   - Barang masuk/keluar/retur/opname/penyesuaian/pemusnahan → persediaan barang vs barang diterima belum ditagih / HPP / selisih persediaan.
   - Penjualan (barang keluar terposting) → piutang marketplace atau piutang usaha vs penjualan.
+  - Retur pesanan marketplace (penerimaan retur yang terhubung ke resi terkirim) → Retur Penjualan (4-1100, kontra pendapatan) vs piutang marketplace, sebanding unit yang kembali; total semua retur satu resi tidak melebihi nilai penjualannya.
   - Penerimaan PO → persediaan vs barang diterima belum ditagih (GRNI). Tagihan → GRNI + ongkos angkut + PPN masukan vs utang usaha (diskon ke potongan pembelian). Pembayaran → utang usaha vs kas.
   - Produksi mulai → WIP vs persediaan bahan; selesai → persediaan barang + rugi produksi vs WIP + utang biaya produksi (biaya tambahan).
 - **Jurnal umum** untuk transaksi di luar sistem (modal, sewa, listrik, penyusutan). Bisa dibatalkan; jurnal otomatis hanya berubah lewat dokumennya.
-- **Jurnal Ulang** (`journals.create`) membuat ulang semua jurnal otomatis, mis. sesudah modul Akuntansi baru dinyalakan.
+- **Jurnal Ulang** (`journals.create`) membuat ulang semua jurnal otomatis termasuk gaji (disetujui/dibayar).
+- **Penyusul otomatis**: `php artisan accounting:catch-up` (terjadwal tiap 5 menit, juga dijalankan di antrean saat saklar Akuntansi diubah dari dashboard pemilik). Klien yang modul Akuntansinya baru terbuka (saklar pemilik, ganti paket, langganan aktif lagi) dijurnal ulang sekali; saat tertutup, tandanya (`app_settings.accounting.journals_synced_at`) dihapus supaya dokumen selama tertutup ikut dijurnal ketika dibuka lagi.
 - Laporan: Laba Rugi (periode), Neraca dan Neraca Saldo (per tanggal), buku besar per akun.
 - Modul lain bisa memakai `App\Accounting\JournalPoster::post($dokumen, $tanggal, $keterangan, $baris, $purpose)`; tidak melakukan apa-apa bila modul Akuntansi mati.
 
 ## Data sensitif
 - HPP bahan, nilai WIP, HPP resep, dan biaya bahan produksi masuk grup `fields.cost` (lihat `app/Modules/Definitions/Products.php`).
 - `inventory-valuation.view` butuh `fields.cost`; laporan keuangan, jurnal, dan bagan akun butuh `fields.cost` dan `fields.profit` (`App\Access\PermissionDependencies`).
-- Harga beli di PO dan tagihan tetap terlihat oleh pengguna yang punya izin modul Pembelian.
+- Harga beli di PO dan tagihan tetap terlihat oleh pengguna yang punya izin modul Pembelian: di halaman `admin.purchase-orders.*` dan `admin.purchase-bills.*`, kolom `unit_price` tidak ikut disembunyikan izin harga jual (`ViewDataSerializer`).

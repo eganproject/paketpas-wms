@@ -71,7 +71,7 @@ export function PurchaseOrderForm({ data }: { data: PurchaseOrderFormData }) {
       {
         method: order ? "PUT" : "POST",
         path: order ? `/admin/purchase-orders/${order.id}` : "/admin/purchase-orders",
-        body: { ...form.values, place: place ? 1 : 0, items: rows.map(({ key: _key, ...r }) => r) },
+        body: { ...form.values, place: place ? 1 : 0, items: rows.map(({ key, ...r }) => r) },
       },
       { onError: (error) => form.setErrors(error.errors) },
     );

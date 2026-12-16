@@ -402,6 +402,7 @@ class PayrollFlowTest extends AttendanceTestCase
         app(ModuleAccess::class)->forget();
 
         $rina = $this->employee();
+        $this->attendOctober($rina);
         $this->profile($rina);
         $this->actingAs($this->admin)->post(route('admin.payroll.store'), ['period' => '2026-10'])->assertSessionHasNoErrors();
         $run = PayrollRun::firstOrFail();
@@ -409,5 +410,34 @@ class PayrollFlowTest extends AttendanceTestCase
         $this->actingAs($this->admin)->post(route('admin.payroll.pay', $run), ['pay_date' => '2026-11-01'])->assertSessionHas('success');
         $this->assertSame(0, JournalEntry::count());
         $this->assertFalse(app(PayrollJournal::class)->available());
+
+        // Akuntansi dinyalakan belakangan: gaji yang sudah disetujui & dibayar
+        // ikut dijurnal oleh penyusul jurnal terjadwal (dan tombol Jurnal Ulang).
+        $tenant->forceFill(['module_overrides' => [ModuleAccess::ACCOUNTING => true]])->save();
+        app(ModuleAccess::class)->forget();
+        $this->artisan('accounting:catch-up')->assertSuccessful();
+
+        $this->assertSame(1, JournalEntry::where('purpose', 'accrual')->count());
+        $this->assertSame(1, JournalEntry::where('purpose', 'payment')->count());
+        $this->assertEqualsWithDelta((float) $run->fresh()->total_net_pay,
+            (float) JournalEntry::where('purpose', 'payment')->firstOrFail()->total, 0.001);
+
+        // Sekali saja: putaran berikutnya tidak membuat apa pun lagi.
+        $this->artisan('accounting:catch-up')->assertSuccessful();
+        $this->assertSame(2, JournalEntry::count());
+    }
+
+    public function test_run_with_negative_net_pay_cannot_be_approved(): void
+    {
+        // Tidak hadir sebulan penuh: potongan absen + BPJS melebihi gaji.
+        $rina = $this->employee();
+        $this->profile($rina);
+        $this->actingAs($this->admin)->post(route('admin.payroll.store'), ['period' => '2026-10'])->assertSessionHasNoErrors();
+        $run = PayrollRun::firstOrFail();
+        $this->assertLessThan(0, (float) Payslip::firstOrFail()->net_pay);
+
+        $this->actingAs($this->admin)->post(route('admin.payroll.approve', $run))->assertSessionHas('error');
+        $this->assertSame(PayrollRun::DRAFT, $run->fresh()->status);
+        $this->assertSame(0, JournalEntry::count());
     }
 }

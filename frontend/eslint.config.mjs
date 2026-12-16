@@ -8,6 +8,12 @@ const config = [
   {
     rules: {
       "@typescript-eslint/no-explicit-any": "error",
+      // `const { key, ...rest } = row` (membuang satu kolom) adalah pola yang
+      // disengaja; variabel berawalan _ juga dianggap sengaja tidak dipakai.
+      "@typescript-eslint/no-unused-vars": [
+        "warn",
+        { ignoreRestSiblings: true, argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
+      ],
       "react-hooks/set-state-in-effect": "off",
       // Build statis tanpa optimasi gambar (images.unoptimized): <img> biasa sudah tepat.
       "@next/next/no-img-element": "off",

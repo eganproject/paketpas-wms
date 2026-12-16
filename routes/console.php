@@ -32,3 +32,8 @@ if (config('channels.sync_enabled')) {
 if (config('billing.scheduler_enabled')) {
     Schedule::command('billing:run')->dailyAt('01:00')->withoutOverlapping(60)->onOneServer()->name('billing-run');
 }
+
+// Modul Akuntansi baru terbuka (dari dashboard pemilik, paket, atau
+// langganan): dokumen selama tertutup ikut dijurnal. Ringan bila tidak ada
+// yang berubah (satu baca setelan per klien).
+Schedule::command('accounting:catch-up')->everyFiveMinutes()->withoutOverlapping(60)->onOneServer()->name('accounting-catch-up');
