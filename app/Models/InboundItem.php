@@ -15,6 +15,9 @@ class InboundItem extends Model
         'inbound_id',
         'product_id',
         'quantity',
+        'carton_quantity',
+        'units_per_carton',
+        'loose_quantity',
         'damaged_quantity',
         'note',
     ];
@@ -23,6 +26,9 @@ class InboundItem extends Model
     {
         return [
             'quantity' => 'integer',
+            'carton_quantity' => 'integer',
+            'units_per_carton' => 'integer',
+            'loose_quantity' => 'integer',
             'damaged_quantity' => 'integer',
         ];
     }
@@ -54,6 +60,17 @@ class InboundItem extends Model
     public function inbound(): BelongsTo
     {
         return $this->belongsTo(Inbound::class);
+    }
+
+    /** Baris ini diterima per koli (punya kode QR per koli setelah disetujui). */
+    public function isCartonized(): bool
+    {
+        return $this->carton_quantity > 0 && $this->units_per_carton > 0;
+    }
+
+    public function cartons(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Carton::class)->orderBy('sequence');
     }
 
     public function product(): BelongsTo

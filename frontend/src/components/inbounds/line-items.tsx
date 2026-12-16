@@ -28,6 +28,8 @@ export interface CatalogItem {
   /** Stok tersedia; untuk paket: berapa yang bisa dirakit. */
   stock: number;
   is_bundle: boolean;
+  /** Isi per koli; barang yang punya angka ini diisi dalam koli + pcs lepas (mode inbound). */
+  units_per_carton?: number | null;
 }
 
 export interface LineRow {
@@ -35,18 +37,23 @@ export interface LineRow {
   product_id: string;
   quantity: number | "";
   damaged: number | "";
+  /** Jumlah koli dan pcs lepas, hanya untuk barang yang punya isi per koli. */
+  cartons: number | "";
+  loose: number | "";
   note: string;
 }
 
 let sequence = 0;
 
-export function lineRow(row: { product_id?: number | string | null; quantity?: number | null; damaged?: number | null; note?: string | null } = {}): LineRow {
+export function lineRow(row: { product_id?: number | string | null; quantity?: number | null; damaged?: number | null; cartons?: number | null; loose?: number | null; note?: string | null } = {}): LineRow {
   sequence += 1;
   return {
     key: `row-${sequence}`,
     product_id: row.product_id === null || row.product_id === undefined ? "" : String(row.product_id),
     quantity: Number(row.quantity ?? 1),
     damaged: Number(row.damaged ?? 0),
+    cartons: Number(row.cartons ?? 0),
+    loose: Number(row.loose ?? 0),
     note: row.note ?? "",
   };
 }
@@ -55,25 +62,48 @@ export function initialRows(rows: Array<Parameters<typeof lineRow>[0]> | null | 
   return rows && rows.length ? rows.map(lineRow) : [lineRow()];
 }
 
-/** Baris siap kirim ke Laravel (items[i][...]). Baris tanpa barang dibuang server. */
-export function rowsPayload(rows: LineRow[], mode: LineMode) {
-  return rows.map((row) => ({
-    product_id: row.product_id,
-    quantity: row.quantity,
-    ...(mode === "inbound" ? { damaged_quantity: row.damaged === "" ? 0 : row.damaged } : {}),
-    note: row.note,
-  }));
-}
-
 const num = (value: number | "") => Number(value || 0);
 
-export function lineSummary(rows: LineRow[], catalog: CatalogItem[]) {
+/** Isi per koli barang baris ini, atau 0 bila tidak diterima per koli. */
+export function cartonSize(row: LineRow, catalog: CatalogItem[] | undefined): number {
+  const item = catalog?.find((p) => String(p.id) === row.product_id);
+  return item && !item.is_bundle ? Number(item.units_per_carton || 0) : 0;
+}
+
+/** Jumlah total (satuan dasar) baris: koli × isi + pcs lepas, atau jumlah biasa. */
+export function rowQuantity(row: LineRow, catalog: CatalogItem[] | undefined, mode: LineMode): number | "" {
+  const size = mode === "inbound" ? cartonSize(row, catalog) : 0;
+  if (!size) return row.quantity;
+  return num(row.cartons) * size + num(row.loose);
+}
+
+/**
+ * Baris siap kirim ke Laravel (items[i][...]). Baris tanpa barang dibuang
+ * server. Untuk baris koli, server menghitung ulang jumlahnya dari isi per
+ * koli di master barang.
+ */
+export function rowsPayload(rows: LineRow[], mode: LineMode, catalog?: CatalogItem[]) {
+  return rows.map((row) => {
+    const size = mode === "inbound" ? cartonSize(row, catalog) : 0;
+    return {
+      product_id: row.product_id,
+      quantity: rowQuantity(row, catalog, mode),
+      ...(mode === "inbound" ? { damaged_quantity: row.damaged === "" ? 0 : row.damaged } : {}),
+      ...(size ? { carton_quantity: num(row.cartons), loose_quantity: num(row.loose) } : {}),
+      note: row.note,
+    };
+  });
+}
+
+export function lineSummary(rows: LineRow[], catalog: CatalogItem[], mode: LineMode = "inbound") {
   const filled = rows.filter((row) => row.product_id);
   const product = (row: LineRow) => catalog.find((item) => String(item.id) === row.product_id);
+  const qty = (row: LineRow) => num(rowQuantity(row, catalog, mode));
   return {
     filled: filled.length,
-    total: filled.reduce((sum, row) => sum + num(row.quantity), 0),
-    good: filled.reduce((sum, row) => sum + Math.max(0, num(row.quantity) - num(row.damaged)), 0),
+    total: filled.reduce((sum, row) => sum + qty(row), 0),
+    cartons: mode === "inbound" ? filled.reduce((sum, row) => sum + (cartonSize(row, catalog) ? num(row.cartons) : 0), 0) : 0,
+    good: filled.reduce((sum, row) => sum + Math.max(0, qty(row) - num(row.damaged)), 0),
     damaged: filled.reduce((sum, row) => sum + num(row.damaged), 0),
     overStock: rows.some((row) => {
       const p = product(row);
@@ -111,7 +141,7 @@ export function LineItems({
 }) {
   const withDamaged = mode === "inbound";
   const checkStock = mode === "outbound";
-  const summary = lineSummary(rows, catalog);
+  const summary = lineSummary(rows, catalog, mode);
   const product = (row: LineRow) => catalog.find((item) => String(item.id) === row.product_id);
   const isDuplicate = (row: LineRow) => !!row.product_id && rows.filter((other) => other.product_id === row.product_id).length > 1;
 
@@ -135,6 +165,12 @@ export function LineItems({
           <h2 className="text-sm font-semibold text-ink">{title}</h2>
           <p className="mt-0.5 text-xs text-stone-500" aria-live="polite">
             {formatNumber(summary.filled)} baris · total <span className="font-medium text-ink">{formatNumber(summary.total)}</span> unit
+            {summary.cartons ? (
+              <>
+                {" "}
+                (<span className="font-medium text-ink">{formatNumber(summary.cartons)}</span> koli)
+              </>
+            ) : null}
             {withDamaged ? (
               <>
                 {" "}
@@ -180,7 +216,10 @@ export function LineItems({
           {rows.map((row, index) => {
             const p = product(row);
             const overStock = checkStock && p ? p.stock - num(row.quantity) < 0 : false;
-            const overDamaged = withDamaged && num(row.damaged) > num(row.quantity);
+            const size = withDamaged ? cartonSize(row, catalog) : 0;
+            const quantity = num(rowQuantity(row, catalog, mode));
+            const overDamaged = withDamaged && num(row.damaged) > quantity;
+            const cartonError = rowError(errors, index, "carton_quantity") ?? rowError(errors, index, "loose_quantity");
             const base = `line-${mode}-${index}`;
             const productError = rowError(errors, index, "product_id");
             const quantityError = rowError(errors, index, "quantity");
@@ -188,7 +227,7 @@ export function LineItems({
             const noteError = rowError(errors, index, "note");
             return (
               <li key={row.key} className="px-4 py-4 sm:px-5">
-                <div className={cn("grid gap-3", withDamaged ? "sm:grid-cols-[minmax(0,1fr)_6rem_6rem_minmax(0,12rem)_auto]" : withNote ? "sm:grid-cols-[minmax(0,1fr)_7rem_minmax(0,14rem)_auto]" : "sm:grid-cols-[minmax(0,1fr)_7rem_auto]")}>
+                <div className={cn("grid gap-3", withDamaged ? (size ? "sm:grid-cols-[minmax(0,1fr)_12rem_6rem_minmax(0,12rem)_auto]" : "sm:grid-cols-[minmax(0,1fr)_6rem_6rem_minmax(0,12rem)_auto]") : withNote ? "sm:grid-cols-[minmax(0,1fr)_7rem_minmax(0,14rem)_auto]" : "sm:grid-cols-[minmax(0,1fr)_7rem_auto]")}>
                   <div className="min-w-0 space-y-1.5">
                     <label htmlFor={`${base}-product`} className="block text-xs font-medium text-stone-500">
                       Barang #{index + 1}
@@ -229,25 +268,67 @@ export function LineItems({
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-3 sm:contents">
-                    <div className="space-y-1.5">
-                      <label htmlFor={`${base}-qty`} className="block text-xs font-medium text-stone-500">
-                        Jumlah
-                      </label>
-                      <Input
-                        id={`${base}-qty`}
-                        type="number"
-                        inputMode="numeric"
-                        min={1}
-                        value={row.quantity}
-                        aria-invalid={overStock || !!quantityError || undefined}
-                        onChange={(e) => update(index, { quantity: e.target.value === "" ? "" : Number(e.target.value) })}
-                      />
-                      {quantityError ? (
-                        <p role="alert" className="text-xs font-medium text-red-600">
-                          {quantityError}
+                    {size ? (
+                      <div className="space-y-1.5">
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="space-y-1.5">
+                            <label htmlFor={`${base}-cartons`} className="block text-xs font-medium text-stone-500">
+                              Koli
+                            </label>
+                            <Input
+                              id={`${base}-cartons`}
+                              type="number"
+                              inputMode="numeric"
+                              min={0}
+                              value={row.cartons}
+                              aria-invalid={!!cartonError || undefined}
+                              onChange={(e) => update(index, { cartons: e.target.value === "" ? "" : Number(e.target.value) })}
+                            />
+                          </div>
+                          <div className="space-y-1.5">
+                            <label htmlFor={`${base}-loose`} className="block text-xs font-medium text-stone-500">
+                              {p?.unit || "pcs"} lepas
+                            </label>
+                            <Input
+                              id={`${base}-loose`}
+                              type="number"
+                              inputMode="numeric"
+                              min={0}
+                              value={row.loose}
+                              onChange={(e) => update(index, { loose: e.target.value === "" ? "" : Number(e.target.value) })}
+                            />
+                          </div>
+                        </div>
+                        <p className="text-[11px] text-stone-500">
+                          1 koli = {formatNumber(size)} {p?.unit} · total <span className="font-medium text-ink">{formatNumber(quantity)}</span> {p?.unit}
                         </p>
-                      ) : null}
-                    </div>
+                        {cartonError || quantityError ? (
+                          <p role="alert" className="text-xs font-medium text-red-600">
+                            {cartonError || quantityError}
+                          </p>
+                        ) : null}
+                      </div>
+                    ) : (
+                      <div className="space-y-1.5">
+                        <label htmlFor={`${base}-qty`} className="block text-xs font-medium text-stone-500">
+                          Jumlah
+                        </label>
+                        <Input
+                          id={`${base}-qty`}
+                          type="number"
+                          inputMode="numeric"
+                          min={1}
+                          value={row.quantity}
+                          aria-invalid={overStock || !!quantityError || undefined}
+                          onChange={(e) => update(index, { quantity: e.target.value === "" ? "" : Number(e.target.value) })}
+                        />
+                        {quantityError ? (
+                          <p role="alert" className="text-xs font-medium text-red-600">
+                            {quantityError}
+                          </p>
+                        ) : null}
+                      </div>
+                    )}
                     {withDamaged ? (
                       <div className="space-y-1.5">
                         <label htmlFor={`${base}-damaged`} className="block text-xs font-medium text-stone-500">
@@ -262,7 +343,7 @@ export function LineItems({
                           aria-invalid={overDamaged || !!damagedError || undefined}
                           onChange={(e) => update(index, { damaged: e.target.value === "" ? "" : Number(e.target.value) })}
                         />
-                        <p className="text-[11px] text-emerald-600">{formatNumber(Math.max(0, num(row.quantity) - num(row.damaged)))} layak jual</p>
+                        <p className="text-[11px] text-emerald-600">{formatNumber(Math.max(0, quantity - num(row.damaged)))} layak jual</p>
                         {damagedError ? (
                           <p role="alert" className="text-xs font-medium text-red-600">
                             {damagedError}

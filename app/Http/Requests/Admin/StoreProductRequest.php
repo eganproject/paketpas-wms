@@ -27,6 +27,8 @@ class StoreProductRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'category' => ['nullable', 'string', 'max:100'],
             'unit' => ['required', 'string', 'max:20'],
+            // Isi satu koli dalam satuan di atas. Kosong: tidak diterima per koli.
+            'units_per_carton' => ['nullable', 'integer', 'min:1', 'max:1000000'],
             'location' => ['nullable', 'string', 'max:100'],
             'min_stock' => ['required', 'integer', 'min:0', 'max:1000000'],
             // HPP hanya ditulis oleh yang boleh melihat Ringkasan Bisnis; bagi yang
@@ -45,6 +47,8 @@ class StoreProductRequest extends FormRequest
             'sku' => Str::upper(trim((string) $this->input('sku'))),
             'barcode' => filled($this->input('barcode')) ? trim((string) $this->input('barcode')) : null,
             'min_stock' => $this->input('min_stock', 0),
+            // Tidak dikirim berarti tidak diubah; dikirim kosong/0 berarti dihapus.
+            ...($this->exists('units_per_carton') ? ['units_per_carton' => ((int) $this->input('units_per_carton')) ?: null] : []),
             'cost' => filled($this->input('cost')) ? \App\Support\Money::parse($this->input('cost')) : null,
             'is_active' => $this->boolean('is_active'),
             'remove_image' => $this->boolean('remove_image'),
@@ -72,6 +76,7 @@ class StoreProductRequest extends FormRequest
             'name' => 'nama barang',
             'category' => 'kategori',
             'unit' => 'satuan',
+            'units_per_carton' => 'isi per koli',
             'location' => 'lokasi rak',
             'min_stock' => 'stok minimum',
             'cost' => 'HPP',

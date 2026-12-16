@@ -48,6 +48,9 @@ export interface InboundItem {
   id: number;
   product_id: number;
   quantity: number;
+  carton_quantity?: number;
+  units_per_carton?: number | null;
+  loose_quantity?: number;
   damaged_quantity: number;
   good_quantity: number;
   note: string | null;
@@ -61,6 +64,8 @@ export interface InboundRow extends ApprovalDocument {
   items_sum_quantity?: number | null;
   total_quantity: number | null;
   damaged_quantity?: number | null;
+  carton_quantity?: number | null;
+  cartons_count?: number;
   supplier?: SupplierRef | null;
   items?: InboundItem[];
 }

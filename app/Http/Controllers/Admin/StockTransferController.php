@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Carton;
 use App\Models\Product;
 use App\Models\StockTransfer;
 use App\Models\Warehouse;
@@ -16,6 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 use Illuminate\View\View;
 
@@ -30,6 +32,7 @@ class StockTransferController extends Controller implements HasMiddleware
     {
         return [
             new Middleware('can:transfers.view', only: ['index', 'show']),
+            new Middleware('can:transfers.create', only: ['carton']),
             new Middleware('can:transfers.create', only: ['create', 'store', 'edit', 'update', 'destroy']),
             new Middleware('can:transfers.post', only: ['post']),
         ];
@@ -81,6 +84,7 @@ class StockTransferController extends Controller implements HasMiddleware
             ]);
 
             $transfer->items()->createMany($this->lines($data['items']));
+            $this->syncCartons($transfer, $data['cartons'] ?? []);
 
             return $transfer;
         });
@@ -95,7 +99,7 @@ class StockTransferController extends Controller implements HasMiddleware
 
     public function show(StockTransfer $transfer): View
     {
-        $transfer->load(['items.product', 'fromWarehouse', 'toWarehouse', 'user', 'poster']);
+        $transfer->load(['items.product', 'fromWarehouse', 'toWarehouse', 'user', 'poster', 'cartonLinks.carton.product:id,sku,name,unit']);
 
         $breakdown = WarehouseStock::breakdown($transfer->items->pluck('product_id'));
 
@@ -116,7 +120,7 @@ class StockTransferController extends Controller implements HasMiddleware
                 ->with('error', 'Pindah stok yang sudah diproses tidak bisa diubah.');
         }
 
-        return view('admin.transfers.edit', $this->formData($transfer->load('items.product')));
+        return view('admin.transfers.edit', $this->formData($transfer->load(['items.product', 'cartonLinks.carton.product:id,sku,name,unit'])));
     }
 
     public function update(Request $request, StockTransfer $transfer): RedirectResponse
@@ -137,6 +141,7 @@ class StockTransferController extends Controller implements HasMiddleware
 
             $transfer->items()->delete();
             $transfer->items()->createMany($this->lines($data['items']));
+            $this->syncCartons($transfer, $data['cartons'] ?? []);
         });
 
         if ($request->boolean('post') && $request->user()->can('transfers.post')) {
@@ -209,6 +214,8 @@ class StockTransferController extends Controller implements HasMiddleware
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'integer', TenantRule::exists('products')->where('type', Product::TYPE_SINGLE)],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:1000000'],
+            'cartons' => ['nullable', 'array', 'max:2000'],
+            'cartons.*' => ['integer', 'distinct', TenantRule::exists('cartons')],
         ], [
             'to_warehouse_id.different' => 'Gudang tujuan harus berbeda dari gudang asal.',
             'items.required' => 'Tambahkan minimal satu barang.',
@@ -220,7 +227,96 @@ class StockTransferController extends Controller implements HasMiddleware
             'items.*.quantity' => 'jumlah',
         ]);
 
+        $this->checkCartons($data);
+
         return $data;
+    }
+
+    /**
+     * Cari koli dari hasil scan untuk ditambahkan ke draf pindah stok.
+     * Koli harus utuh dan sedang berada di gudang asal.
+     */
+    public function carton(Request $request): View
+    {
+        $request->validate(['code' => ['required', 'string', 'max:200'], 'from' => ['nullable', 'integer']]);
+
+        $carton = Carton::findByScan($request->string('code')->value());
+
+        if (! $carton) {
+            throw ValidationException::withMessages(['code' => 'Koli '.Carton::normalizeScan($request->string('code')->value()).' tidak ditemukan.']);
+        }
+
+        $carton->load(['product:id,sku,name,unit,type', 'warehouse:id,name']);
+
+        if ($problem = $this->cartonProblem($carton, $request->integer('from') ?: null)) {
+            throw ValidationException::withMessages(['code' => $problem]);
+        }
+
+        return view('admin.transfers.carton', ['carton' => $carton]);
+    }
+
+    /** Alasan koli tidak bisa ikut pindah dari gudang asal, atau null. */
+    protected function cartonProblem(Carton $carton, ?int $fromWarehouseId): ?string
+    {
+        if (! $carton->isSealed()) {
+            return "Koli {$carton->code} sudah dibuka. Pindahkan isinya sebagai satuan biasa.";
+        }
+
+        if ($fromWarehouseId && (int) $carton->warehouse_id !== $fromWarehouseId) {
+            $where = $carton->warehouse?->name ?? 'gudang lain';
+
+            return "Koli {$carton->code} tercatat di {$where}, bukan di gudang asal.";
+        }
+
+        return null;
+    }
+
+    /**
+     * Koli yang discan harus utuh, ada di gudang asal, dan isinya sudah
+     * termasuk di jumlah baris barangnya.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    protected function checkCartons(array $data): void
+    {
+        $ids = collect($data['cartons'] ?? [])->map(fn ($id) => (int) $id)->unique();
+
+        if ($ids->isEmpty()) {
+            return;
+        }
+
+        $cartons = Carton::with(['warehouse:id,name', 'product:id,sku'])->whereIn('id', $ids->all())->get();
+        $errors = [];
+
+        foreach ($cartons as $carton) {
+            if ($problem = $this->cartonProblem($carton, (int) $data['from_warehouse_id'])) {
+                $errors[] = $problem;
+            }
+        }
+
+        $lines = collect($this->lines($data['items']))->pluck('quantity', 'product_id');
+
+        foreach ($cartons->groupBy('product_id') as $productId => $group) {
+            $inCartons = (int) $group->sum('quantity');
+
+            if ((int) ($lines[$productId] ?? 0) < $inCartons) {
+                $errors[] = 'Jumlah '.($group->first()->product?->sku ?? 'barang').' lebih kecil dari isi koli yang discan ('.$inCartons.').';
+            }
+        }
+
+        if ($errors) {
+            throw ValidationException::withMessages(['cartons' => $errors]);
+        }
+    }
+
+    /** @param  array<int, int|string>  $ids */
+    protected function syncCartons(StockTransfer $transfer, array $ids): void
+    {
+        $transfer->cartonLinks()->delete();
+
+        foreach (collect($ids)->map(fn ($id) => (int) $id)->unique() as $id) {
+            $transfer->cartonLinks()->create(['carton_id' => $id]);
+        }
     }
 
     /**

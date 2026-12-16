@@ -37,11 +37,11 @@ export function InboundForm({ data }: { data: InboundFormData }) {
     note: inbound?.note ?? "",
   });
   const [rows, setRows] = useState<LineRow[]>(() =>
-    initialRows(inbound?.items.map((item) => ({ product_id: item.product_id, quantity: item.quantity, damaged: item.damaged_quantity, note: item.note }))),
+    initialRows(inbound?.items.map((item) => ({ product_id: item.product_id, quantity: item.quantity, damaged: item.damaged_quantity, cartons: item.carton_quantity ?? 0, loose: item.loose_quantity ?? 0, note: item.note }))),
   );
 
   const catalog: CatalogItem[] = useMemo(
-    () => data.products.map((p) => ({ id: p.id, sku: p.sku, name: p.name, unit: p.unit, stock: p.available_stock ?? p.stock, is_bundle: p.is_bundle })),
+    () => data.products.map((p) => ({ id: p.id, sku: p.sku, name: p.name, unit: p.unit, stock: p.available_stock ?? p.stock, is_bundle: p.is_bundle, units_per_carton: p.units_per_carton ?? null })),
     [data.products],
   );
   const returns = asRecord(data.openReturns)[form.values.supplier_id] ?? [];
@@ -55,7 +55,7 @@ export function InboundForm({ data }: { data: InboundFormData }) {
       {
         method: isEdit ? "PUT" : "POST",
         path: isEdit ? `/admin/inbounds/${inbound.id}` : "/admin/inbounds",
-        body: { ...form.values, supplier_id: form.values.supplier_id || null, items: rowsPayload(rows, "inbound"), ...(submit ? { submit: 1 } : {}) },
+        body: { ...form.values, supplier_id: form.values.supplier_id || null, items: rowsPayload(rows, "inbound", catalog), ...(submit ? { submit: 1 } : {}) },
       },
       { onError: (error) => form.setErrors(error.errors) },
     );

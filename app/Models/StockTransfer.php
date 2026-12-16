@@ -44,6 +44,12 @@ class StockTransfer extends Model
         return $this->hasMany(StockTransferItem::class);
     }
 
+    /** Koli yang discan ikut pindah (lihat StockTransferCarton). */
+    public function cartonLinks(): HasMany
+    {
+        return $this->hasMany(StockTransferCarton::class);
+    }
+
     public function fromWarehouse(): BelongsTo
     {
         return $this->belongsTo(Warehouse::class, 'from_warehouse_id');
