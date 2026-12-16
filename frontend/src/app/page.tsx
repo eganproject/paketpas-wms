@@ -16,7 +16,7 @@ import { StatCard } from "@/components/ui/stat";
 import { useAdminPage } from "@/hooks/use-admin-page";
 import { useQueryState } from "@/hooks/use-query-state";
 import { buildUrl } from "@/lib/api";
-import { formatNumber } from "@/lib/format";
+import { formatDateTime, formatNumber } from "@/lib/format";
 import { adminToApp, linkHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
@@ -50,6 +50,21 @@ interface DashboardData {
   }>;
   couriers: Array<{ courier: string | null; total: number; shipped: number; cancelled: number }>;
   trend?: Array<{ date: string; inbound: number; outbound: number; orders: number }>;
+  /** Otomatisasi Pengingat Batas Kirim; null bila mati. */
+  sla?: {
+    hours: number;
+    count: number;
+    overdue: number;
+    orders: Array<{
+      id: number;
+      tracking_number: string | null;
+      order_number: string | null;
+      store: string;
+      warehouse: string | null;
+      ship_by: string;
+      overdue: boolean;
+    }>;
+  } | null;
 }
 
 const STAGES: Array<{ key: string; label: string; hint: string; icon: ReactNode; tone: string; bar: string }> = [
@@ -94,6 +109,41 @@ function Banner({ href, tone, icon, title, children }: { href: string; tone: "or
       </div>
       <Icons.chevronRight aria-hidden="true" />
     </Link>
+  );
+}
+
+/** Pesanan yang batas kirimnya tinggal beberapa jam atau sudah lewat. */
+function ShipSlaCard({ sla }: { sla: NonNullable<DashboardData["sla"]> }) {
+  return (
+    <Card className={cn("overflow-hidden ring-1", sla.overdue > 0 ? "ring-red-200" : "ring-amber-200")}>
+      <CardHeader
+        title={`${formatNumber(sla.count)} pesanan harus dikirim dalam ${sla.hours} jam`}
+        description={sla.overdue > 0 ? `${formatNumber(sla.overdue)} sudah lewat batas kirim marketplace` : "Kirim sebelum batasnya supaya toko tidak kena penalti"}
+        action={
+          <Button asChild size="sm" variant="secondary">
+            <Link href={`${linkHref("/admin/orders")}?deadline=${sla.overdue > 0 ? "overdue" : "today"}`}>
+              Buka Pesanan <Icons.chevronRight />
+            </Link>
+          </Button>
+        }
+      />
+      <ul className="divide-y divide-line">
+        {sla.orders.map((order) => (
+          <li key={order.id} className="flex items-center gap-3 px-5 py-2.5 text-sm">
+            <span className={cn("w-28 shrink-0 font-semibold tabular-nums", order.overdue ? "text-red-700" : "text-amber-700")}>
+              {formatDateTime(order.ship_by)}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-mono text-ink">{order.tracking_number ?? order.order_number ?? "-"}</p>
+              <p className="truncate text-xs text-stone-500">
+                {[order.store, order.warehouse].filter(Boolean).join(" · ") || "-"}
+              </p>
+            </div>
+            {order.overdue ? <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700">Lewat</span> : null}
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
 
@@ -159,6 +209,8 @@ export default function DashboardPage() {
           ) : null}
         </div>
       ) : null}
+
+      {data?.sla && data.sla.count > 0 ? <ShipSlaCard sla={data.sla} /> : null}
 
       <div className={cn("grid grid-cols-2 gap-3", can("disposals.view") ? "xl:grid-cols-5 max-xl:[&>*:last-child]:col-span-2" : "lg:grid-cols-4")}>
         <StatCard

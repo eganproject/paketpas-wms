@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, DescriptionList } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
 import { ActionButton, PageShell, StatusBadge, TotalRow, formatQty } from "@/components/manufacturing/kit";
+import { PurchaseOrderShareCard, originLabel, type PurchaseOrderShare } from "@/components/manufacturing/po-share";
 import type { PurchaseBillRow, PurchaseOrderItemRow, PurchaseOrderRow } from "@/components/manufacturing/types";
 import { useQueryState } from "@/hooks/use-query-state";
 import { formatDate, formatDateTime, formatRupiah } from "@/lib/format";
@@ -18,7 +19,7 @@ type Receipt = NonNullable<PurchaseOrderRow["receipts"]>[number];
 export default function PurchaseOrderDetailPage() {
   const { id } = useQueryState();
   return (
-    <PageShell<{ order: PurchaseOrderRow }>
+    <PageShell<{ order: PurchaseOrderRow; share?: PurchaseOrderShare }>
       path={id ? `/admin/purchase-orders/${id}` : null}
       back="/purchase-orders"
       backLabel="Purchase Order"
@@ -26,6 +27,7 @@ export default function PurchaseOrderDetailPage() {
         d ? (
           <span className="inline-flex flex-wrap items-center gap-2">
             <span className="font-mono">{d.order.code}</span> <StatusBadge status={d.order.status} label={d.order.status_label} />
+            {originLabel(d.order.origin) ? <Badge tone="purple">{originLabel(d.order.origin)}</Badge> : null}
           </span>
         ) : (
           "Memuat…"
@@ -79,7 +81,7 @@ export default function PurchaseOrderDetailPage() {
         );
       }}
     >
-      {({ order }) => (
+      {({ order, share }) => (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
           <div className="space-y-5 lg:col-span-2">
             <Card className="overflow-hidden">
@@ -149,7 +151,9 @@ export default function PurchaseOrderDetailPage() {
               />
             </Card>
           </div>
-          <Card className="lg:self-start">
+          <div className="space-y-5 lg:self-start">
+          {share && order.status !== "cancelled" ? <PurchaseOrderShareCard share={share} isDraft={order.status === "draft"} /> : null}
+          <Card>
             <CardHeader title="Keterangan" />
             <CardBody>
               <DescriptionList
@@ -166,6 +170,7 @@ export default function PurchaseOrderDetailPage() {
               />
             </CardBody>
           </Card>
+          </div>
         </div>
       )}
     </PageShell>

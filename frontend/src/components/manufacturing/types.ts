@@ -132,6 +132,8 @@ export interface PurchaseOrderRow {
   items?: PurchaseOrderItemRow[];
   can_receive: boolean;
   can_bill: boolean;
+  /** auto_restock = draf dari Restock Otomatis. */
+  origin?: string | null;
   user?: UserRef | null;
   ordered_at?: string | null;
   receipts?: Array<{ id: number; code: string; date: string; delivery_note: string | null; total?: number; user?: UserRef | null; warehouse?: { id: number; name: string } | null; inbound?: { id: number; code: string } | null; items: Array<{ id: number; purchase_order_item_id: number; quantity: number }> }>;
@@ -239,6 +241,8 @@ export interface ProductionOrderRow {
   cancelled_at: string | null;
   wip_value?: number | null;
   is_late: boolean;
+  /** auto_plan = draf dari Perencanaan Produksi. */
+  origin?: string | null;
   warehouse_id?: number | null;
   warehouse?: { id: number; name: string } | null;
   outputs?: ProductionOutputRow[];

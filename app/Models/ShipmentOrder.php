@@ -52,6 +52,7 @@ class ShipmentOrder extends Model
             'ship_by_set_at' => 'datetime',
             'is_priority' => 'boolean',
             'shipped_at' => 'datetime',
+            'sla_alerted_for' => 'datetime',
         ];
     }
 
