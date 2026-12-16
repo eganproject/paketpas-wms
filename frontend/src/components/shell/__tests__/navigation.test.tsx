@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { CommandPalette } from "../command-palette";
+import { CommandPalette, paletteFilter } from "../command-palette";
 import { Sidebar } from "../sidebar";
 import { findActive } from "../nav-utils";
 import { makeSession, mockApi, renderPage } from "@/test/render";
@@ -90,5 +90,40 @@ describe("Pencarian cepat (Ctrl K)", () => {
     const recent = screen.getByText("Terakhir dibuka").closest("[cmdk-group]") as HTMLElement;
     expect(within(recent).getByText("Pemasok")).toBeInTheDocument();
     expect(within(recent).queryByText("Proses Gaji")).not.toBeInTheDocument();
+  });
+
+  it("kata yang diketik harus cocok utuh; halaman terkait muncul paling atas", async () => {
+    mockApi({ "/admin/frontend/search": { query: "lembur", groups: [] } });
+    const u = userEvent.setup();
+    const tab = (label: string, href: string, keywords: string) => ({ label, icon: "box", href, badge: null, keywords, create: null });
+    const nav: NavSection[] = [
+      {
+        key: "marketplace", label: "Penjualan", icon: "marketplace",
+        items: [{ ...page("Pesanan", "/admin/orders"), keywords: "pesanan order marketplace shopee tiktok resi status resi lacak duplikat kembar batal proses", tabs: [tab("Daftar Pesanan", "/admin/orders", "pesanan order marketplace shopee tiktok resi status resi lacak duplikat kembar batal proses")] }],
+      },
+      {
+        key: "hr", label: "Absensi", icon: "clock",
+        items: [{ ...page("Cuti & Lembur", "/admin/leaves"), keywords: "izin sakit cuti lembur overtime", tabs: [tab("Izin & Cuti", "/admin/leaves", "izin sakit cuti"), tab("Lembur", "/admin/overtime", "lembur overtime jam lembur")] }],
+      },
+    ];
+    renderPage(<CommandPalette open onOpenChange={() => {}} sections={nav} />, { url: "/" });
+
+    await u.type(screen.getByRole("combobox"), "lembur");
+    const options = await screen.findAllByRole("option");
+    const labels = options.map((o) => o.textContent);
+    expect(labels[0]).toBe("LemburAbsensi");
+    expect(labels).not.toContain("Daftar PesananPenjualan");
+
+    await u.keyboard("{Enter}");
+    await waitFor(() => expect(currentLocation()).toBe("/overtime"));
+  });
+
+  it("penyaring: nama halaman diutamakan, huruf acak tidak dihitung cocok", () => {
+    expect(paletteFilter("p:/a", "lembur", ["Daftar Pesanan", "Penjualan", "pesanan order marketplace shopee tiktok resi status"])).toBe(0);
+    const byLabel = paletteFilter("p:/b", "lembur", ["Lembur", "Absensi", "overtime"]);
+    const byKeyword = paletteFilter("p:/c", "lembur", ["Proses Gaji", "Penggajian", "gaji thr bonus lembur"]);
+    expect(byLabel).toBeGreaterThan(byKeyword);
+    expect(byKeyword).toBeGreaterThan(0);
+    expect(paletteFilter("p:/d", "tabel pajak", ["Tabel Pajak", "Penggajian", "pph 21 ter"])).toBe(1);
   });
 });

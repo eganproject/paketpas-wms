@@ -73,6 +73,7 @@ class SessionController extends Controller
                         'icon' => $tab['icon'],
                         'href' => $this->path($tab['href']),
                         'badge' => $tab['badge'],
+                        'keywords' => $tab['keywords'],
                         'create' => $tab['create'] ? $this->path($tab['create']) : null,
                     ])->values(),
                 ])->values(),
