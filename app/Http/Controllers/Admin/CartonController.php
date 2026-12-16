@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Carton;
 use App\Models\Inbound;
 use App\Support\CartonLabelLayout;
+use App\Support\DateRange;
 use App\Support\Listing;
 use App\Support\QrCode;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -84,7 +85,9 @@ class CartonController extends Controller implements HasMiddleware
             ->when($request->filled('status'), fn ($query) => $query->where('status', $request->string('status')))
             ->when($request->filled('inbound'), fn ($query) => $query->where('inbound_id', (int) $request->input('inbound')))
             ->when($request->filled('product'), fn ($query) => $query->where('product_id', (int) $request->input('product')))
-            ->when($request->filled('warehouse'), fn ($query) => $query->where('warehouse_id', (int) $request->input('warehouse')));
+            ->when($request->filled('warehouse'), fn ($query) => $query->where('warehouse_id', (int) $request->input('warehouse')))
+            // Tanggal koli dibuat (saat penerimaan barang disetujui).
+            ->tap(fn ($query) => DateRange::constrain($query, 'created_at', $request->input('from'), $request->input('to')));
     }
 
     /**

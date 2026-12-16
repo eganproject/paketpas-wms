@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin\Channels;
 
+use App\Support\DateRange;
 use App\Channels\ChannelShipping;
 use App\Http\Controllers\Controller;
 use App\Models\ChannelAccount;
@@ -43,6 +44,8 @@ class ChannelOrderController extends Controller implements HasMiddleware
             'account' => ['nullable', 'integer', TenantRule::exists('channel_accounts')],
             'status' => ['nullable', 'in:'.implode(',', ChannelOrder::STATUSES)],
             'search' => ['nullable', 'string', 'max:100'],
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d'],
         ]);
 
         $orders = ChannelOrder::query()
@@ -55,6 +58,7 @@ class ChannelOrderController extends Controller implements HasMiddleware
                     ->orWhere('tracking_number', $term)
                     ->orWhereHas('items', fn ($items) => $items->where('external_sku', $term)));
             })
+            ->tap(fn ($q) => DateRange::constrain($q, 'ordered_at', $request->input('from'), $request->input('to')))
             ->orderByDesc('ordered_at')
             ->orderByDesc('id')
             ->paginate(Listing::perPage($request, 50))

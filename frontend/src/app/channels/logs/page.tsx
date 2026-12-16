@@ -1,14 +1,14 @@
 "use client";
 
+import { FilterBar, toOptions } from "@/components/ui/filter-bar";
+
 import { Icons } from "@/components/icons";
-import { AccountSelect, CardTitle, type ChannelAccountRow } from "@/components/channels/shared";
+import { CardTitle, type ChannelAccountRow } from "@/components/channels/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { Alert, EmptyState, ErrorState, PageSkeleton } from "@/components/ui/feedback";
-import { FilterChips, Toolbar } from "@/components/ui/filters";
-import { Select } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
 import { useAdminPage } from "@/hooks/use-admin-page";
@@ -123,25 +123,16 @@ export default function ChannelLogsPage() {
       ) : null}
 
       <Card className="space-y-3 p-3 sm:p-4">
-        <Toolbar>
-          <AccountSelect accounts={data.accounts} value={get("account")} onChange={(account) => update({ account })} className="sm:w-52" />
-          <Select
-            aria-label="Pekerjaan"
-            value={get("operation")}
-            onChange={(e) => update({ operation: e.target.value })}
-            placeholder="Semua pekerjaan"
-            options={data.operations.map((op) => ({ value: op, label: data.labels.operations[op] ?? op }))}
-            className="sm:w-48"
-          />
-        </Toolbar>
-        <FilterChips
-          label="Status sinkron"
-          value={get("status")}
-          onChange={(status) => update({ status })}
-          chips={[
-            { value: "", label: "Semua status" },
-            { value: "problem", label: "Bermasalah" },
-            ...STATUSES.map((status) => ({ value: status, label: data.labels.statuses[status] ?? status })),
+        <FilterBar
+          chips={{
+            key: "status",
+            label: "Status sinkron",
+            chips: [{ value: "problem", label: "Bermasalah" }, ...STATUSES.map((status) => ({ value: status, label: data.labels.statuses[status] ?? status }))],
+          }}
+          filters={[
+            { kind: "select", key: "account", label: "Toko", options: toOptions(data.accounts), primary: true },
+            { kind: "select", key: "operation", label: "Pekerjaan", options: data.operations.map((op) => ({ value: op, label: data.labels.operations[op] ?? op })), primary: true },
+            { kind: "date", label: "Tanggal", primary: true },
           ]}
         />
       </Card>
@@ -154,7 +145,7 @@ export default function ChannelLogsPage() {
             description={filtered ? "Tidak ada yang cocok dengan saringan ini." : undefined}
             action={
               filtered ? (
-                <Button variant="secondary" size="sm" onClick={() => update({ account: null, operation: null, status: null })}>
+                <Button variant="secondary" size="sm" onClick={() => update({ account: null, operation: null, status: null, from: null, to: null })}>
                   Hapus saringan
                 </Button>
               ) : undefined

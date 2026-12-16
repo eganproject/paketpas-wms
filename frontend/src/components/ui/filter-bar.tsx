@@ -173,6 +173,7 @@ function FilterControl({ def, get, update }: { def: FilterDef; get: (key: string
 export function FilterBar({
   search,
   searchKey = "search",
+  searchAutoFocus,
   chips,
   filters = [],
   children,
@@ -182,6 +183,8 @@ export function FilterBar({
   /** Teks petunjuk kotak cari; tanpa ini kotak cari tidak tampil. */
   search?: string;
   searchKey?: string;
+  /** Fokus otomatis ke kotak cari (halaman yang dipakai dengan pemindai). */
+  searchAutoFocus?: boolean;
   chips?: ChipsDef;
   filters?: FilterDef[];
   /** Kontrol khusus halaman, tampil di baris alat sebelum tombol Filter. */
@@ -213,7 +216,7 @@ export function FilterBar({
         />
       ) : null}
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-        {search ? <SearchInput value={get(searchKey)} onChange={(value) => update({ [searchKey]: value })} placeholder={search} className="min-w-0 sm:min-w-56 sm:flex-1" /> : null}
+        {search ? <SearchInput value={get(searchKey)} onChange={(value) => update({ [searchKey]: value })} placeholder={search} className="min-w-0 sm:min-w-56 sm:flex-1" autoFocus={searchAutoFocus} /> : null}
         {primary.map((def) => (
           <FilterControl key={keysOf(def)[0]} def={def} get={get} update={update} />
         ))}

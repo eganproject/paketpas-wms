@@ -1,5 +1,8 @@
 "use client";
 
+import { FilterBar } from "@/components/ui/filter-bar";
+import { Modal } from "@/components/ui/dialog";
+
 import { useState } from "react";
 import { useSession } from "@/components/session";
 import { Icons } from "@/components/icons";
@@ -8,7 +11,7 @@ import { SUBSCRIPTION_TONE } from "@/components/billing/shared";
 import { CreateTenantForm, EditTenantForm, type TenantData, type TenantModuleState, type TenantSummary } from "@/components/platform/tenant-forms";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { useConfirm } from "@/components/ui/confirm";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/feedback";
@@ -34,7 +37,8 @@ interface NewKey {
 }
 
 export default function PlatformTenantsPage() {
-  const { update, open } = useQueryState();
+  const { update, open, get } = useQueryState();
+  const [creating, setCreating] = useState(false);
   const { session } = useSession();
   const { data, isLoading, error, refetch } = useAdminPage<TenantsIndex>("/admin/platform/tenants");
   const confirm = useConfirm();
@@ -43,9 +47,23 @@ export default function PlatformTenantsPage() {
   const [newKey, setNewKey] = useState<NewKey | null>(null);
   const [copied, setCopied] = useState(false);
   const setOpen = (id: number | null) => update({ buka: id }, { resetPage: false, replace: false });
-  const tenants = data?.tenants ?? [];
-  const current = tenants.find((t) => String(t.id) === open);
+  const allTenants = data?.tenants ?? [];
+  const current = allTenants.find((t) => String(t.id) === open);
   const summaryOf = (id: number): TenantSummary | undefined => (data?.summary && !Array.isArray(data.summary) ? data.summary[String(id)] : undefined);
+  // Daftar klien tidak berhalaman (jumlahnya kecil), jadi disaring di peramban.
+  const term = get("search").trim().toLowerCase();
+  const tenants = allTenants.filter((t) => {
+    const s = summaryOf(t.id);
+    if (term && ![t.name, t.slug, t.contact_name, t.city, t.contact_phone].some((v) => v?.toLowerCase().includes(term))) return false;
+    if (get("active") && String(t.is_active ? 1 : 0) !== get("active")) return false;
+    if (get("plan") && (s?.plan ?? "") !== get("plan")) return false;
+    if (get("subscription") && (s?.status ?? "") !== get("subscription")) return false;
+    return true;
+  });
+  const summaries = Object.values(data?.summary && !Array.isArray(data.summary) ? data.summary : {});
+  const unique = (values: (string | null | undefined)[]) => [...new Set(values.filter((v): v is string => Boolean(v)))].sort();
+  const planOptions = unique(summaries.map((s) => s.plan)).map((p) => ({ value: p, label: p }));
+  const statusOptions = [...new Map(summaries.filter((s) => s.status).map((s) => [s.status as string, s.status_label ?? (s.status as string)])).entries()].map(([value, label]) => ({ value, label }));
 
   const rotateToken = async (tenant: TenantData) => {
     const ok = await confirm({
@@ -161,11 +179,19 @@ export default function PlatformTenantsPage() {
     },
   ];
 
-  const active = tenants.filter((t) => t.is_active).length;
+  const active = allTenants.filter((t) => t.is_active).length;
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Klien" summary="Khusus admin platform. Data operasional tiap klien tetap terpisah dan tidak tampil di sini." />
+      <PageHeader
+        title="Klien"
+        summary="Khusus admin platform. Data operasional tiap klien tetap terpisah dan tidak tampil di sini."
+        actions={
+          <Button variant="primary" onClick={() => setCreating(true)}>
+            <Icons.plus /> Klien baru
+          </Button>
+        }
+      />
 
       {newKey ? (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="status">
@@ -191,21 +217,29 @@ export default function PlatformTenantsPage() {
 
       {data ? (
         <StatGrid>
-          <StatCard label="Klien" value={formatNumber(tenants.length)} />
+          <StatCard label="Klien" value={formatNumber(allTenants.length)} />
           <StatCard label="Aktif" value={formatNumber(active)} tone="success" />
-          <StatCard label="Nonaktif" value={formatNumber(tenants.length - active)} tone={tenants.length - active ? "danger" : "neutral"} />
-          <StatCard label="Punya token API" value={formatNumber(tenants.filter((t) => t.stock_api_token_exists).length)} />
+          <StatCard label="Nonaktif" value={formatNumber(allTenants.length - active)} tone={allTenants.length - active ? "danger" : "neutral"} />
+          <StatCard label="Punya token API" value={formatNumber(allTenants.filter((t) => t.stock_api_token_exists).length)} />
         </StatGrid>
       ) : null}
 
-      <Card>
-        <CardHeader title="Klien baru" description="Membuat tenant, tiga role bawaan, dan admin pertamanya (Super Admin di klien itu)." />
-        <CardBody>
-          <CreateTenantForm />
-        </CardBody>
-      </Card>
+      {/* Form klien baru di jendela terpisah supaya daftar klien langsung terlihat. */}
+      <Modal open={creating} onOpenChange={setCreating} title="Klien baru" description="Membuat tenant, tiga role bawaan, dan admin pertamanya (Super Admin di klien itu)." size="lg">
+        <CreateTenantForm />
+      </Modal>
 
       <Card className="overflow-hidden">
+        <div className="border-b border-line p-3 sm:p-4">
+          <FilterBar
+            search="Cari nama klien, kode, kontak, atau kota…"
+            filters={[
+              { kind: "select", key: "subscription", label: "Langganan", options: statusOptions, primary: true },
+              { kind: "select", key: "plan", label: "Paket", options: planOptions, primary: true },
+              { kind: "select", key: "active", label: "Status", options: [{ value: "1", label: "Aktif" }, { value: "0", label: "Nonaktif" }], primary: true },
+            ]}
+          />
+        </div>
         {error ? (
           <ErrorState error={error} onRetry={() => refetch()} />
         ) : (
@@ -217,7 +251,7 @@ export default function PlatformTenantsPage() {
             onRowClick={(t) => setOpen(t.id)}
             activeKey={open ? Number(open) : null}
             caption="Daftar klien"
-            empty={<p className="py-6 text-center text-sm text-stone-400">Belum ada klien. Tambahkan lewat formulir di atas.</p>}
+            empty={<p className="py-6 text-center text-sm text-stone-400">{allTenants.length ? "Tidak ada klien yang cocok dengan saringan." : "Belum ada klien. Tambahkan lewat tombol Klien baru."}</p>}
           />
         )}
       </Card>

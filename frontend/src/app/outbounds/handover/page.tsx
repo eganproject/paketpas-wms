@@ -1,5 +1,8 @@
 "use client";
 
+import { warehouseFilterDef, type WarehouseOption } from "@/components/domain/warehouse";
+import { FilterBar } from "@/components/ui/filter-bar";
+
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -12,8 +15,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/ui/feedback";
-import { SearchInput } from "@/components/ui/filters";
-import { Select } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
 import { useAdminAction } from "@/hooks/use-admin-action";
@@ -29,6 +30,9 @@ type QueueRow = OutboundRow & { user?: { id: number; name: string } | null };
 interface HandoverData {
   outbounds: Paginated<QueueRow>;
   marketplaces: string[];
+  couriers?: string[];
+  stores?: string[];
+  warehouses?: WarehouseOption[];
   handoverCount: number;
 }
 
@@ -51,25 +55,21 @@ interface SentEntry {
 
 /** Serah Terima Paket (admin/outbounds/handover.blade.php). */
 export default function HandoverPage() {
-  const { query, get, update } = useQueryState();
+  const { query, update } = useQueryState();
   const { data, error, refetch } = useAdminPage<HandoverData>("/admin/outbounds/handover", query);
 
+  const list = (values: string[] | undefined) => (values ?? []).map((value) => ({ value, label: value }));
   const filters = (
-    <div className="flex flex-col gap-2 rounded-xl border border-line bg-white p-3 sm:flex-row sm:items-center">
-      <SearchInput value={get("search")} onChange={(search) => update({ search })} placeholder="Cari nomor dokumen, penerima, atau resi..." className="min-w-0 flex-1" />
-      <Select
-        aria-label="Toko"
-        value={get("marketplace")}
-        onChange={(event) => update({ marketplace: event.target.value || null })}
-        className="sm:w-44"
-        placeholder="Semua toko"
-        options={(data?.marketplaces ?? []).map((value) => ({ value, label: value }))}
+    <div className="rounded-xl border border-line bg-white p-3">
+      <FilterBar
+        search="Cari nomor dokumen, penerima, atau resi..."
+        filters={[
+          { kind: "select", key: "courier", label: "Kurir", options: list(data?.couriers), primary: true },
+          { kind: "select", key: "marketplace", label: "Marketplace", options: list(data?.marketplaces), primary: true },
+          { kind: "select", key: "store", label: "Toko", options: list(data?.stores) },
+          warehouseFilterDef(data?.warehouses, { primary: false }),
+        ]}
       />
-      {get("search") || get("marketplace") ? (
-        <Button variant="ghost" onClick={() => update({ search: null, marketplace: null })}>
-          <Icons.refresh /> Reset
-        </Button>
-      ) : null}
     </div>
   );
 
@@ -189,7 +189,10 @@ function Station({ data, filters, onPage }: { data: HandoverData; filters: React
     const params = new URLSearchParams(window.location.search);
     action.mutate({
       path: "/admin/outbounds/handover",
-      body: { ids: chosen, search: params.get("search") ?? undefined, marketplace: params.get("marketplace") ?? undefined },
+      body: {
+        ids: chosen,
+        ...Object.fromEntries(["search", "marketplace", "courier", "store", "warehouse"].map((key) => [key, params.get(key) ?? undefined])),
+      },
     });
   };
 
