@@ -4,6 +4,7 @@ namespace Tests\Feature\Payroll;
 
 use App\Billing\ModuleAccess;
 use App\Models\AppSetting;
+use App\Models\JournalEntry;
 use App\Models\Employee;
 use App\Models\EmployeePayroll;
 use App\Models\PayrollComponent;
@@ -357,5 +358,56 @@ class PayrollFlowTest extends AttendanceTestCase
         $this->assertEquals(0, $slip->employee_bpjs);
         $this->assertEquals(0, $slip->employer_bpjs);
         $this->assertEquals(0, $slip->pph21_amount);
+    }
+
+    public function test_approve_and_pay_post_journals_to_accounting(): void
+    {
+        $rina = $this->employee();
+        $this->attendOctober($rina);
+        $this->profile($rina, ['base_salary' => 10_000_000]);
+        PayrollComponent::create(['code' => 'koperasi', 'name' => 'Iuran koperasi', 'kind' => 'deduction', 'calculation' => 'fixed',
+            'default_amount' => 50_000, 'is_taxable' => false, 'applies_to_all' => true, 'is_active' => true]);
+
+        $this->actingAs($this->admin)->post(route('admin.payroll.store'), ['period' => '2026-10'])->assertSessionHasNoErrors();
+        $run = PayrollRun::firstOrFail();
+        $this->assertSame(0, JournalEntry::count());
+
+        $this->actingAs($this->admin)->post(route('admin.payroll.approve', $run))->assertSessionHas('success');
+        $accrual = JournalEntry::with('lines.account')->where('purpose', 'accrual')->sole();
+        $this->assertSame($run->getMorphClass(), $accrual->source_type);
+        $this->assertEqualsWithDelta((float) $accrual->lines->sum('debit'), (float) $accrual->lines->sum('credit'), 0.001);
+        $byKey = $accrual->lines->groupBy(fn ($l) => $l->account->system_key);
+        $run->refresh();
+        $this->assertEqualsWithDelta((float) $run->total_net_pay, (float) $byKey['salaries_payable']->sum('credit'), 0.001);
+        $this->assertEqualsWithDelta((float) $run->total_pph21, (float) $byKey['pph21_payable']->sum('credit'), 0.001);
+        $this->assertEqualsWithDelta(50_000, (float) $byKey['payroll_deductions_payable']->sum('credit'), 0.001);
+        $this->assertGreaterThan(0, (float) $byKey['bpjs_expense']->sum('debit'));
+
+        // Buka kembali: jurnal pengakuan dihapus; setujui lagi: dibuat ulang (tidak dobel).
+        $this->actingAs($this->admin)->post(route('admin.payroll.reopen', $run))->assertSessionHas('success');
+        $this->assertSame(0, JournalEntry::count());
+        $this->actingAs($this->admin)->post(route('admin.payroll.approve', $run))->assertSessionHas('success');
+        $this->assertSame(1, JournalEntry::count());
+
+        $this->actingAs($this->admin)->post(route('admin.payroll.pay', $run), ['pay_date' => '2026-11-01'])->assertSessionHas('success');
+        $payment = JournalEntry::with('lines.account')->where('purpose', 'payment')->sole();
+        $this->assertSame('2026-11-01', $payment->date->format('Y-m-d'));
+        $this->assertEqualsWithDelta((float) $run->total_net_pay, (float) $payment->lines->firstWhere('account.system_key', 'cash')->credit, 0.001);
+    }
+
+    public function test_payroll_works_without_accounting_module(): void
+    {
+        $tenant = \App\Models\Tenant::findOrFail(1);
+        $tenant->forceFill(['module_overrides' => [ModuleAccess::ACCOUNTING => false]])->save();
+        app(ModuleAccess::class)->forget();
+
+        $rina = $this->employee();
+        $this->profile($rina);
+        $this->actingAs($this->admin)->post(route('admin.payroll.store'), ['period' => '2026-10'])->assertSessionHasNoErrors();
+        $run = PayrollRun::firstOrFail();
+        $this->actingAs($this->admin)->post(route('admin.payroll.approve', $run))->assertSessionHas('success');
+        $this->actingAs($this->admin)->post(route('admin.payroll.pay', $run), ['pay_date' => '2026-11-01'])->assertSessionHas('success');
+        $this->assertSame(0, JournalEntry::count());
+        $this->assertFalse(app(PayrollJournal::class)->available());
     }
 }

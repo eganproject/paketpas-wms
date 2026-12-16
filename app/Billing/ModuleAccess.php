@@ -28,6 +28,14 @@ class ModuleAccess
 
     public const MULTI_WAREHOUSE = 'multi_warehouse';
 
+    public const MATERIALS = 'materials';
+
+    public const PURCHASING = 'purchasing';
+
+    public const PRODUCTION = 'production';
+
+    public const ACCOUNTING = 'accounting';
+
     /**
      * Modul yang bisa dijual terpisah.
      *
@@ -54,6 +62,27 @@ class ModuleAccess
             'label' => 'Multi Gudang',
             'description' => 'Stok per gudang, pindah stok antar gudang, gudang pengirim pesanan, sumber stok per toko marketplace.',
             'abilities' => ['warehouses.', 'transfers.'],
+        ],
+        self::MATERIALS => [
+            'label' => 'Bahan Baku',
+            'description' => 'Stok bahan baku (kain, benang, cairan) dengan satuan sendiri dan jumlah desimal, kartu stok, dan harga rata-rata.',
+            'abilities' => ['materials.', 'material-adjustments.'],
+        ],
+        self::PURCHASING => [
+            'label' => 'Pembelian',
+            'description' => 'PO ke pemasok untuk bahan baku maupun barang jadi, penerimaan sebagian, tagihan, dan pembayaran.',
+            'abilities' => ['purchase-orders.', 'purchase-bills.'],
+        ],
+        self::PRODUCTION => [
+            'label' => 'Produksi',
+            'description' => 'Resep (BOM), perintah produksi, bahan keluar ke produksi (WIP), hasil masuk stok, sisa dan scrap, HPP per barang jadi.',
+            'abilities' => ['boms.', 'production-orders.'],
+            'requires' => [self::MATERIALS],
+        ],
+        self::ACCOUNTING => [
+            'label' => 'Akuntansi',
+            'description' => 'Bagan akun, jurnal otomatis dari stok, pembelian, produksi, dan penjualan, jurnal umum, buku besar, laba rugi, dan neraca.',
+            'abilities' => ['accounts.', 'journals.', 'financial-reports.'],
         ],
     ];
 
@@ -139,6 +168,12 @@ class ModuleAccess
         }
 
         return (bool) $subscription->plan?->includesModule($module);
+    }
+
+    /** Modul ini menyala untuk tenant yang sedang aktif. */
+    public static function active(string $module): bool
+    {
+        return app(self::class)->enabled(\App\Tenancy\TenantContext::current()->id(), $module);
     }
 
     /** Dari mana keputusan untuk tenant ini datang, untuk halaman admin. */

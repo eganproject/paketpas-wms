@@ -163,6 +163,31 @@ export function TransferDetail({ id, variant = "sheet", onDeleted }: { id: strin
           })}
         </ul>
       </Card>
+
+      {t.carton_links?.length ? (
+        <Card className="overflow-hidden">
+          <CardHeader title="Koli Ikut Pindah" description={`${formatNumber(t.carton_links.length)} koli discan. Isinya sudah termasuk di jumlah barang di atas.`} />
+          <ul className="divide-y divide-line">
+            {t.carton_links.map((link) =>
+              link.carton ? (
+                <li key={link.id} className="flex items-center justify-between gap-3 px-4 py-2.5 sm:px-5">
+                  <div className="min-w-0">
+                    <Link href={`/cartons/detail?id=${link.carton.id}`} className="font-mono text-sm font-semibold text-ink underline-offset-4 hover:underline">
+                      {link.carton.code}
+                    </Link>
+                    <p className="truncate text-xs text-stone-500">
+                      {link.carton.product?.sku} · {link.carton.product?.name}
+                    </p>
+                  </div>
+                  <span className="tabular text-sm text-ink">
+                    {formatNumber(link.carton.quantity)} <span className="text-xs text-stone-400">{link.carton.product?.unit}</span>
+                  </span>
+                </li>
+              ) : null,
+            )}
+          </ul>
+        </Card>
+      ) : null}
     </div>
   );
 }

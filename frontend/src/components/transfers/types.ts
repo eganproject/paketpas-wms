@@ -1,6 +1,7 @@
 import type { WarehouseOption, WarehouseRef } from "@/components/domain/warehouse";
 import type { PersonRef } from "@/components/inbounds/types";
 import type { Paginated } from "@/lib/types";
+import type { TransferCarton } from "./carton-scan";
 
 /** Barang pada dokumen pindah stok. */
 export interface TransferProduct {
@@ -37,6 +38,8 @@ export interface TransferRow {
   created_at?: string | null;
   items_count?: number;
   items_sum_quantity?: number | string | null;
+  /** Koli yang discan ikut pindah. */
+  carton_links?: Array<{ id: number; carton_id: number; carton: TransferCarton | null }>;
 }
 
 export interface TransfersIndex {

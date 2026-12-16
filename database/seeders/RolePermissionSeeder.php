@@ -34,6 +34,7 @@ class RolePermissionSeeder extends Seeder
         'Laporan' => [
             'reports.view' => 'Melihat laporan stok & perputaran barang',
             'reports.export' => 'Export laporan stok ke Excel',
+            'inventory-valuation.view' => 'Melihat nilai persediaan dan HPP per barang',
             'owner-reports.view' => 'Melihat Ringkasan Bisnis (omzet, laba, HPP, ketepatan kirim, retur, kinerja tim)',
         ],
         'Barang Rusak' => [
@@ -165,6 +166,37 @@ class RolePermissionSeeder extends Seeder
             'leaves.delete' => 'Menghapus catatan izin, sakit & cuti',
             'attendance-settings.view' => 'Melihat lokasi & mesin absen',
             'attendance-settings.update' => 'Mengatur lokasi & mesin absen',
+        ],
+        'Bahan Baku' => [
+            'materials.view' => 'Melihat bahan baku, saldo, dan kartu stok bahan',
+            'materials.create' => 'Menambah bahan baku',
+            'materials.update' => 'Mengubah bahan baku',
+            'materials.delete' => 'Menghapus bahan baku yang belum dipakai',
+            'material-adjustments.view' => 'Melihat penyesuaian stok bahan',
+            'material-adjustments.create' => 'Membuat penyesuaian stok bahan (stok awal, opname, rusak)',
+        ],
+        'Pembelian' => [
+            'purchase-orders.view' => 'Melihat PO dan penerimaan pembelian',
+            'purchase-orders.create' => 'Membuat dan mengubah PO draft',
+            'purchase-orders.update' => 'Mengirim, menutup, dan membatalkan PO',
+            'purchase-orders.receive' => 'Mencatat penerimaan barang dari PO',
+            'purchase-bills.view' => 'Melihat tagihan pemasok dan utang',
+            'purchase-bills.create' => 'Membuat dan membatalkan tagihan pemasok',
+            'purchase-bills.pay' => 'Mencatat pembayaran tagihan pemasok',
+        ],
+        'Produksi' => [
+            'boms.view' => 'Melihat resep produksi (BOM)',
+            'boms.update' => 'Membuat dan mengubah resep produksi (BOM)',
+            'production-orders.view' => 'Melihat perintah produksi',
+            'production-orders.create' => 'Membuat dan mengubah perintah produksi draft',
+            'production-orders.process' => 'Mengeluarkan bahan, menyelesaikan, dan membatalkan produksi',
+        ],
+        'Akuntansi' => [
+            'accounts.view' => 'Melihat bagan akun',
+            'accounts.update' => 'Menambah dan mengubah akun',
+            'journals.view' => 'Melihat jurnal dan buku besar',
+            'journals.create' => 'Membuat dan membatalkan jurnal umum',
+            'financial-reports.view' => 'Melihat laba rugi, neraca, dan neraca saldo',
         ],
         'Karyawan & Jam Kerja' => [
             'employees.view' => 'Melihat data karyawan',

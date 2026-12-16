@@ -2,10 +2,10 @@
 
 namespace App\Payroll;
 
+use App\Accounting\JournalPoster;
 use App\Models\PayrollRun;
 use App\Models\Payslip;
 use App\Models\PayslipLine;
-use App\Tenancy\TenantContext;
 
 /**
  * Jurnal gaji ke modul Akuntansi (bila modul itu aktif untuk klien).
@@ -29,22 +29,17 @@ use App\Tenancy\TenantContext;
  */
 class PayrollJournal
 {
-    public const POSTER = 'App\\Accounting\\JournalPoster';
+    public function __construct(private readonly JournalPoster $poster) {}
 
     /** Potongan yang memotong upah (bukan diteruskan ke pihak lain). */
     private const PAY_CUTS = ['absence', 'late'];
 
     private const NOT_EXPENSE = ['pph21_dtp', 'pph21_refund'];
 
+    /** Modul Akuntansi aktif untuk klien ini? */
     public function available(): bool
     {
-        if (! class_exists(self::POSTER)) {
-            return false;
-        }
-
-        $tenantId = TenantContext::current()->id();
-
-        return app(\App\Billing\ModuleAccess::class)->enabled($tenantId, 'accounting');
+        return JournalPoster::enabled();
     }
 
     /**
@@ -77,7 +72,7 @@ class PayrollJournal
             ['bpjs_expense', $employerBpjs, "Iuran BPJS perusahaan {$period}"],
             ['bpjs_payable', -($employerBpjs + $employeeBpjs), "Iuran BPJS {$period}"],
             ['pph21_payable', -($withheld + $companyTax - $dtp - $refund), "PPh 21 {$period}"],
-            [$this->deductionsAccount(), -$others, "Potongan gaji lain {$period}"],
+            ['payroll_deductions_payable', -$others, "Potongan gaji lain {$period}"],
             ['salaries_payable', -$net, "Gaji bersih {$period}"],
         ];
 
@@ -109,7 +104,7 @@ class PayrollJournal
     public function reverse(PayrollRun $run, string $purpose): void
     {
         if ($this->available()) {
-            app(self::POSTER)->reverse($run, $purpose);
+            $this->poster->reverse($run, $purpose);
         }
     }
 
@@ -120,22 +115,7 @@ class PayrollJournal
             return;
         }
 
-        app(self::POSTER)->post($run, $date, $description, $lines, $purpose);
-    }
-
-    /**
-     * Akun potongan lain. Bagan akun lama mungkin belum punya akunnya; saat
-     * itu potongan ikut Utang Gaji.
-     */
-    private function deductionsAccount(): string
-    {
-        $accountModel = 'App\\Models\\Account';
-
-        if (class_exists($accountModel) && $accountModel::query()->where('system_key', 'payroll_deductions_payable')->exists()) {
-            return 'payroll_deductions_payable';
-        }
-
-        return 'salaries_payable';
+        $this->poster->post($run, $date, $description, $lines, $purpose);
     }
 
     /**

@@ -7,6 +7,7 @@ use App\Models\Inbound;
 use App\Models\Outbound;
 use App\Models\Product;
 use App\Models\ProductImport;
+use App\Models\ProductionOrder;
 use App\Models\ReturnReceipt;
 use App\Models\StockAdjustment;
 use App\Models\StockMovement;
@@ -66,6 +67,9 @@ class StockService
                 'status' => Inbound::STATUS_POSTED,
                 'posted_at' => now(),
             ])->save();
+
+            // Satu kode QR per koli fisik, untuk ditempel dan dilacak.
+            \App\Models\Carton::createForInbound($inbound);
         });
     }
 
@@ -639,11 +643,77 @@ class StockService
                     "Pindah stok {$transfer->code} dari {$from}", StockMovement::BUCKET_GOOD, (int) $transfer->to_warehouse_id);
             }
 
+            $this->moveTransferCartons($transfer);
+
             $transfer->forceFill([
                 'status' => StockTransfer::STATUS_POSTED,
                 'posted_at' => now(),
                 'posted_by' => auth()->id(),
             ])->save();
+        });
+    }
+
+    /**
+     * Koli yang discan pada pindah stok ikut berpindah gudang dan riwayatnya
+     * dicatat. Dicek ulang saat diproses: koli bisa saja dibuka atau dipindah
+     * dokumen lain sejak draf disimpan.
+     */
+    protected function moveTransferCartons(StockTransfer $transfer): void
+    {
+        $ids = $transfer->cartonLinks()->pluck('carton_id');
+
+        if ($ids->isEmpty()) {
+            return;
+        }
+
+        $cartons = \App\Models\Carton::query()->whereIn('id', $ids->all())->lockForUpdate()->get();
+        $errors = [];
+
+        foreach ($cartons as $carton) {
+            if (! $carton->isSealed()) {
+                $errors[] = "Koli {$carton->code} sudah dibuka. Hapus dari daftar koli lalu proses lagi.";
+            } elseif ((int) $carton->warehouse_id !== (int) $transfer->from_warehouse_id) {
+                $errors[] = "Koli {$carton->code} sudah tidak berada di gudang asal.";
+            }
+        }
+
+        if ($errors) {
+            throw ValidationException::withMessages(['cartons' => $errors]);
+        }
+
+        foreach ($cartons as $carton) {
+            $carton->update(['warehouse_id' => $transfer->to_warehouse_id]);
+            $carton->record(
+                \App\Models\Carton::EVENT_TRANSFERRED,
+                $transfer,
+                "{$transfer->code}: {$transfer->fromWarehouse->name} → {$transfer->toWarehouse->name}",
+                ['from_warehouse_id' => (int) $transfer->from_warehouse_id, 'to_warehouse_id' => (int) $transfer->to_warehouse_id],
+            );
+        }
+    }
+
+    /**
+     * Hasil produksi masuk stok: hasil bagus ke saldo layak jual, hasil cacat
+     * ke saldo rusak. Dipanggil App\Production\Production di dalam
+     * transaksinya.
+     *
+     * @param  iterable<\App\Models\ProductionOrderOutput>  $outputs
+     */
+    public function postProductionOutput(ProductionOrder $order, iterable $outputs): void
+    {
+        DB::transaction(function () use ($order, $outputs) {
+            foreach ($outputs as $output) {
+                if ($output->good_quantity > 0) {
+                    $this->move($output->product_id, 'in', $output->good_quantity, $order, "Hasil produksi {$order->code}");
+                }
+
+                if ($output->reject_quantity > 0) {
+                    $this->move(
+                        $output->product_id, 'in', $output->reject_quantity, $order,
+                        "Hasil produksi cacat {$order->code}", StockMovement::BUCKET_DAMAGED,
+                    );
+                }
+            }
         });
     }
 
@@ -661,7 +731,7 @@ class StockService
         int $productId,
         string $type,
         int $quantity,
-        Inbound|Outbound|ReturnReceipt|ProductImport|StockAdjustment|StockOpname|DamagedDisposal|StockTransfer $reference,
+        Inbound|Outbound|ReturnReceipt|ProductImport|StockAdjustment|StockOpname|DamagedDisposal|StockTransfer|ProductionOrder $reference,
         string $description,
         string $bucket = StockMovement::BUCKET_GOOD,
         ?int $warehouseId = null,
@@ -729,6 +799,8 @@ class StockService
             'quantity' => $quantity,
             'balance_after' => $balance,
             'warehouse_balance_after' => $warehouseBalance,
+            // HPP saat mutasi, dasar nilai jurnal persediaan (modul Akuntansi).
+            'unit_cost' => $product->cost,
             'reference_type' => $reference->getMorphClass(),
             'reference_id' => $reference->getKey(),
             'description' => $description,

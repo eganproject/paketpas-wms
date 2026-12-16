@@ -13,7 +13,7 @@ final class TenantTables
         'users', 'roles', 'app_settings',
         'products', 'product_groups', 'product_bundle_items', 'product_imports',
         'suppliers', 'supplier_replacements', 'supplier_replacement_items',
-        'inbounds', 'inbound_items',
+        'inbounds', 'inbound_items', 'cartons', 'carton_events', 'stock_transfer_cartons',
         'outbounds', 'outbound_items', 'outbound_bundles',
         'stock_movements', 'stock_adjustments', 'stock_adjustment_items',
         'stock_opnames', 'stock_opname_items',
@@ -32,6 +32,12 @@ final class TenantTables
         'warehouses', 'warehouse_stocks', 'stock_transfers', 'stock_transfer_items',
         'subscriptions', 'subscription_events', 'invoices', 'invoice_items', 'payments',
         'module_setting_changes',
+        // Bahan Baku, Pembelian, Produksi, Akuntansi
+        'materials', 'material_stocks', 'material_movements', 'material_adjustments', 'material_adjustment_items',
+        'purchase_orders', 'purchase_order_items', 'purchase_receipts', 'purchase_receipt_items',
+        'purchase_bills', 'purchase_bill_items', 'purchase_payments',
+        'boms', 'bom_items', 'production_orders', 'production_order_outputs', 'production_order_materials',
+        'accounts', 'journal_entries', 'journal_lines',
     ];
 
     /** Tabel global yang sengaja TIDAK dipisah per tenant. */
