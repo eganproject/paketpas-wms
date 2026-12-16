@@ -39,6 +39,7 @@ const COLUMNS: Array<[string, string, boolean]> = [
   ["Nama Induk", "Untuk barang bervarian. Baris dengan induk sama digabung jadi satu Produk Varian.", false],
   ["Varian 1 / Varian 2", 'Nilai atribut, mis. Merah dan L. Judul boleh "Warna" dan "Ukuran".', false],
   ["HPP", "Harga pokok per satuan, mis. 45000. Kosong berarti HPP lama tidak diubah.", false],
+  ["Isi per Koli", "Jumlah satuan dalam satu koli, mis. 24. Kosong berarti tidak diterima per koli.", false],
 ];
 
 const STEPS = [
