@@ -134,7 +134,17 @@ class ProductController extends Controller implements HasMiddleware
             // sekali — bukan dimuat lalu ditemukan kosong.
             'movements' => $product->isBundle()
                 ? null
-                : $product->movements()->with('user')->paginate(Listing::perPage(request())),
+                : $product->movements()->with('user', 'warehouse:id,name')->paginate(Listing::perPage(request())),
+            // Saldo per gudang (hanya bila modul Multi Gudang aktif).
+            'warehouse_stocks' => $product->isBundle() || ! \App\Models\Warehouse::moduleEnabled()
+                ? []
+                : \App\Models\Warehouse::options()->map(fn ($w) => [
+                    'id' => $w->id,
+                    'name' => $w->name,
+                    'is_default' => $w->is_default,
+                    'stock' => (int) ($this->warehouseBalance($product)[$w->id]['stock'] ?? 0),
+                    'damaged_stock' => (int) ($this->warehouseBalance($product)[$w->id]['damaged_stock'] ?? 0),
+                ])->values(),
             // Unit tiap komponen yang sudah dijanjikan lewat dokumen yang
             // belum diproses. Ditampilkan supaya angka "masih bisa dijanjikan"
             // bisa ditelusuri sampai ke barang yang membatasinya.
@@ -143,6 +153,15 @@ class ProductController extends Controller implements HasMiddleware
                 : Product::committedUnits([$product->id]),
         ]);
     }
+
+    /** @return array<int, array{stock: int, damaged_stock: int}> */
+    protected function warehouseBalance(Product $product): array
+    {
+        return $this->balanceCache[$product->id] ??= \App\Models\WarehouseStock::breakdown([$product->id])[$product->id] ?? [];
+    }
+
+    /** @var array<int, array<int, array{stock: int, damaged_stock: int}>> */
+    private array $balanceCache = [];
 
     public function edit(Request $request, Product $product): View
     {

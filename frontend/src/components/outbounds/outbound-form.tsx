@@ -1,5 +1,6 @@
 "use client";
 
+import { defaultWarehouseId, WarehouseField } from "@/components/domain/warehouse";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Can, useSession } from "@/components/session";
@@ -35,6 +36,7 @@ export function OutboundForm({ data }: { data: OutboundFormData }) {
 
   const form = useForm({
     date: inputDate(outbound?.date) ?? todayIso(),
+    warehouse_id: outbound?.warehouse_id ? String(outbound.warehouse_id) : defaultWarehouseId(data.warehouses),
     recipient: outbound?.recipient ?? "",
     tracking_number: outbound?.tracking_number ?? "",
     sale_amount: outbound?.sale_amount !== null && outbound?.sale_amount !== undefined ? String(Math.round(Number(outbound.sale_amount))) : "",
@@ -108,6 +110,7 @@ export function OutboundForm({ data }: { data: OutboundFormData }) {
             <Field label="Tanggal" required error={form.error("date")} hint="Tanggal barang dikirim dari gudang. Mutasi stok dicatat pada tanggal ini.">
               <DateInput value={form.values.date} onChange={(e) => form.set("date", e.target.value)} />
             </Field>
+            <WarehouseField warehouses={data.warehouses} value={form.values.warehouse_id} onChange={(v) => form.set("warehouse_id", v)} error={form.error("warehouse_id")} hint="Gudang asal barang. Stok gudang ini yang berkurang." />
             <Field label="Penerima" required error={form.error("recipient")} hint="Nama pembeli, toko, atau pihak yang menerima barang." className="sm:col-span-2">
               <Input value={form.values.recipient} onChange={(e) => form.set("recipient", e.target.value)} placeholder="Nama pembeli, toko, atau cabang tujuan" maxLength={255} />
             </Field>

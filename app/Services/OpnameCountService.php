@@ -150,7 +150,7 @@ class OpnameCountService
             'damaged_quantity' => $damaged,
             // Pembandingnya saldo saat rak ini dihitung, bukan saat sesi
             // dibuka: paket yang terkirim di antaranya bukan selisih opname.
-            'system_quantity' => $counted === null ? $item->system_quantity : (int) $product->stock,
+            'system_quantity' => $counted === null ? $item->system_quantity : $this->warehouseStock($opname, $product),
             'counted_at' => $counted === null ? null : now(),
             'counted_by' => $counted === null ? null : auth()->id(),
         ]);
@@ -165,6 +165,12 @@ class OpnameCountService
                 : "{$product->sku} · {$counted} {$product->unit}".($damaged > 0 ? " · {$damaged} rusak" : ''),
             'item' => $this->card($product, $item),
         ];
+    }
+
+    /** Saldo layak jual barang ini di gudang yang sedang diopname. */
+    protected function warehouseStock(StockOpname $opname, Product $product): int
+    {
+        return (int) (\App\Models\WarehouseStock::goodIn($opname->warehouseId(), [$product->id])[$product->id] ?? 0);
     }
 
     /**
@@ -190,7 +196,7 @@ class OpnameCountService
         // yang kedua memakai baris yang sudah dibuat, bukan gagal.
         return StockOpnameItem::createOrFirst(
             ['stock_opname_id' => $opname->id, 'product_id' => $product->id],
-            ['system_quantity' => $product->stock],
+            ['system_quantity' => $this->warehouseStock($opname, $product)],
         );
     }
 

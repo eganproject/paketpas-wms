@@ -45,6 +45,9 @@ class ResetData extends Command
         // Toko marketplace yang sudah dihubungkan (token-nya). Listing,
         // pesanan, dan riwayat sinkron ikut dikosongkan lalu ditarik ulang.
         'channel_accounts',
+        // Daftar gudang adalah pengaturan, bukan data operasional; saldo
+        // per gudang (warehouse_stocks) ikut dikosongkan bersama barang.
+        'warehouses',
         // Kunci app partner Shopee/TikTok milik platform, bukan data klien.
         'platform_settings',
         'platform_setting_changes',

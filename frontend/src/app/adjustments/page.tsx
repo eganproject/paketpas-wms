@@ -1,5 +1,6 @@
 "use client";
 
+import { hasManyWarehouses, WarehouseFilter, type WarehouseOption } from "@/components/domain/warehouse";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Can, useSession } from "@/components/session";
@@ -26,12 +27,13 @@ import type { Paginated } from "@/lib/types";
 
 interface AdjustmentsIndex {
   adjustments: Paginated<Adjustment>;
+  warehouses?: WarehouseOption[];
   reasons: string[];
 }
 
 const BUCKETS = [
   { value: "good", label: "Stok layak jual" },
-  { value: "damaged", label: "Stok rusak" },
+  { value: "damaged", label: "Stok karantina" },
 ];
 
 const STATUSES = [
@@ -61,7 +63,7 @@ export default function AdjustmentsPage() {
 
   const rows = data?.adjustments.data ?? [];
   const meta = data?.adjustments.meta;
-  const filtered = ["search", "status", "reason", "bucket", "from", "to"].some((k) => get(k));
+  const filtered = ["search", "status", "reason", "bucket", "from", "to", "warehouse"].some((k) => get(k));
   const openRow = rows.find((r) => String(r.id) === open);
   const openDoc = (id: number | string | null) => update({ buka: id }, { resetPage: false, replace: false });
 
@@ -79,6 +81,7 @@ export default function AdjustmentsPage() {
       cell: (a) => (
         <div>
           <p className="font-mono text-sm font-medium text-ink">{a.code}</p>
+          {hasManyWarehouses(data?.warehouses) && a.warehouse ? <p className="truncate text-xs text-stone-500">{a.warehouse.name}</p> : null}
           <p className="text-xs text-stone-400">{formatDate(a.date)}</p>
         </div>
       ),
@@ -91,7 +94,7 @@ export default function AdjustmentsPage() {
         <div className="min-w-0">
           <p className="flex flex-wrap items-center gap-1.5 text-sm text-stone-800">
             {a.reason}
-            {a.is_for_damaged ? <Badge tone="danger">Stok rusak</Badge> : null}
+            {a.is_for_damaged ? <Badge tone="danger">Stok karantina</Badge> : null}
           </p>
           {a.note ? <p className="max-w-xs truncate text-[11px] text-stone-400">{a.note}</p> : null}
         </div>
@@ -162,6 +165,7 @@ export default function AdjustmentsPage() {
         <div className="space-y-3 border-b border-line p-3 sm:p-4">
           <Toolbar>
             <SearchInput value={get("search")} onChange={(search) => update({ search })} placeholder="Cari nomor dokumen, alasan, atau catatan..." className="min-w-0 flex-1" />
+            <WarehouseFilter warehouses={data?.warehouses} value={get("warehouse")} onChange={(warehouse) => update({ warehouse })} />
             <div className="grid grid-cols-2 gap-2 sm:flex">
               <Select aria-label="Alasan" value={get("reason")} onChange={(e) => update({ reason: e.target.value })} placeholder="Semua alasan" options={(data?.reasons ?? []).map((r) => ({ value: r, label: r }))} className="sm:w-48" />
               <Select aria-label="Saldo" value={get("bucket")} onChange={(e) => update({ bucket: e.target.value })} placeholder="Semua saldo" options={BUCKETS} className="sm:w-40" />
@@ -171,7 +175,7 @@ export default function AdjustmentsPage() {
           <div className="flex flex-wrap items-end justify-between gap-3">
             <DateRangeFilter label="Tanggal penyesuaian" get={get} update={update} />
             {filtered ? (
-              <Button variant="ghost" onClick={() => update({ search: null, status: null, reason: null, bucket: null, from: null, to: null, range: null })}>
+              <Button variant="ghost" onClick={() => update({ search: null, status: null, reason: null, bucket: null, from: null, to: null, range: null, warehouse: null })}>
                 <Icons.close /> Reset
               </Button>
             ) : null}

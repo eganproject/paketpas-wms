@@ -213,6 +213,35 @@ describe("QC Kemas", () => {
     const item = calls.find((c) => c.path === "/admin/outbounds/5/scan/item");
     expect(item?.body).toEqual({ code: "KAOS-01", quantity: 2 });
   });
+
+  it("unit rusak saat QC dipindah ke karantina setelah konfirmasi", async () => {
+    const { calls } = mockApi({
+      "/admin/outbounds/marketplace": { view: "admin.outbounds.marketplace", flash: [], data: { pending: [], handoverCount: 0 } },
+      "POST /admin/outbounds/marketplace": {
+        outbound: { id: 5, code: "OUT-00005", tracking_number: "JX123456", marketplace: "TikTok Shop", recipient: "Rina", order_number: "ORD-9" },
+        items: [{ id: 11, sku: "KAOS-01", name: "Kaos Polos", barcode: "899001", image_url: null, unit: "pcs", stock: 10, quantity: 2 }],
+        bundles: [],
+        progress: progress(true, 0),
+        urls: {},
+      },
+      "POST /admin/outbounds/5/scan/damaged": {
+        message: "1 pcs Kaos Polos dipindah ke karantina (RSK-1). Ambil unit pengganti dari rak.",
+        item: { id: 11, stock: 9 },
+        progress: progress(true, 0),
+      },
+    });
+    const user = userEvent.setup();
+    renderPage(<MarketplaceStationPage />, { url: "/outbounds/marketplace" });
+
+    await user.type(await screen.findByLabelText("Nomor resi"), "JX123456{Enter}");
+    await screen.findByText("Kaos Polos");
+    await user.click(screen.getByRole("button", { name: "Unit KAOS-01 rusak, pindah ke karantina" }));
+    await user.click(await screen.findByRole("button", { name: "Ya, pindahkan" }));
+
+    await waitFor(() => expect(calls.find((c) => c.path === "/admin/outbounds/5/scan/damaged")?.body).toEqual({ outbound_item_id: 11, quantity: 1 }));
+    expect((await screen.findAllByText(/dipindah ke karantina/)).length).toBeGreaterThan(0);
+    expect(screen.getByText(/stok 9 pcs/)).toBeInTheDocument();
+  });
 });
 
 describe("Serah Terima Paket", () => {

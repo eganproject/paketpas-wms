@@ -24,8 +24,22 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class DamagedDisposal extends Model
 {
     use \App\Tenancy\BelongsToTenant;
+    use \App\Models\Concerns\BelongsToWarehouse;
 
     use FiltersByDate, GeneratesDocumentCode, HasApprovalWorkflow;
+
+    /** Bawaan batas lama ditahan; klien bisa mengubahnya di Pengaturan Modul. */
+    public const QUARANTINE_ALERT_DAYS = 30;
+
+    public const SETTING_QUARANTINE_ALERT_DAYS = 'disposals.quarantine_alert_days';
+
+    public const SETTING_QC_DAMAGE_INSTANT = 'disposals.qc_damage_instant';
+
+    /** Barang karantina yang menunggu lebih lama dari ini ditandai perlu diputuskan. */
+    public static function quarantineAlertDays(): int
+    {
+        return max(1, (int) module_setting(self::SETTING_QUARANTINE_ALERT_DAYS));
+    }
 
     public const STATUS_DRAFT = 'draft';
 
@@ -39,6 +53,13 @@ class DamagedDisposal extends Model
 
     /** Barang layak jual yang ternyata rusak: pindah saldo, belum keluar gudang. */
     public const ACTION_WRITE_OFF = 'ditandai_rusak';
+
+    /**
+     * Rakit ulang: beberapa unit karantina (boleh beda SKU) menjadi barang
+     * layak jual, dengan SKU yang sama atau SKU lain. Bahannya keluar dari
+     * stok karantina, hasilnya (lihat outputs()) masuk stok layak jual.
+     */
+    public const ACTION_REWORK = 'dirakit_ulang';
 
     /* Tindak lanjut retur ke pemasok, setelah dokumennya diproses. */
     public const RETURN_UNSENT = 'belum_dikirim';
@@ -92,6 +113,22 @@ class DamagedDisposal extends Model
     public function items(): HasMany
     {
         return $this->hasMany(DamagedDisposalItem::class);
+    }
+
+    /** Hasil Rakit Ulang. Kosong untuk tindakan lain. */
+    public function outputs(): HasMany
+    {
+        return $this->hasMany(DamagedDisposalOutput::class);
+    }
+
+    public function isRework(): bool
+    {
+        return $this->action === self::ACTION_REWORK;
+    }
+
+    public function outputQuantity(): int
+    {
+        return (int) $this->outputs->sum('quantity');
     }
 
     public function user(): BelongsTo
@@ -303,6 +340,8 @@ class DamagedDisposal extends Model
             'rejected_quantity' => $rejected,
             'outstanding_quantity' => $sent === null ? null : max(0, $sent - (int) $replaced - (int) $rejected - (int) $cancelled),
             'posting_blockers' => $items ? $this->postingBlockers() : null,
+            'is_rework' => $this->isRework(),
+            'output_quantity' => $this->relationLoaded('outputs') ? $this->outputQuantity() : null,
         ];
     }
 
@@ -349,21 +388,24 @@ class DamagedDisposal extends Model
 
     public function bucketLabel(): string
     {
-        return $this->isFromDamaged() ? 'Stok rusak' : 'Stok layak jual';
-    }
-
-    /** Unitnya benar-benar meninggalkan gudang, bukan sekadar berpindah saldo. */
-    public function leavesTheWarehouse(): bool
-    {
-        return $this->targetBucket() === null;
+        return $this->isFromDamaged() ? 'Stok karantina' : 'Stok layak jual';
     }
 
     /**
-     * Barang yang diperbaiki kembali menjadi layak jual.
+     * Unitnya benar-benar meninggalkan gudang, bukan sekadar berpindah saldo.
+     * Rakit ulang tidak: bahannya habis, tetapi hasilnya tetap di gudang.
+     */
+    public function leavesTheWarehouse(): bool
+    {
+        return $this->targetBucket() === null && ! $this->isRework();
+    }
+
+    /**
+     * Barang yang diperbaiki atau dirakit ulang kembali menjadi layak jual.
      */
     public function returnsToSellableStock(): bool
     {
-        return $this->targetBucket() === StockMovement::BUCKET_GOOD;
+        return $this->targetBucket() === StockMovement::BUCKET_GOOD || $this->isRework();
     }
 
     public function totalQuantity(): int
@@ -387,7 +429,8 @@ class DamagedDisposal extends Model
             self::ACTION_DISCARD => 'Dibuang / dimusnahkan',
             self::ACTION_RETURN => 'Dikembalikan ke pemasok',
             self::ACTION_REPAIR => 'Diperbaiki jadi layak jual',
-            self::ACTION_WRITE_OFF => 'Dipindahkan ke stok rusak',
+            self::ACTION_REWORK => 'Dirakit ulang jadi barang bagus',
+            self::ACTION_WRITE_OFF => 'Dipindahkan ke stok karantina',
         ];
     }
 
@@ -412,6 +455,7 @@ class DamagedDisposal extends Model
             ],
             StockMovement::BUCKET_DAMAGED => $shared + [
                 self::ACTION_REPAIR => self::actions()[self::ACTION_REPAIR],
+                self::ACTION_REWORK => self::actions()[self::ACTION_REWORK],
             ],
             default => [],
         };
@@ -426,17 +470,23 @@ class DamagedDisposal extends Model
     {
         $done = $this->isPosted();
 
+        if ($this->isRework()) {
+            return $done
+                ? 'Bahan keluar dari stok karantina, hasil rakitan masuk stok layak jual.'
+                : 'Saat diproses, bahan keluar dari stok karantina dan hasil rakitan masuk stok layak jual.';
+        }
+
         return match ($this->targetBucket()) {
             StockMovement::BUCKET_GOOD => $done
-                ? 'Stok rusak berkurang, stok layak jual bertambah.'
-                : 'Saat diproses, stok rusak berkurang dan stok layak jual bertambah.',
+                ? 'Stok karantina berkurang, stok layak jual bertambah.'
+                : 'Saat diproses, stok karantina berkurang dan stok layak jual bertambah.',
             StockMovement::BUCKET_DAMAGED => $done
-                ? 'Stok layak jual berkurang, stok rusak bertambah.'
-                : 'Saat diproses, stok layak jual berkurang dan stok rusak bertambah.',
+                ? 'Stok layak jual berkurang, stok karantina bertambah.'
+                : 'Saat diproses, stok layak jual berkurang dan stok karantina bertambah.',
             default => match (true) {
-                $done && $this->isFromDamaged() => 'Stok rusak sudah berkurang.',
+                $done && $this->isFromDamaged() => 'Stok karantina sudah berkurang.',
                 $done => 'Stok layak jual sudah berkurang.',
-                $this->isFromDamaged() => 'Saat diproses, stok rusak berkurang.',
+                $this->isFromDamaged() => 'Saat diproses, stok karantina berkurang.',
                 default => 'Saat diproses, stok layak jual berkurang.',
             },
         };
@@ -457,6 +507,15 @@ class DamagedDisposal extends Model
         // dan saldo asal harus tetap cocok saat dokumen benar-benar diposting.
         if (! array_key_exists($this->action, static::actionsFor($this->sourceBucket()))) {
             $blockers[] = "Tindakan \"{$this->actionLabel()}\" tidak berlaku untuk {$this->bucketLabel()}.";
+        }
+
+        // Rakit ulang tanpa hasil sama saja membuang bahannya diam-diam.
+        if ($this->isRework()) {
+            $outputs = $this->relationLoaded('outputs') ? $this->outputs : $this->outputs()->get();
+
+            if ($outputs->sum('quantity') < 1) {
+                $blockers[] = 'Rakit ulang belum punya hasil. Isi barang jadi yang masuk stok layak jual.';
+            }
         }
 
         return $blockers;

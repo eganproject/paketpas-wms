@@ -182,6 +182,13 @@ class ChannelOrderFulfillment
         $shipment->save();
         $this->replaceItems($order, $shipment);
 
+        // Gudang pengirim dipilih otomatis (lihat WarehouseAssigner).
+        $warehouseId = app(\App\Services\WarehouseAssigner::class)->pick($shipment, $order->account);
+
+        if ($warehouseId !== (int) $shipment->warehouse_id) {
+            $shipment->forceFill(['warehouse_id' => $warehouseId])->save();
+        }
+
         $order->forceFill(['shipment_order_id' => $shipment->id])->save();
         ShipmentOrder::forgetFilterOptions();
 

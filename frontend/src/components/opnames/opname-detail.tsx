@@ -636,6 +636,7 @@ function StatusCard({ data }: { data: OpnameShow }) {
         <ApprovalStatus doc={opname} />
         {opname.is_editable ? <Blockers items={data.postingBlockers} /> : null}
         <dl className="space-y-3">
+          {opname.warehouse ? <InfoRow label="Gudang">{opname.warehouse.name}</InfoRow> : null}
           <InfoRow label="Cakupan">{opname.scope_label}</InfoRow>
           <InfoRow label="Barang dipotret">{formatNumber(summary.total)} SKU</InfoRow>
           {reveal ? <InfoRow label="Berselisih">{formatNumber(summary.variance)} SKU</InfoRow> : null}

@@ -426,6 +426,7 @@ class Product extends Model
             'stock_adjustment_items' => 'penyesuaian stok',
             'stock_opname_items' => 'stok opname',
             'damaged_disposal_items' => 'barang rusak',
+            'damaged_disposal_outputs' => 'hasil rakit ulang',
         ];
 
         $blocking = collect($tables)

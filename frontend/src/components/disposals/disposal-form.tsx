@@ -6,10 +6,12 @@
  * barcode bisa dipakai langsung di kotak pencarian (kode persis didahulukan).
  */
 
+import { defaultWarehouseId, hasManyWarehouses, WarehouseField, type WarehouseOption } from "@/components/domain/warehouse";
 import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Icons } from "@/components/icons";
 import { useAdminRedirect } from "@/components/adjustments/shared";
+import { useSession } from "@/components/session";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/feedback";
@@ -26,7 +28,15 @@ export interface DisposalFormData {
   bucket: "good" | "damaged";
   products: DisposalProduct[];
   preselected: DisposalProduct | null;
+  /** Tindakan yang dipilih dari tombol cepat di tab Stok Karantina. */
+  preselectedAction?: string | null;
   suppliers: Array<{ id: number; name: string }>;
+  warehouses?: WarehouseOption[];
+  /** product_id => warehouse_id => saldo. */
+  warehouse_stocks?: Record<string, Record<string, { stock: number; damaged_stock: number }>> | [];
+  /** Barang yang boleh menjadi hasil rakit ulang (semua barang satuan aktif). */
+  outputProducts?: DisposalProduct[];
+  canProcess?: boolean;
 }
 
 interface Row {
@@ -48,15 +58,168 @@ function rank(p: DisposalProduct, term: string): number | null {
   return null;
 }
 
+/**
+ * Hasil rakit ulang: barang jadi yang masuk stok layak jual. Boleh SKU yang
+ * sama dengan bahannya atau SKU lain. Dicari dari kotak yang sama cara kerjanya
+ * dengan kotak bahan, termasuk pemindai barcode.
+ */
+function OutputPicker({ products, rows, setRows, error }: { products: DisposalProduct[]; rows: Row[]; setRows: (update: (rows: Row[]) => Row[]) => void; error?: string | null }) {
+  const listId = useId();
+  const [term, setTerm] = useState("");
+  const [open, setOpen] = useState(false);
+  const [highlight, setHighlight] = useState(0);
+  const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+  const matches = useMemo(() => {
+    const q = term.trim().toLowerCase();
+    if (!q) return products.slice(0, 8);
+    return products
+      .map((p) => ({ p, r: rank(p, q) }))
+      .filter((x): x is { p: DisposalProduct; r: number } => x.r !== null)
+      .sort((a, b) => a.r - b.r)
+      .slice(0, 8)
+      .map((x) => x.p);
+  }, [products, term]);
+  const choose = (p: DisposalProduct) => {
+    setRows((current) => (current.some((r) => r.id === p.id) ? current : [...current, { id: p.id, quantity: 1 }]));
+    setTerm("");
+    setHighlight(0);
+    setOpen(false);
+  };
+  const total = rows.reduce((t, r) => t + Math.max(0, Number(r.quantity || 0)), 0);
+
+  return (
+    <Card>
+      <div className="border-b border-line px-4 py-4 sm:px-6">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-sm font-semibold text-ink">Hasil Rakit Ulang</h2>
+          <p className="text-xs text-stone-500">
+            <span className="font-medium text-ink">{rows.length}</span> barang · <span className="font-medium text-ink">{formatNumber(total)}</span> unit masuk stok layak jual
+          </p>
+        </div>
+        <div className="relative mt-3" onBlur={(e) => (!e.currentTarget.contains(e.relatedTarget as Node) ? setOpen(false) : undefined)}>
+          <Icons.search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-stone-400" aria-hidden="true" />
+          <input
+            type="search"
+            role="combobox"
+            aria-expanded={open}
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-label="Cari barang hasil"
+            autoComplete="off"
+            value={term}
+            placeholder="Cari barang jadi: SKU, barcode, atau nama…"
+            onChange={(e) => {
+              setTerm(e.target.value);
+              setOpen(true);
+              setHighlight(0);
+            }}
+            onFocus={() => setOpen(true)}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                if (!matches.length) return;
+                setOpen(true);
+                setHighlight((h) => (h + (e.key === "ArrowDown" ? 1 : -1) + matches.length) % matches.length);
+              } else if (e.key === "Enter") {
+                e.preventDefault();
+                const match = matches[highlight] ?? matches[0];
+                if (match) choose(match);
+              } else if (e.key === "Escape") {
+                e.preventDefault();
+                setOpen(false);
+              }
+            }}
+            className="h-12 w-full rounded-lg border border-line bg-white pl-10 pr-4 text-sm text-ink outline-none focus:border-ink focus:ring-2 focus:ring-ink/10"
+          />
+          {open ? (
+            <div className="absolute z-20 mt-1.5 w-full overflow-hidden rounded-xl border border-line bg-white shadow-lg">
+              {term.trim() && !matches.length ? <p className="px-4 py-3.5 text-sm text-stone-400">Tidak ada barang yang cocok.</p> : null}
+              <ul id={listId} role="listbox" className="max-h-72 divide-y divide-stone-50 overflow-y-auto">
+                {matches.map((p, index) => (
+                  <li key={p.id} role="option" aria-selected={index === highlight}>
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => choose(p)}
+                      onMouseEnter={() => setHighlight(index)}
+                      className={cn("flex w-full items-center gap-3 px-4 py-2.5 text-left", index === highlight ? "bg-stone-50" : "hover:bg-stone-50/60")}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-ink">{p.name}</p>
+                        <p className="mt-0.5 font-mono text-[11px] text-stone-500">SKU {p.sku}</p>
+                      </div>
+                      <p className="shrink-0 text-[11px] text-stone-400">stok {formatNumber(p.stock)}</p>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </div>
+      </div>
+      {!rows.length ? (
+        <p className="px-4 py-6 text-center text-xs text-stone-500 sm:px-6">Belum ada hasil. Pilih barang jadi yang terbentuk dari bahan di atas, boleh SKU yang sama atau SKU lain.</p>
+      ) : (
+        <ul className="divide-y divide-stone-50">
+          {rows.map((row) => {
+            const p = byId.get(row.id);
+            if (!p) return null;
+            return (
+              <li key={row.id} className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:gap-4 sm:px-6">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-ink">{p.name}</p>
+                  <p className="mt-1 font-mono text-[11px] text-stone-500">SKU {p.sku}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min={1}
+                    inputMode="numeric"
+                    aria-label={`Jumlah hasil ${p.name}`}
+                    value={row.quantity}
+                    onChange={(e) => setRows((current) => current.map((r) => (r.id === row.id ? { ...r, quantity: e.target.value === "" ? "" : Number(e.target.value) } : r)))}
+                    className="h-11 w-24 rounded-xl border border-line bg-white text-center text-base font-semibold text-ink outline-none tabular focus:border-ink sm:text-sm"
+                  />
+                  <span className="text-xs text-stone-400">{p.unit}</span>
+                  <Button type="button" variant="ghost" size="icon" aria-label={`Hapus hasil ${p.name}`} className="hover:text-red-600" onClick={() => setRows((current) => current.filter((r) => r.id !== row.id))}>
+                    <Icons.trash />
+                  </Button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {error ? <p className="border-t border-red-100 bg-red-50 px-4 py-3 text-sm font-medium text-red-700 sm:px-6">{error}</p> : null}
+    </Card>
+  );
+}
+
 export function DisposalForm({ data }: { data: DisposalFormData }) {
   const go = useAdminRedirect();
+  const { can } = useSession();
   const listId = useId();
   const fromGood = data.bucket === "good";
-  const balanceLabel = fromGood ? "layak jual" : "rusak";
-  const available = (p: DisposalProduct | undefined) => Number((fromGood ? p?.stock : p?.damaged_stock) ?? 0);
+  const balanceLabel = fromGood ? "layak jual" : "karantina";
+  const [warehouseId, setWarehouseId] = useState(() => defaultWarehouseId(data.warehouses));
+  const balances = hasManyWarehouses(data.warehouses) && data.warehouse_stocks && !Array.isArray(data.warehouse_stocks) ? data.warehouse_stocks : null;
+  // Saldo yang bisa dikeluarkan: saldo gudang terpilih bila ada beberapa gudang.
+  const available = (p: DisposalProduct | undefined) => {
+    if (!p) return 0;
+    if (balances) {
+      const b = balances[String(p.id)]?.[warehouseId];
+      return Number((fromGood ? b?.stock : b?.damaged_stock) ?? 0);
+    }
+    return Number((fromGood ? p.stock : p.damaged_stock) ?? 0);
+  };
   const byId = useMemo(() => new Map(data.products.map((p) => [p.id, p])), [data.products]);
 
-  const form = useForm({ date: todayIso(), action: "dibuang", supplier_id: "", note: "" });
+  const initialAction = data.preselectedAction && actionsFor(data.bucket).some((a) => a.value === data.preselectedAction) ? data.preselectedAction : "dibuang";
+  const form = useForm({ date: todayIso(), action: initialAction, supplier_id: "", note: "" });
+  const [outputs, setOutputs] = useState<Row[]>(() => (initialAction === "dirakit_ulang" && data.preselected ? [{ id: data.preselected.id, quantity: 1 }] : []));
+  const rework = form.values.action === "dirakit_ulang";
+  const processAllowed = can("disposals.post");
   const [rows, setRows] = useState<Row[]>(() => (data.preselected ? [{ id: data.preselected.id, quantity: available(data.preselected) }] : []));
   const [term, setTerm] = useState("");
   const [open, setOpen] = useState(false);
@@ -136,7 +299,7 @@ export function DisposalForm({ data }: { data: DisposalFormData }) {
           description={
             fromGood
               ? "Belum ada barang dengan saldo layak jual. Catat penerimaan barang terlebih dahulu."
-              : "Belum ada unit rusak yang tercatat. Barang rusak masuk dari penerimaan retur, atau dari pemindahan stok layak jual di sini."
+              : "Stok karantina kosong. Barang rusak masuk dari penerimaan retur, temuan QC, atau dari pemindahan stok layak jual di sini."
           }
           action={
             <Button asChild variant="secondary">
@@ -148,7 +311,7 @@ export function DisposalForm({ data }: { data: DisposalFormData }) {
     );
   }
 
-  const save = () => {
+  const save = (process: boolean) => {
     form.setErrors({});
     const v = form.values;
     action.mutate({
@@ -157,10 +320,13 @@ export function DisposalForm({ data }: { data: DisposalFormData }) {
       body: {
         bucket: data.bucket,
         date: v.date,
+        warehouse_id: warehouseId || null,
         action: v.action,
         supplier_id: v.action === "dikembalikan" ? v.supplier_id || null : null,
         note: v.note || null,
         quantities: Object.fromEntries(rows.map((r) => [r.id, r.quantity === "" ? null : r.quantity])),
+        ...(v.action === "dirakit_ulang" ? { outputs: Object.fromEntries(outputs.map((r) => [r.id, r.quantity === "" ? null : r.quantity])) } : {}),
+        process,
       },
     });
   };
@@ -171,7 +337,7 @@ export function DisposalForm({ data }: { data: DisposalFormData }) {
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        save();
+        save(processAllowed);
       }}
     >
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
@@ -179,7 +345,7 @@ export function DisposalForm({ data }: { data: DisposalFormData }) {
           <Card>
             <div className="border-b border-line px-4 py-4 sm:px-6">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="text-sm font-semibold text-ink">Barang yang Dikeluarkan</h2>
+                <h2 className="text-sm font-semibold text-ink">{rework ? "Bahan dari Karantina" : "Barang yang Dikeluarkan"}</h2>
                 <p className="text-xs text-stone-500">
                   <span className="font-medium text-ink">{rows.length}</span> barang · <span className="font-medium text-ink">{formatNumber(totalUnits)}</span> unit
                 </p>
@@ -349,18 +515,20 @@ export function DisposalForm({ data }: { data: DisposalFormData }) {
             ) : null}
           </Card>
           {form.error("quantities") ? <p className="text-sm font-medium text-red-600">{form.error("quantities")}</p> : null}
+          {rework ? <OutputPicker products={data.outputProducts ?? []} rows={outputs} setRows={setOutputs} error={form.error("outputs")} /> : null}
         </div>
 
         <div className="space-y-5">
           <Card>
             <CardHeader
               title="Tindakan"
-              description={fromGood ? "Menentukan ke mana barangnya pergi: keluar dari gudang, atau sekadar pindah ke saldo rusak." : "Menentukan ke mana barangnya pergi."}
+              description={fromGood ? "Menentukan ke mana barangnya pergi: keluar dari gudang, atau sekadar pindah ke stok karantina." : "Menentukan ke mana barangnya pergi."}
             />
             <CardBody className="space-y-4">
               <Field label="Tanggal" error={form.error("date")} required>
                 <DateInput value={form.values.date} onChange={(e) => form.set("date", e.target.value)} />
               </Field>
+              <WarehouseField warehouses={data.warehouses} value={warehouseId} onChange={setWarehouseId} error={form.error("warehouse_id")} hint="Gudang asal barang. Saldo di daftar mengikuti gudang ini; hasil rakit ulang masuk ke gudang yang sama." />
               <fieldset className="space-y-2">
                 <legend className="sr-only">Tindakan</legend>
                 {actions.map((option) => (
@@ -402,13 +570,24 @@ export function DisposalForm({ data }: { data: DisposalFormData }) {
               </Field>
             </CardBody>
           </Card>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Button type="submit" className="flex-1" loading={action.isPending}>
-              <Icons.check /> Simpan Dokumen
-            </Button>
-            <Button asChild variant="secondary" className="flex-1">
-              <Link href="/disposals">Batal</Link>
-            </Button>
+          <div className="flex flex-col gap-2">
+            {processAllowed ? (
+              <Button type="submit" variant="primary" loading={action.isPending}>
+                <Icons.check /> {data.canProcess ? "Simpan & Proses Sekarang" : "Simpan & Ajukan"}
+              </Button>
+            ) : null}
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Button type="button" variant={processAllowed ? "secondary" : "primary"} className="flex-1" loading={!processAllowed && action.isPending} disabled={action.isPending} onClick={() => save(false)}>
+                {processAllowed ? "Simpan sebagai Draft" : (
+                  <>
+                    <Icons.check /> Simpan Dokumen
+                  </>
+                )}
+              </Button>
+              <Button asChild variant="secondary" className="flex-1">
+                <Link href="/disposals">Batal</Link>
+              </Button>
+            </div>
           </div>
         </div>
       </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { hasManyWarehouses, WarehouseFilter, type WarehouseOption } from "@/components/domain/warehouse";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Can, useSession } from "@/components/session";
@@ -27,6 +28,7 @@ import type { Paginated } from "@/lib/types";
 
 interface ReturnsIndex {
   returns: Paginated<ReturnReceipt>;
+  warehouses?: WarehouseOption[];
   marketplaces: string[];
 }
 
@@ -64,7 +66,7 @@ export default function ReturnsPage() {
 
   const rows = data?.returns.data ?? [];
   const meta = data?.returns.meta;
-  const filtered = ["search", "status", "type", "marketplace", "foreign", "from", "to", "range"].some((k) => get(k));
+  const filtered = ["search", "status", "type", "marketplace", "foreign", "from", "to", "range", "warehouse"].some((k) => get(k));
   const openRow = rows.find((r) => String(r.id) === open);
   const openDoc = (id: number | string | null) => update({ buka: id }, { resetPage: false, replace: false });
 
@@ -91,6 +93,7 @@ export default function ReturnsPage() {
         <div>
           <p className="font-mono text-sm font-medium text-ink">{r.code}</p>
           <p className="text-xs text-stone-400">{formatDate(r.date)}</p>
+          {hasManyWarehouses(data?.warehouses) && r.warehouse ? <p className="truncate text-xs text-stone-500">{r.warehouse.name}</p> : null}
         </div>
       ),
     },
@@ -138,6 +141,10 @@ export default function ReturnsPage() {
           {needsScan(r) ? (
             <Badge tone="neutral">
               <Icons.key className="size-3" aria-hidden="true" /> Perlu scan resi
+            </Badge>
+          ) : r.is_editable && r.condition_pending ? (
+            <Badge tone="warning" title="Isi kondisi tiap barang (layak jual, karantina, hilang) sebelum diproses">
+              <Icons.warning className="size-3" aria-hidden="true" /> Periksa kondisi
             </Badge>
           ) : (
             <StatusBadge doc={r} />
@@ -213,6 +220,7 @@ export default function ReturnsPage() {
         <div className="space-y-3 border-b border-line p-3 sm:p-4">
           <Toolbar>
             <SearchInput value={get("search")} onChange={(search) => update({ search })} placeholder="Cari nomor dokumen, pengirim, resi, atau pesanan..." className="min-w-0 flex-1" />
+            <WarehouseFilter warehouses={data?.warehouses} value={get("warehouse")} onChange={(warehouse) => update({ warehouse })} />
             <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
               <Select aria-label="Jenis" value={get("type")} onChange={(e) => update({ type: e.target.value })} placeholder="Semua jenis" options={TYPES} className="sm:w-40" />
               <Select
@@ -230,7 +238,7 @@ export default function ReturnsPage() {
           <div className="flex flex-wrap items-end justify-between gap-3">
             <DateRangeFilter label="Tanggal retur" get={get} update={update} />
             {filtered ? (
-              <Button variant="ghost" onClick={() => update({ search: null, status: null, type: null, marketplace: null, foreign: null, from: null, to: null, range: null })}>
+              <Button variant="ghost" onClick={() => update({ search: null, status: null, type: null, marketplace: null, foreign: null, from: null, to: null, range: null, warehouse: null })}>
                 <Icons.close /> Reset
               </Button>
             ) : null}

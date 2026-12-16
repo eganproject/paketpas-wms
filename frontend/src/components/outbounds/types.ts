@@ -1,4 +1,5 @@
 import type { ProductRow } from "@/components/domain/product";
+import type { WarehouseOption } from "@/components/domain/warehouse";
 import type { ApprovalDocument } from "@/components/inbounds/types";
 import type { Paginated } from "@/lib/types";
 
@@ -81,6 +82,7 @@ export interface StageInfo {
 
 export interface OutboundsIndex {
   outbounds: Paginated<OutboundRow>;
+  warehouses?: WarehouseOption[];
   stages?: Record<string, StageInfo>;
   stage_counts?: Record<string, number> | [];
 }
@@ -97,6 +99,7 @@ export interface OutboundFormData {
   code: string;
   products: OutboundProduct[];
   defaultType: string;
+  warehouses?: WarehouseOption[];
   loose_items?: Array<{ product_id: number; quantity: number; note: string | null }>;
 }
 

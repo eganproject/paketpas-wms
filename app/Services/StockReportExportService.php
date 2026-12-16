@@ -90,7 +90,7 @@ class StockReportExportService
         ['Status Stok', 'status', null, 18],
         ['Terakhir Keluar', 'last_out', self::DATE, 14],
         ['Stok Minimum', 'min_stock', self::INT, 10],
-        ['Stok Rusak', 'damaged', self::INT, 10],
+        ['Stok Karantina', 'damaged', self::INT, 10],
     ];
 
     public function download(StockReportService $report, StockReportFilters $filters, string $filename): StreamedResponse
@@ -189,7 +189,7 @@ class StockReportExportService
             ['Perputaran stok', $summary['turnover'], self::DECIMAL, 'Qty keluar ÷ rata-rata stok awal dan akhir (kali)'],
             ['Days cover keseluruhan', $summary['cover'], self::DAYS, 'Stok akhir ÷ rata-rata keluar per hari (hari)'],
             ['SKU stok menipis', $summary['low'], self::INT, 'Saldo akhir di bawah atau sama dengan stok minimum'],
-            ['Unit stok rusak', $summary['damaged'], self::INT, 'Saldo rusak, terpisah dan tidak ikut dihitung di atas'],
+            ['Unit stok karantina', $summary['damaged'], self::INT, 'Stok karantina (barang rusak), terpisah dan tidak ikut dihitung di atas'],
         ];
         foreach ($metrics as [$label, $value, $format, $note]) {
             $row++;
@@ -718,7 +718,7 @@ class StockReportExportService
                 ['Cakupan', 'Kontribusi dihitung terhadap seluruh SKU pada periode ini, tidak terpengaruh pencarian atau kategori yang dipilih.'],
             ],
             'Kolom' => [
-                ['Stok Awal / Akhir', 'Saldo layak jual pada awal dan akhir periode. Stok rusak tidak termasuk.'],
+                ['Stok Awal / Akhir', 'Saldo layak jual pada awal dan akhir periode. Stok karantina tidak termasuk.'],
                 ['Keluar (semua mutasi)', 'Seluruh pengurangan stok layak jual, termasuk penyesuaian dan selisih opname. Hanya dipakai untuk saldo.'],
                 ['Qty Keluar Operasional', 'Unit yang keluar lewat dokumen barang keluar yang sudah disetujui. Dasar semua perhitungan kecepatan.'],
                 ['Rata-rata Keluar/Hari', 'Qty keluar operasional ÷ jumlah hari periode ('.$filters->days().' hari).'],

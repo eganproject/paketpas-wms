@@ -1,5 +1,6 @@
 "use client";
 
+import { defaultWarehouseId, WarehouseField } from "@/components/domain/warehouse";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Can, useSession } from "@/components/session";
@@ -30,6 +31,7 @@ export function InboundForm({ data }: { data: InboundFormData }) {
 
   const form = useForm({
     date: inputDate(inbound?.date) ?? todayIso(),
+    warehouse_id: inbound?.warehouse_id ? String(inbound.warehouse_id) : defaultWarehouseId(data.warehouses),
     supplier_id: inbound?.supplier_id ? String(inbound.supplier_id) : "",
     reference: inbound?.reference ?? "",
     note: inbound?.note ?? "",
@@ -78,6 +80,7 @@ export function InboundForm({ data }: { data: InboundFormData }) {
             <Field label="Tanggal" required error={form.error("date")} hint="Tanggal barang diterima di gudang. Stok bertambah pada tanggal ini setelah disetujui.">
               <DateInput value={form.values.date} onChange={(e) => form.set("date", e.target.value)} />
             </Field>
+            <WarehouseField warehouses={data.warehouses} value={form.values.warehouse_id} onChange={(v) => form.set("warehouse_id", v)} error={form.error("warehouse_id")} hint="Gudang tempat barang diterima. Stok gudang ini yang bertambah." />
             <div className="space-y-2">
               <Field
                 label="Pemasok"

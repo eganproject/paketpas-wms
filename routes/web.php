@@ -61,6 +61,9 @@ use App\Http\Controllers\Admin\StockOpnameController;
 use App\Http\Controllers\Admin\StockOpnameStationController;
 use App\Http\Controllers\Admin\StockReportController;
 use App\Http\Controllers\Admin\SupplierController;
+use App\Http\Controllers\Admin\StockTransferController;
+use App\Http\Controllers\Admin\ShipmentOrderWarehouseController;
+use App\Http\Controllers\Admin\WarehouseController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\WorkShiftController;
 use App\Http\Controllers\AppDownloadPageController;
@@ -152,6 +155,7 @@ Route::middleware('auth')
         Route::get('outbounds/{outbound}/scan', [OutboundScanController::class, 'show'])->name('outbounds.scan');
         Route::post('outbounds/{outbound}/scan/resi', [OutboundScanController::class, 'resi'])->name('outbounds.scan.resi');
         Route::post('outbounds/{outbound}/scan/item', [OutboundScanController::class, 'item'])->name('outbounds.scan.item');
+        Route::post('outbounds/{outbound}/scan/damaged', [OutboundScanController::class, 'damaged'])->name('outbounds.scan.damaged');
         Route::post('outbounds/{outbound}/scan/reset', [OutboundScanController::class, 'reset'])->name('outbounds.scan.reset');
         Route::post('outbounds/{outbound}/submit', [OutboundController::class, 'submit'])->name('outbounds.submit');
         Route::post('outbounds/{outbound}/approve', [OutboundController::class, 'approve'])->name('outbounds.approve');
@@ -209,6 +213,14 @@ Route::middleware('auth')
 
         Route::resource('suppliers', SupplierController::class);
 
+        // Multi gudang (modul berbayar)
+        Route::middleware('module:multi_warehouse')->group(function () {
+            Route::post('warehouses/{warehouse}/default', [WarehouseController::class, 'makeDefault'])->name('warehouses.default');
+            Route::resource('warehouses', WarehouseController::class)->only(['index', 'show', 'store', 'update']);
+            Route::post('transfers/{transfer}/post', [StockTransferController::class, 'post'])->name('transfers.post');
+            Route::resource('transfers', StockTransferController::class);
+        });
+
         // Persetujuan dokumen
         Route::get('approvals', [ApprovalController::class, 'index'])->name('approvals.index');
         Route::post('approvals/{type}/{id}/approve', [ApprovalController::class, 'approve'])->name('approvals.approve');
@@ -219,6 +231,8 @@ Route::middleware('auth')
         Route::get('orders/unknown-skus/export', [OrderController::class, 'exportUnknownSkus'])->name('orders.unknown-skus.export');
         Route::put('orders/{order}/deadline', [ShipmentOrderDeadlineController::class, 'update'])->name('orders.deadline');
         Route::delete('orders/{order}/deadline', [ShipmentOrderDeadlineController::class, 'destroy'])->name('orders.deadline.reset');
+        Route::put('orders/{order}/warehouse', [ShipmentOrderWarehouseController::class, 'update'])->name('orders.warehouse');
+        Route::post('orders/warehouse', [ShipmentOrderWarehouseController::class, 'bulk'])->name('orders.warehouse.bulk');
         Route::get('orders/lookup', [OrderController::class, 'lookup'])->name('orders.lookup');
         Route::put('orders/settings', [OrderController::class, 'settings'])->name('orders.settings');
         Route::get('orders', [OrderController::class, 'index'])->name('orders.index');

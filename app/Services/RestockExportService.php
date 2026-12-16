@@ -39,7 +39,7 @@ class RestockExportService
         ['Perkiraan Habis (hari)', 'cover'],
         ['Saran Pesan', 'suggested'],
         ['Alasan', 'reason'],
-        ['Stok Rusak', 'damaged'],
+        ['Stok Karantina', 'damaged'],
     ];
 
     public function download(RestockReportService $report, RestockFilters $filters, string $filename): StreamedResponse

@@ -26,6 +26,8 @@ class ModuleAccess
 
     public const PAYROLL = 'payroll';
 
+    public const MULTI_WAREHOUSE = 'multi_warehouse';
+
     /**
      * Modul yang bisa dijual terpisah.
      *
@@ -47,6 +49,11 @@ class ModuleAccess
             'description' => 'Proses gaji bulanan dari absensi, tunjangan & potongan, BPJS Kesehatan & Ketenagakerjaan, PPh 21 (TER), slip gaji, rekap transfer bank, BPJS, dan pajak.',
             'abilities' => ['payroll.'],
             'requires' => [self::ATTENDANCE],
+        ],
+        self::MULTI_WAREHOUSE => [
+            'label' => 'Multi Gudang',
+            'description' => 'Stok per gudang, pindah stok antar gudang, gudang pengirim pesanan, sumber stok per toko marketplace.',
+            'abilities' => ['warehouses.', 'transfers.'],
         ],
     ];
 

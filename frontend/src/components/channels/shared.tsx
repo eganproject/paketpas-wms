@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 /** Toko marketplace seperti dikirim Laravel (ChannelAccount + frontendAttributes). Kolom bisa tidak ada bila tidak di-select. */
 export interface ChannelAccountRow {
   id: number;
+  stock_warehouse_id?: number | null;
   name: string;
   channel?: string;
   marketplace?: string;

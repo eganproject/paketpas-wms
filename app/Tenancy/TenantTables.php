@@ -17,7 +17,7 @@ final class TenantTables
         'outbounds', 'outbound_items', 'outbound_bundles',
         'stock_movements', 'stock_adjustments', 'stock_adjustment_items',
         'stock_opnames', 'stock_opname_items',
-        'damaged_disposals', 'damaged_disposal_items',
+        'damaged_disposals', 'damaged_disposal_items', 'damaged_disposal_outputs',
         'return_receipts', 'return_receipt_items', 'return_receipt_foreign_items',
         'shipment_orders', 'shipment_order_items',
         'stock_api_sync_records', 'stock_api_allowed_ips',
@@ -29,6 +29,7 @@ final class TenantTables
         'channel_stock_syncs', 'channel_sync_runs', 'channel_webhook_events', 'channel_returns',
         'channel_price_rules', 'channel_price_overrides', 'channel_price_changes', 'channel_price_pushes',
         'channel_stock_allocations',
+        'warehouses', 'warehouse_stocks', 'stock_transfers', 'stock_transfer_items',
         'subscriptions', 'subscription_events', 'invoices', 'invoice_items', 'payments',
         'module_setting_changes',
     ];
