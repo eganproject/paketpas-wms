@@ -56,7 +56,7 @@ function AdjustmentForm({ data }: { data: Data }) {
         action.mutate(
           {
             path: "/admin/material-adjustments",
-            body: { ...form.values, items: rows.filter((r) => r.material_id).map(({ key: _key, ...r }) => r) },
+            body: { ...form.values, items: rows.filter((r) => r.material_id).map(({ key, ...r }) => r) },
           },
           { onError: (error) => form.setErrors(error.errors) },
         );

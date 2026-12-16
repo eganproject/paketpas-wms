@@ -224,6 +224,16 @@ class PayrollRunController extends Controller implements HasMiddleware
         // Hitung sekali lagi supaya yang disetujui sama dengan data terbaru.
         $this->runner->generate($payroll);
 
+        // Gaji bersih minus (mis. potongan absen + BPJS melebihi gaji) tidak
+        // bisa ditransfer dan membuat jurnal utang gaji terbalik.
+        $negative = $payroll->payslips()->where('net_pay', '<', 0)->orderBy('employee_name')->pluck('employee_name');
+
+        if ($negative->isNotEmpty()) {
+            return back()->with('error', 'Gaji bersih minus untuk: '.$negative->take(5)->implode(', ')
+                .($negative->count() > 5 ? ' dan '.($negative->count() - 5).' lainnya' : '')
+                .'. Periksa absensi, potongan, atau profil gajinya (mis. nonaktifkan bila belum/tidak bekerja periode ini), lalu setujui lagi.');
+        }
+
         DB::transaction(function () use ($payroll, $request) {
             $payroll->update([
                 'status' => PayrollRun::APPROVED,

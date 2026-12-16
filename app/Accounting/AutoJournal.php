@@ -30,7 +30,8 @@ use Illuminate\Support\Facades\DB;
  * Peta akun (system_key, lihat AccountChart):
  *  - Barang masuk tanpa PO   : Persediaan Barang Jadi / Barang Diterima Belum Ditagih
  *  - Penjualan (keluar)      : HPP / Persediaan; Piutang (Marketplace) / Penjualan
- *  - Retur penjualan         : Persediaan / HPP
+ *  - Retur penjualan         : Persediaan / HPP; retur pesanan marketplace
+ *                              juga Retur Penjualan / Piutang Marketplace
  *  - Penyesuaian, opname,
  *    barang rusak            : Persediaan <-> Selisih & Penyesuaian Persediaan
  *  - Import barang (stok awal): Persediaan / Ekuitas Saldo Awal
@@ -46,6 +47,12 @@ use Illuminate\Support\Facades\DB;
  */
 class AutoJournal
 {
+    /**
+     * app_settings: kapan jurnal otomatis klien terakhir dibuat ulang penuh
+     * selagi modul Akuntansi menyala. Kosong = perlu dibuat ulang.
+     */
+    public const SYNCED_SETTING = 'accounting.journals_synced_at';
+
     /** @var array<int, array<string, array{0: string, 1: int}>> tenant => kunci => [tipe, id] */
     protected array $pending = [];
 
@@ -137,6 +144,16 @@ class AutoJournal
             }
         }
 
+        // Gaji yang disetujui/dibayar sebelum modul Akuntansi menyala.
+        $payroll = app(\App\Payroll\PayrollJournal::class);
+        foreach (\App\Models\PayrollRun::query()->lazyById(200) as $run) {
+            $payroll->sync($run);
+            $count++;
+        }
+
+        // Tanda bahwa jurnal klien ini sudah lengkap (lihat accounting:catch-up).
+        \App\Models\AppSetting::put(self::SYNCED_SETTING, now()->toIso8601String());
+
         return $count;
     }
 
@@ -181,6 +198,52 @@ class AutoJournal
         if ($document instanceof Outbound) {
             $this->sales($document, $date);
         }
+
+        if ($document instanceof ReturnReceipt) {
+            $this->salesReturn($document, $date);
+        }
+    }
+
+    /**
+     * Retur pesanan marketplace: penjualan yang sudah diakui saat paket
+     * dikirim dibalik (marketplace tidak membayar paket yang kembali).
+     * Nilainya sebanding unit yang kembali terhadap unit yang dikirim; bila
+     * satu resi punya beberapa dokumen retur, totalnya tidak pernah melebihi
+     * nilai penjualan resi itu.
+     */
+    protected function salesReturn(ReturnReceipt $return, string $date): void
+    {
+        $amount = 0.0;
+
+        if ($return->status === ReturnReceipt::STATUS_POSTED && $return->shipment_order_id) {
+            $outbound = Outbound::query()
+                ->where('shipment_order_id', $return->shipment_order_id)
+                ->where('status', Outbound::STATUS_POSTED)
+                ->latest('id')
+                ->first(['id']);
+
+            if ($outbound) {
+                $sale = (float) DB::table('shipment_order_items')->where('shipment_order_id', $return->shipment_order_id)->sum('amount');
+                $shipped = (int) \App\Models\OutboundItem::query()->where('outbound_id', $outbound->id)->sum('quantity');
+                $returnedUpTo = fn (bool $including) => (int) \App\Models\ReturnReceiptItem::query()
+                    ->whereIn('return_receipt_id', ReturnReceipt::query()
+                        ->where('shipment_order_id', $return->shipment_order_id)
+                        ->where('status', ReturnReceipt::STATUS_POSTED)
+                        ->where('id', $including ? '<=' : '<', $return->id)
+                        ->select('id'))
+                    ->sum('quantity');
+
+                if ($sale > 0 && $shipped > 0) {
+                    $share = fn (int $units) => $sale * min(1, $units / $shipped);
+                    $amount = round($share($returnedUpTo(true)) - $share($returnedUpTo(false)), 2);
+                }
+            }
+        }
+
+        $this->poster->post($return, $date, "Retur penjualan {$return->code}", [
+            ['account' => 'sales_returns', 'debit' => $amount],
+            ['account' => 'marketplace_receivable', 'credit' => $amount],
+        ], 'sales_return');
     }
 
     protected function sales(Outbound $outbound, string $date): void

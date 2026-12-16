@@ -242,9 +242,38 @@ class TenantController extends Controller implements HasMiddleware
         $modules->forget($tenant->id);
         $this->recordUpdate($tenant, $before, $openBefore->all(), $modules);
 
-        return back()->with('success', $tenant->is_active
+        // Akuntansi baru dibuka/ditutup: jurnal dokumen selama tertutup dibuat
+        // di latar belakang (juga dijalankan terjadwal tiap 5 menit).
+        if (($openBefore[ModuleAccess::ACCOUNTING] ?? false) !== $modules->enabled($tenant->id, ModuleAccess::ACCOUNTING)) {
+            \Illuminate\Support\Facades\Artisan::queue('accounting:catch-up', ['--tenant' => $tenant->id]);
+        }
+
+        $message = $tenant->is_active
             ? "Klien {$tenant->name} aktif."
-            : "Klien {$tenant->name} dinonaktifkan. Penggunanya tidak bisa login dan token API-nya ditolak.");
+            : "Klien {$tenant->name} dinonaktifkan. Penggunanya tidak bisa login dan token API-nya ditolak.";
+
+        if (($openBefore[ModuleAccess::MULTI_WAREHOUSE] ?? false) && ! $modules->enabled($tenant->id, ModuleAccess::MULTI_WAREHOUSE)) {
+            $message .= $this->strandedStockWarning($tenant);
+        }
+
+        return back()->with('success', $message);
+    }
+
+    /**
+     * Multi Gudang baru ditutup: semua dokumen baru memakai gudang default,
+     * padahal stok di gudang lain tetap di sana (tidak dihapus). Pemilik
+     * diberi tahu supaya klien memindahkan stoknya dulu atau modulnya
+     * dibuka lagi; tanpa itu pesanan bisa tertahan "stok tidak cukup".
+     */
+    private function strandedStockWarning(Tenant $tenant): string
+    {
+        $units = app(\App\Tenancy\TenantContext::class)->run($tenant->id, fn () => (int) \App\Models\WarehouseStock::query()
+            ->whereIn('warehouse_id', \App\Models\Warehouse::query()->where('is_default', false)->select('id'))
+            ->sum(\Illuminate\Support\Facades\DB::raw('stock + damaged_stock')));
+
+        return $units > 0
+            ? " Perhatian: masih ada {$units} unit stok di gudang selain gudang utama. Selama Multi Gudang mati, pesanan dan dokumen baru hanya memakai gudang utama, jadi pindahkan stok itu dulu (nyalakan sementara, buat Pindah Stok) supaya pesanan tidak tertahan."
+            : '';
     }
 
     public function rotateStockApiToken(Request $request, Tenant $tenant, TenantProvisioner $provisioner): RedirectResponse|JsonResponse

@@ -63,6 +63,15 @@ class ViewDataSerializer
     public function __construct(?\App\Models\User $user = null, ?string $routeName = null)
     {
         $this->hiddenFields = \App\Access\FieldAccess::hiddenKeys($user);
+
+        // Di halaman Pembelian (PO, penerimaan, tagihan), unit_price adalah
+        // harga BELI dari pemasok, bukan harga jual. Harga beli dijaga hak
+        // akses pembelian itu sendiri, jadi tidak ikut disembunyikan oleh
+        // izin harga jual. Tanpa ini staf pembelian melihat total PO tanpa
+        // harga satuannya dan form ubah PO kehilangan harganya.
+        if ($routeName !== null && (str_starts_with($routeName, 'admin.purchase-orders.') || str_starts_with($routeName, 'admin.purchase-bills.'))) {
+            unset($this->hiddenFields['unit_price']);
+        }
         $this->canSeeMinMargin = \App\Access\FieldAccess::allows($user, 'profit')
             || ($routeName !== null && str_starts_with($routeName, 'admin.channels.prices')
                 && (bool) $user?->can('prices.update'));
