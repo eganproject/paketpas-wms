@@ -221,6 +221,8 @@ class ChannelReturnLinker
             'note' => "Disiapkan otomatis dari retur {$label} {$return->external_return_id} (toko {$account->name}). "
                 .'Scan resi dan periksa kondisi barang saat paket tiba.',
             'status' => ReturnReceipt::STATUS_DRAFT,
+            // Isian "semua layak jual" di bawah hanya tebakan mesin.
+            'condition_pending' => true,
         ]);
 
         $receipt->items()->createMany($lines);

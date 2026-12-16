@@ -27,7 +27,7 @@ export interface AdjustmentFormData {
 
 export const ADJUSTMENT_BUCKETS = [
   { value: "good", label: "Stok layak jual" },
-  { value: "damaged", label: "Stok rusak" },
+  { value: "damaged", label: "Stok karantina" },
 ];
 
 export function AdjustmentForm({ data }: { data: AdjustmentFormData }) {
@@ -87,7 +87,7 @@ export function AdjustmentForm({ data }: { data: AdjustmentFormData }) {
             </Field>
             <Field
               label="Saldo yang Dikoreksi"
-              hint="Stok layak jual, atau stok rusak bila angka barang rusak yang tercatat tidak sesuai kenyataan."
+              hint="Stok layak jual, atau stok karantina bila angka barang rusak yang tercatat tidak sesuai kenyataan."
               error={form.error("bucket")}
               required
               className="sm:col-span-2"

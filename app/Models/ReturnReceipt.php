@@ -51,6 +51,7 @@ class ReturnReceipt extends Model
         'foreign_updated_by',
         'status',
         'resi_verified_at',
+        'condition_pending',
         'posted_at',
         'user_id',
         'submitted_at',
@@ -67,6 +68,7 @@ class ReturnReceipt extends Model
         return [
             'date' => 'date',
             'resi_verified_at' => 'datetime',
+            'condition_pending' => 'boolean',
             'foreign_updated_at' => 'datetime',
             'posted_at' => 'datetime',
             'submitted_at' => 'datetime',
@@ -140,6 +142,10 @@ class ReturnReceipt extends Model
 
             if ($this->requiresResiScan() && ! $this->isResiVerified()) {
                 $blockers[] = 'Resi retur belum discan dan diverifikasi.';
+            }
+
+            if ($this->condition_pending) {
+                $blockers[] = 'Kondisi barang belum diperiksa. Periksa tiap barang (layak jual, karantina, atau hilang) di Stasiun Retur atau lewat Ubah dokumen.';
             }
         }
 
@@ -285,6 +291,12 @@ class ReturnReceipt extends Model
 
         if ($this->requiresResiScan() && ! $this->isResiVerified()) {
             $blockers[] = 'Resi retur belum discan dan diverifikasi.';
+        }
+
+        // Isian bawaan draf otomatis menganggap semua barang layak jual. Tanpa
+        // pemeriksaan, barang rusak ikut masuk stok jual dan disinkron ke toko.
+        if ($this->condition_pending) {
+            $blockers[] = 'Kondisi barang belum diperiksa. Periksa tiap barang (layak jual, karantina, atau hilang) di Stasiun Retur atau lewat Ubah dokumen.';
         }
 
         return $blockers;

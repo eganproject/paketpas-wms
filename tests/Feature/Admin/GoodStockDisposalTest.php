@@ -195,7 +195,7 @@ class GoodStockDisposalTest extends TestCase
         ]);
 
         $this->assertTrue($disposal->isFromDamaged());
-        $this->assertSame('Stok rusak', $disposal->bucketLabel());
+        $this->assertSame('Stok karantina', $disposal->bucketLabel());
     }
 
     /* --------------------------------------------------- halaman --------- */

@@ -31,6 +31,8 @@ export interface ReturnReceipt extends ApprovalDoc {
   reason: string | null;
   note: string | null;
   resi_verified_at: string | null;
+  /** Draf buatan mesin yang kondisi barangnya belum diperiksa orang. */
+  condition_pending?: boolean;
   foreign_status: string | null;
   foreign_note: string | null;
   foreign_updated_at: string | null;

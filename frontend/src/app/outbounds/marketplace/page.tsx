@@ -11,6 +11,7 @@ import { ScanHistory, type HistoryEntry } from "@/components/outbounds/scan-inpu
 import type { OutboundRow, ScanProgress } from "@/components/outbounds/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm";
 import { ErrorState, PageSkeleton } from "@/components/ui/feedback";
 import { PageHeader } from "@/components/ui/page-header";
 import { useAdminPage } from "@/hooks/use-admin-page";
@@ -75,6 +76,7 @@ export default function MarketplaceStationPage() {
 
 function Station({ data }: { data: StationData }) {
   const queryClient = useQueryClient();
+  const confirm = useConfirm();
   const [stage, setStage] = useState<Stage>("resi");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -246,6 +248,44 @@ function Station({ data }: { data: StationData }) {
         report("error", scanError(err, "Permintaan gagal diproses."), line.sku, "error");
       }
     });
+  };
+
+  /**
+   * Unit yang ketahuan rusak saat dikemas: satu klik memindahkannya ke stok
+   * karantina, lalu petugas mengambil unit pengganti dari rak.
+   */
+  const markDamaged = async (line: Line) => {
+    const current = pkgRef.current;
+    if (!current || busyRef.current) return;
+    const ok = await confirm({
+      title: `Pindahkan 1 ${line.unit ?? "unit"} ${line.name} ke karantina?`,
+      description: "Stok layak jual berkurang 1 dan unitnya tercatat di Stok Karantina. Ambil unit pengganti dari rak untuk paket ini.",
+      confirmLabel: "Ya, pindahkan",
+    });
+    if (!ok) {
+      focusInput();
+      return;
+    }
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      const result = await request<{ message: string; item: { id: number; stock: number }; progress: ScanProgress }>("POST", `/admin/outbounds/${current.outbound.id}/scan/damaged`, {
+        outbound_item_id: line.id,
+        quantity: 1,
+      });
+      const next = { ...current, items: current.items.map((item) => (item.id === result.item.id ? { ...item, stock: result.item.stock } : item)) };
+      pkgRef.current = next;
+      setPkg(next);
+      setProgress(result.progress);
+      report("success", result.message, line.sku, "item");
+      void queryClient.invalidateQueries({ queryKey: ["admin"] });
+    } catch (err) {
+      report("error", scanError(err, "Gagal memindahkan ke karantina."), line.sku, "error");
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+      focusInput();
+    }
   };
 
   const step = { resi: 1, item: 2, done: 3 }[stage];
@@ -560,6 +600,19 @@ function Station({ data }: { data: StationData }) {
                           {!line.completed && !line.short ? (
                             <Button size="sm" variant="secondary" className="h-7 px-2 text-xs" disabled={busy} onClick={() => fillLine(line)}>
                               Tandai {line.quantity - line.scanned}
+                            </Button>
+                          ) : null}
+                          {(line.stock ?? 0) > 0 ? (
+                            <Button
+                              size="sm"
+                              variant="danger-outline"
+                              className="h-7 px-2 text-xs"
+                              disabled={busy}
+                              aria-label={`Unit ${line.sku} rusak, pindah ke karantina`}
+                              title="Unit ini rusak: pindahkan ke karantina, lalu ambil pengganti"
+                              onClick={() => void markDamaged(line)}
+                            >
+                              Rusak
                             </Button>
                           ) : null}
                         </div>

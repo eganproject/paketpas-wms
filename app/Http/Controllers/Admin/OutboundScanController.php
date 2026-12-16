@@ -3,8 +3,14 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\DamagedDisposal;
 use App\Models\Outbound;
+use App\Models\OutboundItem;
+use App\Models\StockMovement;
+use App\Services\ApprovalService;
 use App\Services\OutboundScanService;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,7 +26,7 @@ use Illuminate\View\View;
  */
 class OutboundScanController extends Controller implements HasMiddleware
 {
-    public function __construct(protected OutboundScanService $scanner)
+    public function __construct(protected OutboundScanService $scanner, protected ApprovalService $approvals)
     {
     }
 
@@ -86,6 +92,66 @@ class OutboundScanController extends Controller implements HasMiddleware
         $result = $this->scanner->scanItem($outbound, $code, $quantity);
 
         return response()->json($result + ['progress' => $this->scanner->progress($outbound)]);
+    }
+
+    /**
+     * Unit yang ketahuan rusak saat QC: pindahkan dari stok layak jual ke stok
+     * karantina saat itu juga, lalu petugas mengambil unit pengganti dari rak.
+     *
+     * Langsung diproses tanpa antre persetujuan: unitnya tidak keluar gudang,
+     * hanya berpindah saldo, dan dokumennya mencatat siapa dan kenapa. Bila
+     * ternyata tidak rusak, dokumen "Diperbaiki" mengembalikannya.
+     */
+    public function damaged(Request $request, Outbound $outbound): JsonResponse
+    {
+        $data = $request->validate([
+            'outbound_item_id' => ['required', 'integer'],
+            'quantity' => ['nullable', 'integer', 'min:1', 'max:9999'],
+            'note' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        if ($outbound->isPosted()) {
+            throw ValidationException::withMessages(['code' => "Dokumen {$outbound->code} sudah diproses. Catat barang rusak lewat menu Stok Karantina."]);
+        }
+
+        /** @var OutboundItem|null $item */
+        $item = $outbound->items()->with('product')->whereKey($data['outbound_item_id'])->first();
+
+        if (! $item || ! $item->product) {
+            throw ValidationException::withMessages(['code' => 'Barang tidak ada pada paket ini.']);
+        }
+
+        $quantity = max(1, (int) ($data['quantity'] ?? 1));
+        $packing = $outbound->packingCode();
+
+        $disposal = DB::transaction(function () use ($item, $quantity, $data, $packing) {
+            $disposal = DamagedDisposal::create([
+                'code' => DamagedDisposal::nextCode(),
+                'date' => now()->toDateString(),
+                'bucket' => StockMovement::BUCKET_GOOD,
+                'action' => DamagedDisposal::ACTION_WRITE_OFF,
+                'note' => trim("Temuan rusak saat QC {$packing}. ".($data['note'] ?? '')),
+                'status' => DamagedDisposal::STATUS_DRAFT,
+                'user_id' => auth()->id(),
+            ]);
+
+            $disposal->items()->create(['product_id' => $item->product_id, 'quantity' => $quantity]);
+
+            // Stok yang tidak cukup menggagalkan seluruh transaksi, jadi tidak
+            // ada draft yatim yang tertinggal.
+            $this->approvals->submitAndApprove($disposal->load('items.product'));
+
+            return $disposal;
+        });
+
+        $stock = (int) $item->product->refresh()->stock;
+
+        return response()->json([
+            'message' => "{$quantity} {$item->product->unit} {$item->product->name} dipindah ke karantina ({$disposal->code}). Ambil unit pengganti dari rak.",
+            'disposal' => ['id' => $disposal->id, 'code' => $disposal->code],
+            'item' => ['id' => $item->id, 'stock' => $stock],
+            'progress' => $this->scanner->progress($outbound->load('items.product')),
+        ]);
     }
 
     public function reset(Outbound $outbound): RedirectResponse

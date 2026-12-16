@@ -304,8 +304,9 @@ class ReturnReceiptController extends Controller implements HasMiddleware
             // Isi dokumen berubah, verifikasi sebelumnya tidak lagi sahih.
             // Tautan ke data import milik resi lama; scan resi berikutnya
             // menautkan ulang ke pesanan yang benar.
+            // Kondisi tiap baris baru saja diisi petugas lewat form.
             $return->forceFill(array_merge(
-                ['resi_verified_at' => null],
+                ['resi_verified_at' => null, 'condition_pending' => false],
                 $trackingChanged ? ['shipment_order_id' => null] : [],
             ))->save();
 

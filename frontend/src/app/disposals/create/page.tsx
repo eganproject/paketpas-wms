@@ -10,18 +10,19 @@ export default function CreateDisposalPage() {
   const { get } = useQueryState();
   const bucket = get("bucket");
   const product = get("product");
-  const query = { ...(bucket ? { bucket } : {}), ...(product ? { product } : {}) };
+  const action = get("action");
+  const query = { ...(bucket ? { bucket } : {}), ...(product ? { product } : {}), ...(action ? { action } : {}) };
   const { data, error, refetch } = useDocumentPage<DisposalFormData>("/admin/disposals/create", query, { refetchOnWindowFocus: false });
   const fromGood = (data?.bucket ?? bucket) === "good";
 
   return (
     <div className="space-y-5">
       <PageHeader
-        back={<BackLink href="/disposals" label="Barang Rusak" />}
-        title={fromGood ? "Keluarkan Barang Layak Jual" : "Tangani Barang Rusak"}
-        summary={data ? `Nomor dokumen ${data.code} · diambil dari stok ${fromGood ? "layak jual" : "rusak"}` : undefined}
+        back={<BackLink href="/disposals" label="Stok Karantina" />}
+        title={fromGood ? "Keluarkan Barang Layak Jual" : "Tangani Barang Karantina"}
+        summary={data ? `Nomor dokumen ${data.code} · diambil dari stok ${fromGood ? "layak jual" : "karantina"}` : undefined}
       />
-      {error ? <ErrorState error={error} onRetry={() => refetch()} /> : data ? <DisposalForm key={`${data.bucket}-${data.preselected?.id ?? ""}`} data={data} /> : <PageSkeleton />}
+      {error ? <ErrorState error={error} onRetry={() => refetch()} /> : data ? <DisposalForm key={`${data.bucket}-${data.preselected?.id ?? ""}-${data.preselectedAction ?? ""}`} data={data} /> : <PageSkeleton />}
     </div>
   );
 }

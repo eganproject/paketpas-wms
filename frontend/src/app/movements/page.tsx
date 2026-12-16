@@ -102,7 +102,7 @@ function SourceBadge({ movement }: { movement: MovementRow }) {
       ) : (
         badge
       )}
-      {movement.is_damaged ? <span className="rounded-md bg-red-50 px-1.5 py-0.5 text-[11px] text-red-700">rusak</span> : null}
+      {movement.is_damaged ? <span className="rounded-md bg-red-50 px-1.5 py-0.5 text-[11px] text-red-700">karantina</span> : null}
     </span>
   );
 }
@@ -272,7 +272,7 @@ export default function MovementsPage() {
                 placeholder="Semua saldo"
                 options={[
                   { value: "good", label: "Layak jual" },
-                  { value: "damaged", label: "Barang rusak" },
+                  { value: "damaged", label: "Stok karantina" },
                 ]}
                 className="sm:w-40"
               />

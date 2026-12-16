@@ -46,7 +46,11 @@ export function DisposalActions({ doc }: { doc: Disposal }) {
   const approver = can("disposals.approve");
   const onSubmit = async () => {
     if (approver) {
-      const ok = await confirm({ title: "Proses barang rusak ini?", description: "Stok berkurang sekarang dan dokumen tidak bisa dibatalkan.", confirmLabel: "Ya, proses" });
+      const ok = await confirm({
+        title: doc.is_rework ? "Proses rakit ulang ini?" : "Proses dokumen ini?",
+        description: doc.is_rework ? "Bahan keluar dari stok karantina dan hasilnya masuk stok layak jual sekarang. Dokumen tidak bisa dibatalkan." : "Stok bergerak sekarang dan dokumen tidak bisa dibatalkan.",
+        confirmLabel: "Ya, proses",
+      });
       if (!ok) return;
     }
     submit.mutate({ method: "POST", path: `/admin/disposals/${doc.id}/submit` });
@@ -73,7 +77,7 @@ export function DisposalActions({ doc }: { doc: Disposal }) {
   );
 }
 
-const bucketName = (d: Disposal) => (d.is_from_damaged ? "stok rusak" : "stok layak jual");
+const bucketName = (d: Disposal) => (d.is_from_damaged ? "stok karantina" : "stok layak jual");
 
 type Panel = "ship" | "cancel" | "replace" | "reject" | null;
 
@@ -392,17 +396,18 @@ function ReplacementInput({ item, value, onChange, className }: { item: { id: nu
 export function DisposalBody({ data, compact = false }: { data: DisposalShow; compact?: boolean }) {
   const doc = data.disposal;
   const items = doc.items ?? [];
+  const outputs = doc.outputs ?? [];
 
   return (
     <div className="space-y-5">
       <div className={cn("grid grid-cols-1 gap-5", !compact && "lg:grid-cols-3")}>
         <Card className={cn("overflow-hidden", !compact && "lg:col-span-2")}>
-          <CardHeader title="Barang yang Ditangani" description={`${items.length} baris · total ${formatNumber(doc.total_quantity)} unit`} />
+          <CardHeader title={doc.is_rework ? "Bahan dari Karantina" : "Barang yang Ditangani"} description={`${items.length} baris · total ${formatNumber(doc.total_quantity)} unit`} />
           <ul className="divide-y divide-stone-100">
             <li className="hidden items-center gap-4 px-5 py-2 text-xs font-medium text-stone-500 sm:flex">
               <span className="flex-1">Barang</span>
               <span className="w-32 text-right" title="Saldo asal barang ini di gudang saat ini.">
-                {doc.is_from_damaged ? "Saldo Rusak" : "Saldo Layak Jual"}
+                {doc.is_from_damaged ? "Stok Karantina" : "Stok Layak Jual"}
               </span>
               <span className="w-28 text-right" title="Unit yang ditangani lewat dokumen ini (dimusnahkan, dikembalikan, dll).">
                 Ditangani
@@ -425,7 +430,7 @@ export function DisposalBody({ data, compact = false }: { data: DisposalShow; co
                   ) : null}
                 </div>
                 <p className="text-sm text-stone-500 tabular sm:w-32 sm:text-right">
-                  <span className="sm:hidden">{doc.is_from_damaged ? "Saldo rusak " : "Saldo layak jual "}</span>
+                  <span className="sm:hidden">{doc.is_from_damaged ? "Stok karantina " : "Stok layak jual "}</span>
                   {formatNumber(doc.is_from_damaged ? item.product?.damaged_stock : item.product?.stock)} {item.product?.unit}
                 </p>
                 <p className="text-sm sm:w-28 sm:text-right">
@@ -435,6 +440,41 @@ export function DisposalBody({ data, compact = false }: { data: DisposalShow; co
               </li>
             ))}
           </ul>
+          {doc.is_rework ? (
+            <div className="border-t border-line">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 pb-1 pt-4 sm:px-5">
+                <h3 className="text-sm font-semibold text-ink">Hasil Rakit Ulang</h3>
+                <p className="text-xs text-stone-500">{formatNumber(doc.output_quantity ?? outputs.reduce((t, o) => t + o.quantity, 0))} unit masuk stok layak jual</p>
+              </div>
+              {outputs.length ? (
+                <ul className="divide-y divide-stone-100">
+                  {outputs.map((output) => (
+                    <li key={output.id} className="flex items-center gap-4 px-4 py-3 sm:px-5">
+                      <div className="min-w-0 flex-1">
+                        {output.product ? (
+                          <Link href={`/products/detail?id=${output.product.id}`} className="text-sm font-medium text-ink underline-offset-4 hover:underline">
+                            {output.product.name}
+                          </Link>
+                        ) : (
+                          <span className="text-sm text-stone-400">Barang dihapus</span>
+                        )}
+                        {output.product ? (
+                          <div className="mt-1">
+                            <Sku value={output.product.sku} />
+                          </div>
+                        ) : null}
+                      </div>
+                      <p className="text-sm">
+                        <span className="font-semibold text-emerald-700 tabular">+{formatNumber(output.quantity)}</span> <span className="text-xs text-stone-400">{output.product?.unit}</span>
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="px-4 pb-4 text-sm text-stone-500 sm:px-5">Belum ada hasil.</p>
+              )}
+            </div>
+          ) : null}
         </Card>
 
         <Card className="h-fit">
