@@ -37,10 +37,15 @@ use App\Http\Controllers\Admin\PackingListController;
 use App\Http\Controllers\Admin\PermissionController;
 use App\Http\Controllers\Admin\Platform\BillingController as PlatformBillingController;
 use App\Http\Controllers\Admin\Platform\MarketplaceCredentialController as PlatformMarketplaceCredentialController;
+use App\Http\Controllers\Admin\Platform\OverviewController as PlatformOverviewController;
 use App\Http\Controllers\Admin\Platform\PlanController as PlatformPlanController;
 use App\Http\Controllers\Admin\Platform\TenantController as PlatformTenantController;
 use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\ProductGroupController;
+use App\Http\Controllers\Admin\PayrollComponentController;
+use App\Http\Controllers\Admin\PayrollEmployeeController;
+use App\Http\Controllers\Admin\PayrollRunController;
+use App\Http\Controllers\Admin\PayrollTaxTableController;
 use App\Http\Controllers\Admin\ProductImportController;
 use App\Http\Controllers\Admin\ProductLabelController;
 use App\Http\Controllers\Admin\RestockReportController;
@@ -269,7 +274,10 @@ Route::middleware('auth')
         Route::get('mobile-app/{release}/download', [MobileAppReleaseController::class, 'download'])->name('mobile-app.download');
 
         // Khusus admin platform (lintas klien)
+        Route::get('platform/overview', [PlatformOverviewController::class, 'index'])->name('platform.overview');
         Route::get('platform/tenants', [PlatformTenantController::class, 'index'])->name('platform.tenants.index');
+        Route::get('platform/tenants/{tenant}', [PlatformTenantController::class, 'show'])->whereNumber('tenant')->name('platform.tenants.show');
+        Route::put('platform/tenants/{tenant}/profile', [PlatformTenantController::class, 'updateProfile'])->whereNumber('tenant')->name('platform.tenants.profile');
         Route::post('platform/tenants', [PlatformTenantController::class, 'store'])->name('platform.tenants.store');
         Route::put('platform/tenants/{tenant}', [PlatformTenantController::class, 'update'])->name('platform.tenants.update');
         Route::post('platform/tenants/{tenant}/stock-api-token', [PlatformTenantController::class, 'rotateStockApiToken'])->name('platform.tenants.stock-api-token');
@@ -282,6 +290,7 @@ Route::middleware('auth')
         Route::put('platform/billing/{tenant}/plan', [PlatformBillingController::class, 'changePlan'])->name('platform.billing.plan');
         Route::post('platform/billing/{tenant}/cancel', [PlatformBillingController::class, 'cancel'])->name('platform.billing.cancel');
         Route::post('platform/billing/{tenant}/reactivate', [PlatformBillingController::class, 'reactivate'])->name('platform.billing.reactivate');
+        Route::post('platform/billing/{tenant}/one-time-invoice', [PlatformBillingController::class, 'oneTimeInvoice'])->name('platform.billing.one-time-invoice');
         Route::post('platform/billing/payments/{payment}/confirm', [PlatformBillingController::class, 'confirmPayment'])->whereNumber('payment')->name('platform.billing.payments.confirm');
         Route::post('platform/billing/payments/{payment}/reject', [PlatformBillingController::class, 'rejectPayment'])->whereNumber('payment')->name('platform.billing.payments.reject');
         Route::post('platform/billing/invoices/{invoice}/record', [PlatformBillingController::class, 'recordPayment'])->whereNumber('invoice')->name('platform.billing.invoices.record');
@@ -371,7 +380,43 @@ Route::middleware('auth')
             Route::delete('attendance-settings/devices/{device}', [AttendanceSettingController::class, 'destroyDevice'])->name('attendance-settings.devices.destroy');
         });
 
+        // Penggajian: modul turunan Absensi (ModuleAccess 'payroll' butuh 'attendance').
+        Route::middleware('module:payroll')->group(function () {
+            Route::get('payroll', [PayrollRunController::class, 'index'])->name('payroll.index');
+            Route::post('payroll', [PayrollRunController::class, 'store'])->name('payroll.store');
+            Route::get('payroll/{payroll}', [PayrollRunController::class, 'show'])->whereNumber('payroll')->name('payroll.show');
+            Route::put('payroll/{payroll}', [PayrollRunController::class, 'update'])->whereNumber('payroll')->name('payroll.update');
+            Route::delete('payroll/{payroll}', [PayrollRunController::class, 'destroy'])->whereNumber('payroll')->name('payroll.destroy');
+            Route::post('payroll/{payroll}/recalculate', [PayrollRunController::class, 'recalculate'])->name('payroll.recalculate');
+            Route::post('payroll/{payroll}/approve', [PayrollRunController::class, 'approve'])->name('payroll.approve');
+            Route::post('payroll/{payroll}/reopen', [PayrollRunController::class, 'reopen'])->name('payroll.reopen');
+            Route::post('payroll/{payroll}/pay', [PayrollRunController::class, 'pay'])->name('payroll.pay');
+            Route::put('payroll/{payroll}/payslips/{payslip}', [PayrollRunController::class, 'updatePayslip'])->name('payroll.payslips.update');
+            Route::get('payroll/{payroll}/export', [PayrollRunController::class, 'export'])->name('payroll.export');
+            Route::get('payroll/{payroll}/bank/export', [PayrollRunController::class, 'bank'])->name('payroll.bank');
+            Route::get('payroll/{payroll}/bpjs/export', [PayrollRunController::class, 'bpjs'])->name('payroll.bpjs');
+            Route::get('payroll/{payroll}/tax/export', [PayrollRunController::class, 'tax'])->name('payroll.tax');
+            Route::get('payroll/{payroll}/slips/pdf', [PayrollRunController::class, 'slips'])->name('payroll.slips');
+            Route::get('payroll/{payroll}/payslips/{payslip}/pdf', [PayrollRunController::class, 'slip'])->name('payroll.payslips.pdf');
+
+            Route::get('payroll-employees', [PayrollEmployeeController::class, 'index'])->name('payroll-employees.index');
+            Route::get('payroll-employees/{employee}/edit', [PayrollEmployeeController::class, 'edit'])->name('payroll-employees.edit');
+            Route::put('payroll-employees/{employee}', [PayrollEmployeeController::class, 'update'])->name('payroll-employees.update');
+
+            Route::get('payroll-components', [PayrollComponentController::class, 'index'])->name('payroll-components.index');
+            Route::post('payroll-components', [PayrollComponentController::class, 'store'])->name('payroll-components.store');
+            Route::put('payroll-components/{payrollComponent}', [PayrollComponentController::class, 'update'])->name('payroll-components.update');
+            Route::delete('payroll-components/{payrollComponent}', [PayrollComponentController::class, 'destroy'])->name('payroll-components.destroy');
+
+            Route::get('payroll-tax', [PayrollTaxTableController::class, 'index'])->name('payroll-tax.index');
+            Route::post('payroll-tax/reset', [PayrollTaxTableController::class, 'reset'])->name('payroll-tax.reset');
+            Route::put('payroll-tax/{table}', [PayrollTaxTableController::class, 'update'])->whereIn('table', array_keys(\App\Payroll\TaxDefaults::TABLES))->name('payroll-tax.update');
+        });
+
         Route::put('users/{user}/permissions', [UserController::class, 'updatePermissions'])->name('users.permissions.update');
+        // Bahan Baku, Pembelian, Produksi, Akuntansi (modul opsional).
+        require __DIR__.'/manufacturing.php';
+
         Route::resource('users', UserController::class);
         Route::resource('roles', RoleController::class)->except('show');
 

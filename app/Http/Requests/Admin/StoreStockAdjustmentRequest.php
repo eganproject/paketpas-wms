@@ -37,7 +37,8 @@ class StoreStockAdjustmentRequest extends FormRequest
             'warehouse_id' => \App\Models\Warehouse::rule(),
             'bucket' => ['required', Rule::in(array_keys(StockAdjustment::buckets()))],
             'reason' => ['required', Rule::in(StockAdjustment::reasons())],
-            'note' => ['nullable', 'string', 'max:1000'],
+            // Pengaturan Modul › Penyesuaian Stok: catatan bisa diwajibkan.
+            'note' => [module_setting('adjustments.require_note') ? 'required' : 'nullable', 'string', 'max:1000'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'integer', TenantRule::exists('products')],
             'items.*.actual_quantity' => ['required', 'integer', 'min:0', 'max:1000000'],

@@ -37,7 +37,7 @@ const TYPES = [
 ] as const;
 
 export function ReturnForm({ data }: { data: ReturnFormData }) {
-  const { can } = useSession();
+  const { can, setting } = useSession();
   const confirm = useConfirm();
   const go = useAdminRedirect();
   const doc = data.return;
@@ -173,7 +173,7 @@ export function ReturnForm({ data }: { data: ReturnFormData }) {
                   />
                 </Field>
               ) : null}
-              <Field label="Alasan Retur" hint="Alasan barang dikembalikan. Membantu melihat pola retur di kemudian hari." error={form.error("reason")}>
+              <Field label="Alasan Retur" hint="Alasan barang dikembalikan. Membantu melihat pola retur di kemudian hari." error={form.error("reason")} required={setting("returns.require_reason") === true}>
                 <Select value={form.values.reason} onChange={(e) => form.set("reason", e.target.value)} placeholder="Pilih alasan…" options={data.reasons.map((r) => ({ value: r, label: r }))} />
               </Field>
               <Field label="Catatan" error={form.error("note")} className="sm:col-span-2">

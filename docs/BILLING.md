@@ -142,6 +142,52 @@ Menambah modul baru: tambahkan entri di `ModuleAccess::MODULES` (label,
 keterangan, awalan hak akses), bungkus rutenya dengan `module:<kode>`, lalu
 centang di paket yang menyertakannya.
 
+## Dashboard pemilik (admin platform)
+
+Menu **Admin Platform**, khusus `users.is_platform_admin`:
+
+- **Ringkasan Pemilik** (`/app/platform/overview`): MRR (langganan aktif +
+  menunggak; tahunan dibagi 12), pembayaran diterima 6 bulan, invoice belum
+  dibayar, transfer menunggu konfirmasi, jumlah klien per status, dan daftar
+  perhatian: kontrak minimal yang selesai dalam `BILLING_CONTRACT_WARN_DAYS`
+  hari (45), uji coba yang habis dalam 7 hari, klien menunggak/ditangguhkan,
+  dan klien berlangganan tanpa login 14 hari. Tenant tempat admin platform
+  sendiri berada tidak dihitung sebagai klien.
+- **Klien** (`/app/platform/tenants`): daftar dengan paket, status, kontrak,
+  login terakhir; klik **Detail** untuk halaman satu klien
+  (`/app/platform/tenants/detail?id=`): profil & kontak (PIC, WA, email,
+  jenis usaha, kota, alamat, catatan internal), kontrak, modul, langganan
+  & tagihan, pengguna (login terakhir), toko marketplace, pesanan 6 bulan,
+  pemakaian vs batas paket, dan riwayat.
+
+### Kontrak sewa minimal
+
+`tenants.contract_started_on` + `contract_months` (kosong = bawaan
+`BILLING_MIN_CONTRACT_MONTHS`, 6). Tanggal mulai terisi otomatis saat invoice
+langganan **berbayar** pertama lunas, dan bisa diubah di halaman detail.
+Menghentikan langganan (akhir periode atau sekarang) yang jatuh sebelum
+kontrak minimal selesai ditolak kecuali dicentang "Tetap hentikan sebelum
+kontrak selesai" (`confirm_early`), dan tercatat di riwayat.
+
+### Invoice sekali bayar (Implementasi & Kustomisasi)
+
+`invoices.kind`: `subscription` (periode) atau `one_time`. Diterbitkan dari
+detail klien (bawaan `BILLING_SETUP_FEE` Rp 7.000.000 dan
+`BILLING_SETUP_FEE_DESCRIPTION`), butuh klien yang sudah punya langganan.
+Dibayar lewat alur yang sama (transfer + konfirmasi) dan tampil di halaman
+Langganan klien bersama tagihan periode, tetapi **tidak pernah** mengubah
+status/periode langganan, tidak dibatalkan saat ganti paket atau berhenti,
+dan tidak memulai kontrak.
+
+### Riwayat perubahan
+
+`platform_audit_logs` (global, `client_tenant_id`) mencatat siapa dan kapan:
+klien dibuat, nama/aktif diubah, setiap perubahan modul (setelan lama ->
+baru dan hasil akhirnya terbuka/tertutup), profil/kontrak, token API,
+paket dibuat/diubah, uji coba, ganti paket, berhenti, aktifkan lagi,
+invoice sekali bayar, konfirmasi/tolak/catat pembayaran, batal invoice.
+Riwayat ini tidak ikut dikosongkan `reset:data`.
+
 ## Pembayaran
 
 1. Klien membuka Langganan, melihat invoice terbuka dan instruksi

@@ -48,7 +48,11 @@
                 Tanggal: {{ $invoice->issued_at->translatedFormat('j F Y') }}<br>
                 Jatuh tempo: {{ $invoice->due_at->translatedFormat('j F Y') }}<br>
                 @if ($invoice->paid_at)Dibayar: {{ $invoice->paid_at->translatedFormat('j F Y') }}<br>@endif
-                Periode: {{ $invoice->period_start->translatedFormat('j M Y') }} s/d {{ $invoice->period_end->translatedFormat('j M Y') }}
+                @if ($invoice->isOneTime())
+                    Tagihan sekali bayar
+                @else
+                    Periode: {{ $invoice->period_start->translatedFormat('j M Y') }} s/d {{ $invoice->period_end->translatedFormat('j M Y') }}
+                @endif
             </td>
         </tr>
     </table>

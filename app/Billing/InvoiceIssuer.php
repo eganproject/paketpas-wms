@@ -28,6 +28,7 @@ class InvoiceIssuer
     {
         return TenantContext::current()->run((int) $subscription->tenant_id, fn () => Invoice::query()
             ->where('subscription_id', $subscription->id)
+            ->where('kind', Invoice::KIND_SUBSCRIPTION)
             ->where('period_start', $periodStart)
             ->where('status', '!=', Invoice::VOID)
             ->first());
@@ -51,6 +52,7 @@ class InvoiceIssuer
                 $now = now();
                 $invoice = new Invoice([
                     'subscription_id' => $subscription->id,
+                    'kind' => Invoice::KIND_SUBSCRIPTION,
                     'plan_id' => $plan->id,
                     'number' => $this->nextNumber($now),
                     'status' => Invoice::OPEN,
@@ -81,6 +83,53 @@ class InvoiceIssuer
                     'quantity' => 1,
                     'unit_amount' => $subtotal,
                     'amount' => $subtotal,
+                ]);
+
+                return $invoice;
+            });
+        });
+    }
+
+    /**
+     * Invoice sekali bayar (mis. Implementasi & Kustomisasi). Tidak terikat
+     * periode: period_start/period_end diisi tanggal terbit supaya kolom
+     * wajib terisi, dan tidak pernah dianggap tagihan periode langganan.
+     */
+    public function issueOneTime(Subscription $subscription, string $description, int $amount, Carbon $dueAt): Invoice
+    {
+        return TenantContext::current()->run((int) $subscription->tenant_id, function () use ($subscription, $description, $amount, $dueAt) {
+            [$taxLabel, $taxRate, $taxAmount] = $this->tax($amount);
+            $tenant = $subscription->tenant()->first();
+
+            return DB::transaction(function () use ($subscription, $description, $amount, $dueAt, $taxLabel, $taxRate, $taxAmount, $tenant) {
+                $now = now();
+                $invoice = new Invoice([
+                    'subscription_id' => $subscription->id,
+                    'kind' => Invoice::KIND_ONE_TIME,
+                    'plan_id' => null,
+                    'number' => $this->nextNumber($now),
+                    'status' => Invoice::OPEN,
+                    'billing_cycle' => $subscription->billing_cycle,
+                    'period_start' => $now,
+                    'period_end' => $now,
+                    'issued_at' => $now,
+                    'due_at' => $dueAt,
+                    'currency' => (string) config('billing.currency', 'IDR'),
+                    'subtotal' => $amount,
+                    'tax_label' => $taxLabel,
+                    'tax_rate' => $taxRate,
+                    'tax_amount' => $taxAmount,
+                    'total' => $amount + $taxAmount,
+                    'seller' => array_map(fn ($v) => $v === null ? null : (string) $v, (array) config('billing.seller', [])),
+                    'buyer' => ['name' => $tenant?->name, 'code' => $tenant?->slug],
+                ]);
+                $invoice->save();
+
+                $invoice->items()->create([
+                    'description' => mb_substr($description, 0, 255),
+                    'quantity' => 1,
+                    'unit_amount' => $amount,
+                    'amount' => $amount,
                 ]);
 
                 return $invoice;

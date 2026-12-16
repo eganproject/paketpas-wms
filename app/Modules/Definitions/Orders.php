@@ -36,6 +36,9 @@ class Orders extends ModuleDefinition
                 ->default((int) AppSetting::DEFAULTS[AppSetting::NORMAL_SHIP_DAYS])
                 ->min(0)->max(30)->suffix('hari')
                 ->help('Pesanan harus dikirim paling lambat sekian hari setelah dibayar. 0 = hari yang sama.'),
+            Setting::boolean('orders.scan_allow_quantity', 'QC Kemas: boleh isi jumlah sekaligus')
+                ->default(true)
+                ->help('Bila dimatikan, setiap barang harus discan satu per satu saat QC kemas, supaya jumlahnya pasti dihitung fisik.'),
         ];
     }
 }

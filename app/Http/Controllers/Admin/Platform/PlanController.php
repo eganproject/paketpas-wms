@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\Platform;
 use App\Billing\ModuleAccess;
 use App\Http\Controllers\Controller;
 use App\Models\Plan;
+use App\Platform\PlatformAudit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -35,13 +36,20 @@ class PlanController extends Controller implements HasMiddleware
     {
         $request->merge(['code' => Str::slug((string) ($request->input('code') ?: $request->input('name')))]);
         $plan = Plan::query()->create($this->validated($request));
+        PlatformAudit::record(null, 'plan.created', "Paket {$plan->name} dibuat (Rp ".number_format((int) $plan->price_monthly, 0, ',', '.').'/bln)');
 
         return back()->with('success', "Paket {$plan->name} dibuat.");
     }
 
     public function update(Request $request, Plan $plan): RedirectResponse
     {
+        $before = $plan->only(['name', 'price_monthly', 'price_yearly', 'trial_days', 'max_stores', 'max_users', 'max_orders_per_month', 'max_skus', 'modules', 'is_active']);
         $plan->update($this->validated($request, $plan));
+        $changes = PlatformAudit::diff($before, $plan->only(array_keys($before)));
+
+        if ($changes !== []) {
+            PlatformAudit::record(null, 'plan.updated', "Paket {$plan->name} diubah: ".implode(', ', array_keys($changes)), $changes);
+        }
 
         return back()->with('success', "Paket {$plan->name} disimpan. Harga baru dipakai mulai invoice berikutnya.");
     }

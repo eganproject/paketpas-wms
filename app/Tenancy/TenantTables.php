@@ -23,6 +23,8 @@ final class TenantTables
         'stock_api_sync_records', 'stock_api_allowed_ips',
         'job_positions', 'work_shifts', 'holidays', 'employees',
         'attendance_locations', 'attendance_devices', 'attendance_punches', 'attendance_leaves',
+        'employee_payrolls', 'payroll_components', 'employee_payroll_components', 'payroll_tax_brackets',
+        'payroll_runs', 'payslips', 'payslip_lines',
         'channel_accounts', 'channel_listings', 'channel_orders', 'channel_order_items',
         'channel_stock_syncs', 'channel_sync_runs', 'channel_webhook_events', 'channel_returns',
         'channel_price_rules', 'channel_price_overrides', 'channel_price_changes', 'channel_price_pushes',
@@ -30,6 +32,12 @@ final class TenantTables
         'warehouses', 'warehouse_stocks', 'stock_transfers', 'stock_transfer_items',
         'subscriptions', 'subscription_events', 'invoices', 'invoice_items', 'payments',
         'module_setting_changes',
+        // Bahan Baku, Pembelian, Produksi, Akuntansi
+        'materials', 'material_stocks', 'material_movements', 'material_adjustments', 'material_adjustment_items',
+        'purchase_orders', 'purchase_order_items', 'purchase_receipts', 'purchase_receipt_items',
+        'purchase_bills', 'purchase_bill_items', 'purchase_payments',
+        'boms', 'bom_items', 'production_orders', 'production_order_outputs', 'production_order_materials',
+        'accounts', 'journal_entries', 'journal_lines',
     ];
 
     /** Tabel global yang sengaja TIDAK dipisah per tenant. */
@@ -39,5 +47,7 @@ final class TenantTables
         'jobs', 'job_batches', 'failed_jobs',
         'plans', 'billing_sequences',
         'platform_settings', 'platform_setting_changes',
+        // Riwayat tindakan admin platform; klien yang dituju di client_tenant_id.
+        'platform_audit_logs',
     ];
 }

@@ -375,7 +375,7 @@ class StockOpnameController extends Controller implements HasMiddleware
     {
         $opname->load('items.product');
 
-        $selfApprove = $request->user()->can('opnames.approve');
+        $selfApprove = $this->approvals->maySelfApprove($opname, $request->user(), 'opnames.approve');
 
         try {
             $selfApprove

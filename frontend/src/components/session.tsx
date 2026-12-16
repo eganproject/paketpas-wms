@@ -10,6 +10,8 @@ interface SessionContextValue {
   isLoading: boolean;
   error: unknown;
   can: (ability: string) => boolean;
+  /** Nilai Pengaturan Modul (lihat docs/MODULE-SETTINGS.md); undefined bila modul tertutup. */
+  setting: <T = boolean | number | string>(key: string) => T | undefined;
   readOnly: boolean;
 }
 
@@ -32,6 +34,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       isLoading: query.isLoading,
       error: query.error,
       can: (ability: string) => permissions.has(ability),
+      setting: <T,>(key: string) => (session?.settings ?? {})[key] as T | undefined,
       readOnly: Boolean(session?.billing?.read_only),
     };
   }, [query.data, query.isLoading, query.error]);

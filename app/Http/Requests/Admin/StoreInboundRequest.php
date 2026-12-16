@@ -29,7 +29,8 @@ class StoreInboundRequest extends FormRequest
         return [
             'date' => ['required', 'date'],
             'warehouse_id' => \App\Models\Warehouse::rule(),
-            'supplier_id' => ['nullable', 'integer', TenantRule::exists('suppliers')],
+            // Pengaturan Modul › Barang Masuk: klien bisa mewajibkan pemasok.
+            'supplier_id' => [module_setting('inbounds.require_supplier') ? 'required' : 'nullable', 'integer', TenantRule::exists('suppliers')],
             'reference' => ['nullable', 'string', 'max:100'],
             'note' => ['nullable', 'string', 'max:1000'],
             'items' => ['required', 'array', 'min:1'],

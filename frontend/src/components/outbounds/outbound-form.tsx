@@ -25,7 +25,7 @@ import { inputDate } from "@/components/inbounds/types";
  * diubah di sini.
  */
 export function OutboundForm({ data }: { data: OutboundFormData }) {
-  const { can } = useSession();
+  const { can, setting } = useSession();
   const confirm = useConfirm();
   const outbound = data.outbound;
   const isEdit = !!outbound;
@@ -129,7 +129,11 @@ export function OutboundForm({ data }: { data: OutboundFormData }) {
                 <ResiLookup tracking={form.values.tracking_number} onApply={(found) => setRows(found.length ? found.map((row) => lineRow(row)) : [lineRow()])} />
               </div>
             ) : can("fields.selling_price") ? (
-              <Field label="Total Harga Jual" error={form.error("sale_amount")} hint="Rupiah. Boleh dikosongkan bila harganya belum diketahui." className="sm:col-span-2">
+              <Field
+                label="Total Harga Jual"
+                error={form.error("sale_amount")}
+                required={setting("sales.require_sale_amount") === true}
+                hint={setting("sales.require_sale_amount") === true ? "Rupiah. Wajib diisi (Pengaturan Modul)." : "Rupiah. Boleh dikosongkan bila harganya belum diketahui."} className="sm:col-span-2">
                 <Input type="number" inputMode="numeric" min={0} step={1} value={form.values.sale_amount} onChange={(e) => form.set("sale_amount", e.target.value)} placeholder="mis. 450000" />
               </Field>
             ) : null}

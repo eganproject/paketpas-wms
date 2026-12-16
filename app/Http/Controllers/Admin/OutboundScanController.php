@@ -87,6 +87,13 @@ class OutboundScanController extends Controller implements HasMiddleware
 
         $quantity = max(1, (int) $request->input('quantity', 1));
 
+        // Pengaturan Modul › Pesanan: klien bisa mewajibkan scan satu per satu.
+        if ($quantity > 1 && ! module_setting('orders.scan_allow_quantity')) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'quantity' => 'Isi jumlah sekaligus dimatikan di Pengaturan Modul. Scan barangnya satu per satu.',
+            ]);
+        }
+
         $outbound->load('items.product');
 
         $result = $this->scanner->scanItem($outbound, $code, $quantity);

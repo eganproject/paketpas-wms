@@ -69,7 +69,16 @@ export interface InvoiceData {
   period_end: string;
   due_at: string;
   issued_at: string | null;
+  /** subscription = tagihan periode; one_time = sekali bayar (implementasi). */
+  kind?: "subscription" | "one_time" | string;
+  kind_label?: string | null;
   payments?: PaymentData[];
+}
+
+/** Kolom periode invoice: tagihan sekali bayar tidak punya periode. */
+export function invoicePeriodLabel(invoice: Pick<InvoiceData, "kind" | "period_start" | "period_end">, format: (value: string) => string): string {
+  if (invoice.kind === "one_time") return "Sekali bayar";
+  return `${format(invoice.period_start)} s/d ${format(invoice.period_end)}`;
 }
 
 export interface UsageRow {

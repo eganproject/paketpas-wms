@@ -363,7 +363,7 @@ class OutboundController extends Controller implements HasMiddleware
     {
         $outbound->load('items.product');
 
-        $selfApprove = $request->user()->can('outbounds.approve');
+        $selfApprove = $this->approvals->maySelfApprove($outbound, $request->user(), 'outbounds.approve');
 
         try {
             $selfApprove

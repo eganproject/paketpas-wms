@@ -34,6 +34,7 @@ class RolePermissionSeeder extends Seeder
         'Laporan' => [
             'reports.view' => 'Melihat laporan stok & perputaran barang',
             'reports.export' => 'Export laporan stok ke Excel',
+            'inventory-valuation.view' => 'Melihat nilai persediaan dan HPP per barang',
             'owner-reports.view' => 'Melihat Ringkasan Bisnis (omzet, laba, HPP, ketepatan kirim, retur, kinerja tim)',
         ],
         'Barang Rusak' => [
@@ -146,6 +147,7 @@ class RolePermissionSeeder extends Seeder
             'fields.cost' => 'Melihat HPP / harga modal barang',
             'fields.profit' => 'Melihat laba, margin, potongan & dana cair marketplace',
             'fields.selling_price' => 'Melihat harga jual & nilai penjualan',
+            'fields.salary' => 'Melihat gaji pokok, tunjangan, potongan, iuran BPJS, PPh 21 & gaji bersih',
         ],
         'Langganan' => [
             'billing.view' => 'Melihat paket, pemakaian & invoice langganan Paketpas',
@@ -165,6 +167,37 @@ class RolePermissionSeeder extends Seeder
             'attendance-settings.view' => 'Melihat lokasi & mesin absen',
             'attendance-settings.update' => 'Mengatur lokasi & mesin absen',
         ],
+        'Bahan Baku' => [
+            'materials.view' => 'Melihat bahan baku, saldo, dan kartu stok bahan',
+            'materials.create' => 'Menambah bahan baku',
+            'materials.update' => 'Mengubah bahan baku',
+            'materials.delete' => 'Menghapus bahan baku yang belum dipakai',
+            'material-adjustments.view' => 'Melihat penyesuaian stok bahan',
+            'material-adjustments.create' => 'Membuat penyesuaian stok bahan (stok awal, opname, rusak)',
+        ],
+        'Pembelian' => [
+            'purchase-orders.view' => 'Melihat PO dan penerimaan pembelian',
+            'purchase-orders.create' => 'Membuat dan mengubah PO draft',
+            'purchase-orders.update' => 'Mengirim, menutup, dan membatalkan PO',
+            'purchase-orders.receive' => 'Mencatat penerimaan barang dari PO',
+            'purchase-bills.view' => 'Melihat tagihan pemasok dan utang',
+            'purchase-bills.create' => 'Membuat dan membatalkan tagihan pemasok',
+            'purchase-bills.pay' => 'Mencatat pembayaran tagihan pemasok',
+        ],
+        'Produksi' => [
+            'boms.view' => 'Melihat resep produksi (BOM)',
+            'boms.update' => 'Membuat dan mengubah resep produksi (BOM)',
+            'production-orders.view' => 'Melihat perintah produksi',
+            'production-orders.create' => 'Membuat dan mengubah perintah produksi draft',
+            'production-orders.process' => 'Mengeluarkan bahan, menyelesaikan, dan membatalkan produksi',
+        ],
+        'Akuntansi' => [
+            'accounts.view' => 'Melihat bagan akun',
+            'accounts.update' => 'Menambah dan mengubah akun',
+            'journals.view' => 'Melihat jurnal dan buku besar',
+            'journals.create' => 'Membuat dan membatalkan jurnal umum',
+            'financial-reports.view' => 'Melihat laba rugi, neraca, dan neraca saldo',
+        ],
         'Karyawan & Jam Kerja' => [
             'employees.view' => 'Melihat data karyawan',
             'employees.create' => 'Menambah karyawan',
@@ -172,6 +205,12 @@ class RolePermissionSeeder extends Seeder
             'employees.delete' => 'Menghapus karyawan',
             'work-shifts.view' => 'Melihat jam kerja & hari libur',
             'work-shifts.update' => 'Mengatur jam kerja & hari libur',
+        ],
+        'Penggajian' => [
+            'payroll.view' => 'Melihat proses gaji, slip, dan profil gaji karyawan',
+            'payroll.manage' => 'Membuat dan menghitung gaji (draft), mengubah profil gaji karyawan',
+            'payroll.approve' => 'Menyetujui, membuka kembali, dan menandai gaji dibayar',
+            'payroll.settings' => 'Mengatur komponen gaji, BPJS, PPh 21, dan tabel pajak',
         ],
     ];
 
