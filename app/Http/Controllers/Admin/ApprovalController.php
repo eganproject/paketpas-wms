@@ -9,10 +9,10 @@ use App\Models\Outbound;
 use App\Models\ReturnReceipt;
 use App\Models\StockAdjustment;
 use App\Models\StockOpname;
-use App\Services\ApprovalService;
-use App\Support\Listing;
 use App\Models\User;
+use App\Services\ApprovalService;
 use App\Support\DateRange;
+use App\Support\Listing;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -77,9 +77,7 @@ class ApprovalController extends Controller implements HasMiddleware
         ],
     ];
 
-    public function __construct(protected ApprovalService $approvals)
-    {
-    }
+    public function __construct(protected ApprovalService $approvals) {}
 
     public static function middleware(): array
     {
@@ -103,8 +101,6 @@ class ApprovalController extends Controller implements HasMiddleware
                 ->tap(fn ($query) => DateRange::constrain($query, 'submitted_at', $request->input('from'), $request->input('to')));
         };
 
-        $counts = collect(self::TYPES)->map(fn (array $config) => $pending($config['model'])->count());
-
         $groups = collect(self::TYPES)
             ->when($filter, fn ($types) => $types->only($filter))
             ->map(function (array $config, string $key) use ($request, $pending) {
@@ -119,15 +115,23 @@ class ApprovalController extends Controller implements HasMiddleware
                 ];
             });
 
+        // Angka per jenis untuk chip: jenis yang sudah dimuat memakai total
+        // halamannya (tanpa kueri tambahan), sisanya dihitung.
+        $counts = collect(self::TYPES)->map(fn (array $config, string $key) => $groups->has($key)
+            ? $groups[$key]['documents']->total()
+            : $pending($config['model'])->count());
+
+        // Pengaju yang punya dokumen menunggu, untuk saringan Pengaju: satu
+        // kueri gabungan atas semua jenis dokumen.
+        $submitterIds = collect(self::TYPES)
+            ->map(fn (array $config) => $config['model']::query()->pending()->whereNotNull('submitted_by')->select('submitted_by')->toBase())
+            ->reduce(fn ($union, $query) => $union ? $union->union($query) : $query);
+
         $data = [
             'groups' => $groups,
             'total' => $groups->sum(fn (array $group) => $group['documents']->total()),
             'counts' => $counts,
-            // Pengaju yang punya dokumen menunggu, untuk saringan Pengaju.
-            'submitters' => User::query()
-                ->whereIn('id', collect(self::TYPES)->flatMap(fn (array $config) => $config['model']::query()->pending()->whereNotNull('submitted_by')->distinct()->pluck('submitted_by'))->unique()->values())
-                ->orderBy('name')
-                ->get(['id', 'name']),
+            'submitters' => User::query()->whereIn('id', $submitterIds)->orderBy('name')->get(['id', 'name']),
         ];
 
         // Pilihan chip saringan per jenis dokumen.

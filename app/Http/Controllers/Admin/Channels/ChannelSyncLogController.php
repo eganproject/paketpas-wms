@@ -2,12 +2,12 @@
 
 namespace App\Http\Controllers\Admin\Channels;
 
-use App\Support\DateRange;
 use App\Http\Controllers\Controller;
 use App\Models\ChannelAccount;
 use App\Models\ChannelSyncRun;
 use App\Models\ChannelWebhookEvent;
 use App\Support\ChannelLabels;
+use App\Support\DateRange;
 use App\Support\Listing;
 use App\Tenancy\TenantRule;
 use Illuminate\Http\Request;
@@ -47,7 +47,7 @@ class ChannelSyncLogController extends Controller implements HasMiddleware
             ->when($status === 'problem', fn ($q) => $q->whereIn('status', ['failed', 'throttled', 'partial']))
             ->when($status && $status !== 'problem', fn ($q) => $q->where('status', $status))
             ->when($request->filled('operation'), fn ($q) => $q->where('operation', $request->input('operation')))
-            ->tap(fn ($q) => DateRange::constrain($q, 'created_at', $request->input('from'), $request->input('to')))
+            ->tap(fn ($q) => DateRange::constrain($q, 'started_at', $request->input('from'), $request->input('to')))
             ->latest('id')
             ->paginate(Listing::perPage($request, 50))
             ->withQueryString();
