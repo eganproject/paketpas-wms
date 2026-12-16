@@ -82,42 +82,70 @@ class ChannelOrderFulfillment
     {
         $touched = [];
 
+        // Semua yang menunggu diperiksa, sedikit demi sedikit. Dulu dibatasi
+        // 500 terlama, sehingga pesanan lama yang SKU-nya tak kunjung
+        // dipetakan menghalangi pesanan baru di belakangnya.
         ChannelOrder::query()
-            ->where('status', ChannelOrder::STATUS_TO_SHIP)
+            ->whereIn('status', [ChannelOrder::STATUS_TO_SHIP, ChannelOrder::STATUS_SHIPPED])
             ->whereNull('shipment_order_id')
             ->whereNotNull('tracking_number')
             ->when($accountId, fn ($q) => $q->where('channel_account_id', $accountId))
-            ->orderBy('id')
-            ->limit(500)
-            ->pluck('id')
-            ->each(function (int $id) use (&$touched) {
-                DB::transaction(function () use ($id, &$touched) {
-                    $order = ChannelOrder::query()->whereKey($id)->lockForUpdate()->first();
+            ->select('id')
+            ->chunkById(200, function ($chunk) use (&$touched) {
+                foreach ($chunk->pluck('id') as $id) {
+                    DB::transaction(function () use ($id, &$touched) {
+                        $order = ChannelOrder::query()->whereKey($id)->lockForUpdate()->first();
 
-                    if ($order === null || $order->shipment_order_id !== null) {
-                        return;
-                    }
+                        if ($order === null || $order->shipment_order_id !== null) {
+                            return;
+                        }
 
-                    if ($this->remapItems($order) > 0) {
-                        $order->unsetRelation('items');
-                    }
+                        if ($this->remapItems($order) > 0) {
+                            $order->unsetRelation('items');
+                        }
 
-                    $touched = [...$touched, ...$this->sync($order)];
-                });
+                        $touched = [...$touched, ...$this->sync($order)];
+                    });
+                }
             });
 
         return array_values(array_unique($touched));
     }
 
-    /** Pesanan toko yang sudah siap dijadikan pesanan gudang. */
+    /**
+     * Pesanan toko yang sudah siap dijadikan pesanan gudang.
+     *
+     * Biasanya berstatus "perlu dikirim". Pesanan yang sudah keburu
+     * "dikirim" di marketplace sebelum Paketpas sempat melihat resinya
+     * (sinkron terlambat, atur kirim di Seller Center) tetap dijadikan
+     * pesanan gudang supaya stoknya tertahan dan gudang memprosesnya,
+     * asalkan dibayar setelah toko dihubungkan ke Paketpas. Pesanan dari
+     * sebelum itu sudah diurus di luar Paketpas.
+     */
     public function promotable(ChannelOrder $order): bool
     {
-        return $order->status === ChannelOrder::STATUS_TO_SHIP
+        return $this->promotableStatus($order)
             && filled($order->tracking_number)
             && ! ShipmentOrder::looksCancelled($order->external_status)
             && $order->items->isNotEmpty()
             && $order->items->every(fn (ChannelOrderItem $item) => $item->product_id !== null)
             && $order->items->sum('quantity') > 0;
+    }
+
+    private function promotableStatus(ChannelOrder $order): bool
+    {
+        if ($order->status === ChannelOrder::STATUS_TO_SHIP) {
+            return true;
+        }
+
+        if ($order->status !== ChannelOrder::STATUS_SHIPPED) {
+            return false;
+        }
+
+        $since = $order->account?->created_at;
+        $placed = $order->paid_at ?? $order->ordered_at;
+
+        return $since !== null && $placed !== null && $placed->gte($since);
     }
 
     private function promote(ChannelOrder $order): ?ShipmentOrder

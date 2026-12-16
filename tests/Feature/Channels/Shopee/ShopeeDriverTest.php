@@ -160,7 +160,7 @@ class ShopeeDriverTest extends TestCase
             'completed' => ['COMPLETED', ChannelOrder::STATUS_COMPLETED],
             'cancelled' => ['CANCELLED', ChannelOrder::STATUS_CANCELLED],
             'to return' => ['TO_RETURN', ChannelOrder::STATUS_RETURNED],
-            'unknown holds stock' => ['SOMETHING_NEW', ChannelOrder::STATUS_UNPAID],
+            'unknown is flagged' => ['SOMETHING_NEW', ChannelOrder::STATUS_UNKNOWN],
         ];
     }
 

@@ -28,6 +28,9 @@ final class ChannelOrderData
         public readonly ?CarbonInterface $paidAt = null,
         public readonly ?CarbonInterface $shipByAt = null,
         public readonly ?CarbonInterface $updatedAt = null,
+        // Catatan untuk gudang (mis. pesanan dikirim dalam beberapa paket),
+        // disimpan di channel_orders.sync_error supaya terlihat di Pesanan Toko.
+        public readonly ?string $notice = null,
     ) {
         if (! in_array($status, ChannelOrder::STATUSES, true)) {
             throw new InvalidArgumentException("Status pesanan tidak dikenal: {$status}");

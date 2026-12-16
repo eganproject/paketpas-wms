@@ -28,13 +28,21 @@ class ChannelOrder extends Model
 
     public const STATUS_RETURNED = 'returned';
 
+    /**
+     * Status marketplace yang belum dikenal Paketpas. Pesanan baru berstatus
+     * asing tetap menahan stok (lebih aman daripada oversell) tetapi tidak
+     * masuk gudang, dan ditandai supaya kelihatan. Pesanan lama yang mendapat
+     * status asing tetap memakai status terakhirnya (ChannelOrderIngestor).
+     */
+    public const STATUS_UNKNOWN = 'unknown';
+
     public const STATUSES = [
         self::STATUS_UNPAID, self::STATUS_TO_SHIP, self::STATUS_SHIPPED, self::STATUS_DELIVERED,
-        self::STATUS_COMPLETED, self::STATUS_CANCELLED, self::STATUS_RETURNED,
+        self::STATUS_COMPLETED, self::STATUS_CANCELLED, self::STATUS_RETURNED, self::STATUS_UNKNOWN,
     ];
 
     /** Pesanan yang masih menahan stok bila belum punya dokumen gudang. */
-    public const RESERVING_STATUSES = [self::STATUS_UNPAID, self::STATUS_TO_SHIP];
+    public const RESERVING_STATUSES = [self::STATUS_UNPAID, self::STATUS_TO_SHIP, self::STATUS_UNKNOWN];
 
     protected static array $tenantReferences = [
         'channel_account_id' => ChannelAccount::class,

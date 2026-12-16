@@ -63,6 +63,11 @@ return [
         'overlap_minutes' => 5,
         // Batas halaman per jalan; sisanya dilanjutkan jalan berikutnya.
         'max_pages' => 20,
+        // Shopee: pesanan yang sudah diatur kirim tetapi resinya belum ada di
+        // Paketpas diminta resinya per pesanan (2 panggilan masing-masing),
+        // paling banyak sekian per tarikan. Jaring pengaman bila push
+        // webhook terlewat.
+        'tracking_backfill_per_run' => (int) env('CHANNEL_TRACKING_BACKFILL_PER_RUN', 30),
     ],
 
     'stock' => [

@@ -24,14 +24,30 @@ Serah Terima Paket ── scan resi / nomor dokumen ──▶ outbound posted (s
 - `ChannelOrderFulfillment::sync()` dipanggil tiap kali pesanan toko disimpan
   (webhook, polling, atur kirim). Pesanan naik menjadi `shipment_orders`
   bila: status `to_ship`, resi sudah ada, status marketplace bukan batal, dan
-  semua barisnya terpetakan ke barang. Kolom `channel_orders.shipment_order_id`
+  semua barisnya terpetakan ke barang. Pesanan yang keburu berstatus
+  `shipped` sebelum Paketpas melihat resinya (atur kirim di Seller Center,
+  sinkron terlambat) tetap dinaikkan bila dibayar setelah toko dihubungkan,
+  supaya stoknya tertahan dan gudang memprosesnya. Kolom `channel_orders.shipment_order_id`
   unik, jadi satu pesanan toko paling banyak punya satu pesanan gudang.
 - Bila resi yang sama sudah ada di Pesanan, pesanan toko disambungkan ke
   baris itu (tidak dibuat ganda). Bila resi itu sudah dipakai
   pesanan toko lain, pesanan tidak dinaikkan dan alasannya dicatat di
   `sync_error`.
 - Pesanan yang menunggu (belum ada resi atau SKU belum dipetakan) dicoba lagi
-  tiap polling dan setiap kali pemetaan SKU diubah (`retryWaiting`).
+  tiap polling dan setiap kali pemetaan SKU diubah (`retryWaiting`), semuanya,
+  sedikit demi sedikit (tanpa batas 500 seperti dulu).
+- Daftar pesanan Shopee tidak membawa resi. Selain lewat push webhook, setiap
+  tarikan berkala meminta resi pesanan berstatus PROCESSED/SHIPPED dan
+  seterusnya yang resinya belum ada di Paketpas, paling banyak
+  `CHANNEL_TRACKING_BACKFILL_PER_RUN` (bawaan 30) pesanan per tarikan.
+- Status marketplace yang belum dikenal disimpan sebagai `unknown`: pesanan
+  baru tetap menahan stok tetapi tidak masuk gudang; pesanan lama tetap pada
+  status terakhirnya. Keduanya diberi catatan di `sync_error`.
+- Pesanan TikTok yang dipecah ke beberapa paket diberi catatan berisi semua
+  resinya. Paketpas memakai resi pertama untuk QC Kemas.
+- Halaman Pesanan memberi tahu bila sinkron marketplace mati atau belum ada
+  toko terhubung, dan berapa pesanan toko yang menunggu pemetaan SKU (stoknya
+  belum bisa ditahan karena barangnya belum diketahui).
 - Isi pesanan dan resi dari marketplace hanya disalin ulang selama gudang
   belum membuat dokumen. Setelah itu perubahan dicatat di `sync_error`
   supaya dicek orang, bukan diubah diam-diam.

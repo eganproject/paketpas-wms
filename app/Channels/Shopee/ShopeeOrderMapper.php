@@ -51,7 +51,7 @@ class ShopeeOrderMapper
 
     public static function status(string $shopeeStatus): string
     {
-        return self::STATUS_MAP[strtoupper($shopeeStatus)] ?? ChannelOrder::STATUS_UNPAID;
+        return self::STATUS_MAP[strtoupper($shopeeStatus)] ?? ChannelOrder::STATUS_UNKNOWN;
     }
 
     /** @param  array<string, mixed>  $detail */

@@ -61,8 +61,14 @@ class ChannelOrderIngestor
                 'external_order_id' => $data->externalOrderId,
             ]);
 
+            // Status yang belum dikenal tidak boleh membuat pesanan menahan
+            // stok selamanya (dulu dianggap "belum dibayar"). Pesanan yang
+            // sudah ada tetap pada status terakhirnya sampai marketplace
+            // mengirim status yang dikenal.
+            $unknown = $data->status === ChannelOrder::STATUS_UNKNOWN;
+
             $order->fill([
-                'status' => $data->status,
+                'status' => $unknown && $order->exists ? $order->status : $data->status,
                 'external_status' => $data->externalStatus,
                 'buyer_name' => $data->buyerName,
                 'currency' => $data->currency,
@@ -86,6 +92,14 @@ class ChannelOrderIngestor
             if ($data->items !== []) {
                 $this->replaceItems($account, $order, $data->items);
                 $order->unsetRelation('items');
+            }
+
+            if (filled($data->notice)) {
+                $order->forceFill(['sync_error' => mb_substr(trim($data->notice.' '.$order->sync_error), 0, 500)])->save();
+            }
+
+            if ($unknown) {
+                $order->forceFill(['sync_error' => mb_substr(trim('Status marketplace "'.$data->externalStatus.'" belum dikenal Paketpas. '.$order->sync_error), 0, 500)])->save();
             }
 
             // Pesanan gudang (QC Kemas -> Serah Terima) dibuat/diperbarui di

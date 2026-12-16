@@ -49,7 +49,7 @@ class TiktokShopOrderMapper
 
     public static function status(string $tiktokStatus): string
     {
-        return self::STATUS_MAP[strtoupper($tiktokStatus)] ?? ChannelOrder::STATUS_UNPAID;
+        return self::STATUS_MAP[strtoupper($tiktokStatus)] ?? ChannelOrder::STATUS_UNKNOWN;
     }
 
     /** @param  array<string, mixed>  $detail */
@@ -112,7 +112,55 @@ class TiktokShopOrderMapper
             paidAt: self::time($detail['paid_time'] ?? null),
             shipByAt: self::time($detail['rts_sla_time'] ?? $detail['shipping_due_time'] ?? null),
             updatedAt: self::time($detail['update_time'] ?? null),
+            notice: self::multiPackageNotice($detail),
         );
+    }
+
+    /**
+     * Semua resi pesanan ini. TikTok bisa memecah satu pesanan ke beberapa
+     * paket, masing-masing dengan resinya sendiri.
+     *
+     * @param  array<string, mixed>  $detail
+     * @return list<string>
+     */
+    public static function trackingNumbers(array $detail): array
+    {
+        $all = [$detail['tracking_number'] ?? null];
+
+        foreach ($detail['line_items'] ?? [] as $line) {
+            $all[] = is_array($line) ? ($line['tracking_number'] ?? null) : null;
+        }
+
+        foreach ($detail['packages'] ?? [] as $package) {
+            $all[] = is_array($package) ? ($package['tracking_number'] ?? null) : null;
+        }
+
+        return array_values(array_unique(array_map(
+            fn ($t) => mb_substr((string) $t, 0, 100),
+            array_filter($all, fn ($t) => is_scalar($t) && filled($t)),
+        )));
+    }
+
+    /**
+     * Paketpas memegang satu resi per pesanan. Pesanan yang dipecah ke
+     * beberapa paket ditandai supaya gudang tahu ada label lain yang tidak
+     * bisa discan di QC Kemas, bukan diam-diam kehilangan paketnya.
+     *
+     * @param  array<string, mixed>  $detail
+     */
+    public static function multiPackageNotice(array $detail): ?string
+    {
+        $packages = array_filter($detail['packages'] ?? [], 'is_array');
+        $tracking = self::trackingNumbers($detail);
+        $count = max(count($packages), count($tracking));
+
+        if ($count < 2) {
+            return null;
+        }
+
+        $list = $tracking === [] ? '' : ' (resi '.implode(', ', $tracking).')';
+
+        return "Pesanan dikirim dalam {$count} paket{$list}. Paketpas memakai resi pertama untuk QC Kemas: kemas semua barangnya di resi itu atau cek paket lainnya di Seller Center.";
     }
 
     /** Paket pertama pesanan (dipakai atur kirim dan label). */

@@ -177,6 +177,7 @@ class ChannelOrderController extends Controller implements HasMiddleware
             ChannelOrder::STATUS_COMPLETED => 'Selesai',
             ChannelOrder::STATUS_CANCELLED => 'Dibatalkan',
             ChannelOrder::STATUS_RETURNED => 'Diretur',
+            ChannelOrder::STATUS_UNKNOWN => 'Status lain',
         ];
     }
 }
