@@ -14,11 +14,20 @@ tenant.
 | `app/Channels/Shopee/ShopeeLogistics.php` | Atur kirim, label resi berkelompok |
 | `app/Channels/Shopee/ShopeeReturns.php` | Daftar & detail retur |
 | `app/Channels/ChannelReturnLinker.php`, `app/Jobs/Channels/PullChannelReturns.php` | Retur toko → dokumen retur gudang |
-| `config/shopee.php` | Semua angka & kunci (dari `.env`) |
+| `config/shopee.php` | Semua angka, plus kunci cadangan dari `.env` |
+| `app/Platform/MarketplaceCredentials.php` + `Admin/Platform/MarketplaceCredentialController.php` | Kunci app partner dari halaman Kunci Marketplace (mengalahkan `.env`) |
 
 ## Yang perlu disiapkan di server
 
-1. `.env` (jangan di-commit):
+1. Kunci app partner: masuk sebagai admin platform, buka **Admin Platform ›
+   Kunci Marketplace**, isi Lingkungan, Partner ID, Partner Key, dan Push
+   Partner Key. Tersimpan terenkripsi (`APP_KEY`) di tabel
+   `platform_settings`, tidak pernah ditampilkan ulang, tiap perubahan
+   tercatat (siapa, kapan, tanpa nilai). Dipakai juga untuk memeriksa tanda
+   tangan push. Halaman itu juga menampilkan redirect URL dan push URL yang
+   harus didaftarkan di console.
+
+   Cadangan bila kolom di halaman kosong: `.env` (jangan di-commit):
 
    ```
    SHOPEE_ENVIRONMENT=live          # atau sandbox
@@ -43,8 +52,12 @@ tenant.
 4. Cache harus mendukung lock (`CACHE_STORE=database`/`redis`/`file`) dan
    queue worker berjalan.
 
-5. Hubungkan toko: buka `/admin/channels/shopee/connect` sebagai admin klien.
-   Toko yang sudah milik klien lain ditolak.
+5. Hubungkan toko: menu Toko Marketplace → **Hubungkan toko Shopee** sebagai
+   admin klien. Toko yang sudah milik klien lain ditolak. Selama Partner
+   ID/Key belum ada, halaman itu menjelaskan apa yang kurang (admin platform
+   diarahkan ke Kunci Marketplace, klien diminta menghubungi admin Paketpas).
+   Galat otorisasi selalu kembali ke Toko Marketplace dengan pesan yang
+   tetap tampil.
 
 6. Setelah toko terhubung dan listing dipetakan ke barang, nyalakan
    `CHANNEL_SYNC_ENABLED=true`. Kirim stok per toko tetap mati sampai

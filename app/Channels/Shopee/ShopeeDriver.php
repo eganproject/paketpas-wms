@@ -504,8 +504,8 @@ class ShopeeDriver implements ChannelDriver, SupportsPricePush, SupportsReturns,
 
         $signature = strtolower(trim($signature));
         $keys = array_values(array_unique(array_filter([
-            (string) config('shopee.push_key'),
-            (string) config('shopee.partner_key'),
+            $this->client->credentials()->string('shopee.push_key'),
+            $this->client->credentials()->string('shopee.partner_key'),
         ])));
 
         foreach ($keys as $key) {

@@ -206,9 +206,9 @@ class ReadOnlyAndLimitsTest extends TestCase
 
         foreach (['shopee', 'tiktok_shop'] as $channel) {
             $this->actingAs($this->admin)->get(route("admin.channels.{$channel}.connect"))
-                ->assertRedirect(route('admin.dashboard'))->assertSessionHas('error');
+                ->assertRedirect(route('admin.channels.index'))->assertSessionHas('channel_error');
             $this->actingAs($this->admin)->get(route("admin.channels.{$channel}.callback", ['code' => 'x', 'state' => 'y']))
-                ->assertRedirect(route('admin.dashboard'))->assertSessionHas('error');
+                ->assertRedirect(route('admin.channels.index'))->assertSessionHas('channel_error');
         }
         $this->assertSame(0, ChannelAccount::query()->withoutGlobalScopes()->count());
     }

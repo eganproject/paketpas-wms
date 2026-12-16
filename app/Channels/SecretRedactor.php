@@ -3,6 +3,7 @@
 namespace App\Channels;
 
 use App\Models\ChannelAccount;
+use App\Platform\MarketplaceCredentials;
 use Throwable;
 
 /**
@@ -24,7 +25,7 @@ class SecretRedactor
     {
         $text = $error instanceof Throwable ? $error->getMessage() : $error;
 
-        foreach ($account?->secretValues() ?? [] as $secret) {
+        foreach ([...($account?->secretValues() ?? []), ...self::platformSecrets()] as $secret) {
             $text = str_replace($secret, self::MASK, $text);
         }
 
@@ -32,5 +33,19 @@ class SecretRedactor
         $text = preg_replace(self::PATTERNS[0], '$1$2'.self::MASK, $text) ?? $text;
 
         return mb_substr($text, 0, $limit);
+    }
+
+    /**
+     * Partner key, push key, dan app secret yang sedang berlaku.
+     *
+     * @return list<string>
+     */
+    private static function platformSecrets(): array
+    {
+        try {
+            return app(MarketplaceCredentials::class)->secretValues();
+        } catch (\Throwable) {
+            return [];
+        }
     }
 }

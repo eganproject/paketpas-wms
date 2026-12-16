@@ -24,6 +24,8 @@ use Illuminate\Support\Str;
  */
 class ShopeeConnectController extends Controller implements HasMiddleware
 {
+    use RedirectsConnectErrors;
+
     private const SESSION_KEY = 'channels.shopee.connect';
 
     public static function middleware(): array
@@ -35,7 +37,11 @@ class ShopeeConnectController extends Controller implements HasMiddleware
     {
         // Klien yang ditangguhkan hanya-baca: tidak boleh menambah toko.
         if (app(BillingState::class)->isReadOnly(TenantContext::current()->id())) {
-            return redirect()->route('admin.dashboard')->with('error', TenantReadOnly::MESSAGE);
+            return $this->connectFailed($request, TenantReadOnly::MESSAGE);
+        }
+
+        if ($missing = $this->credentialsMissing($request, 'shopee', 'Shopee')) {
+            return $missing;
         }
 
         $state = Str::random(40);
@@ -49,7 +55,7 @@ class ShopeeConnectController extends Controller implements HasMiddleware
         try {
             return redirect()->away($connector->authorizationUrl($state));
         } catch (ChannelException $e) {
-            return redirect()->route('admin.dashboard')->with('error', SecretRedactor::message($e));
+            return $this->connectFailed($request, SecretRedactor::message($e));
         }
     }
 
@@ -57,7 +63,7 @@ class ShopeeConnectController extends Controller implements HasMiddleware
     {
         // Klien yang ditangguhkan hanya-baca: tidak boleh menambah toko.
         if (app(BillingState::class)->isReadOnly(TenantContext::current()->id())) {
-            return redirect()->route('admin.dashboard')->with('error', TenantReadOnly::MESSAGE);
+            return $this->connectFailed($request, TenantReadOnly::MESSAGE);
         }
 
         $pending = $request->session()->pull(self::SESSION_KEY);
@@ -67,7 +73,7 @@ class ShopeeConnectController extends Controller implements HasMiddleware
             || ! hash_equals((string) ($pending['state'] ?? ''), hash('sha256', $state))
             || (int) ($pending['expires_at'] ?? 0) < now()->getTimestamp()
             || (int) ($pending['tenant_id'] ?? 0) !== TenantContext::current()->require()) {
-            return redirect()->route('admin.dashboard')->with('error', 'Tautan otorisasi Shopee tidak sah atau sudah kedaluwarsa. Ulangi hubungkan toko.');
+            return $this->connectFailed($request, 'Tautan otorisasi Shopee tidak sah atau sudah kedaluwarsa. Ulangi hubungkan toko.');
         }
 
         $code = (string) $request->query('code', '');
@@ -75,7 +81,7 @@ class ShopeeConnectController extends Controller implements HasMiddleware
         $mainAccountId = $request->query('main_account_id');
 
         if ($code === '') {
-            return redirect()->route('admin.dashboard')->with('error', 'Otorisasi Shopee dibatalkan.');
+            return $this->connectFailed($request, 'Otorisasi Shopee dibatalkan.');
         }
 
         try {
@@ -85,7 +91,7 @@ class ShopeeConnectController extends Controller implements HasMiddleware
                 is_string($mainAccountId) && $mainAccountId !== '' ? $mainAccountId : null,
             );
         } catch (ChannelException $e) {
-            return redirect()->route('admin.dashboard')->with('error', 'Gagal menghubungkan toko Shopee: '.SecretRedactor::message($e));
+            return $this->connectFailed($request, 'Gagal menghubungkan toko Shopee: '.SecretRedactor::message($e));
         }
 
         $names = collect($result['connected'])->pluck('name')->implode(', ');
@@ -95,7 +101,11 @@ class ShopeeConnectController extends Controller implements HasMiddleware
             $message .= ' Toko '.implode(', ', $result['rejected']).' sudah terhubung ke akun Paketpas lain dan dilewati.';
         }
 
+        if ($result['connected'] === []) {
+            return $this->connectFailed($request, $message);
+        }
+
         return redirect()->route($request->user()->can('channels.view') ? 'admin.channels.index' : 'admin.dashboard')
-            ->with($result['connected'] === [] ? 'error' : 'success', $message);
+            ->with('success', $message);
     }
 }

@@ -100,8 +100,8 @@ class TiktokShopConnectTest extends TestCase
 
         $this->actingAs($this->adminB)
             ->get(route('admin.channels.tiktok_shop.callback', ['state' => 'state-palsu', 'code' => 'kode']))
-            ->assertRedirect(route('admin.dashboard'))
-            ->assertSessionHas('error');
+            ->assertRedirect(route('admin.channels.index'))
+            ->assertSessionHas('channel_error');
 
         $this->assertSame([], $this->tiktokCalls());
         $this->assertSame(0, DB::table('channel_accounts')->count());
@@ -113,7 +113,7 @@ class TiktokShopConnectTest extends TestCase
 
         $this->actingAs($this->adminB)
             ->get(route('admin.channels.tiktok_shop.callback', ['state' => $state, 'code' => 'kode']))
-            ->assertSessionHas('error');
+            ->assertSessionHas('channel_error');
 
         $this->assertSame([], $this->tiktokCalls());
     }
