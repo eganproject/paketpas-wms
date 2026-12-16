@@ -52,7 +52,15 @@ class PurchasingTest extends ManufacturingTestCase
             route('admin.purchase-bills.show', PurchaseBill::firstOrFail()),
         ] as $page) {
             $this->get($page)->assertOk();
+            // Tampilan /app memakai JSON lewat ViewDataSerializer: PO yang
+            // dimuat sebagian (order:id,code) dulu membuat statusLabel() null
+            // dan halaman Tagihan error 500.
+            $this->getJson($page, ['X-Paketpas-Client' => 'next'])->assertOk();
         }
+
+        $this->getJson(route('admin.purchase-bills.index'), ['X-Paketpas-Client' => 'next'])
+            ->assertOk()
+            ->assertJsonPath('data.bills.data.0.order.status_label', 'Diterima Penuh');
     }
 
     public function test_draft_order_can_be_edited_and_receive_page_needs_ordered_status(): void
