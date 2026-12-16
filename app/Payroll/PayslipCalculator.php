@@ -102,8 +102,16 @@ class PayslipCalculator
         }
 
         // ── Lembur ────────────────────────────────────────────────────
-        if ($c->bool('payroll.overtime') && ($in->overtimeHours > 0 || $in->overtimeHolidayHours > 0)) {
-            $hourly = ($contractMonthly + $fixedAllowances) / max(1, $c->float('payroll.overtime_divisor'));
+        $hourly = ($contractMonthly + $fixedAllowances) / max(1, $c->float('payroll.overtime_divisor'));
+
+        if ($c->bool('payroll.overtime') && $in->overtimeWeightedHours !== null) {
+            // Dari pengajuan lembur & absensi: pengali sudah dihitung per hari.
+            if ($in->overtimeWeightedHours > 0) {
+                $add(self::EARNING, 'overtime', 'Lembur', $hourly * $in->overtimeWeightedHours, true,
+                    trim(($in->overtimeNote ? $in->overtimeNote.' · ' : '').self::number($in->overtimeWeightedHours).' jam tertimbang × upah sejam '.self::rupiah(round($hourly))),
+                    $in->overtimeHours + $in->overtimeHolidayHours);
+            }
+        } elseif ($c->bool('payroll.overtime') && ($in->overtimeHours > 0 || $in->overtimeHolidayHours > 0)) {
             // Jam pertama tiap hari lembur 1,5x, jam berikutnya 2x.
             $firstHours = min($in->overtimeHours, max(1, $in->overtimeDays));
             $nextHours = max(0, $in->overtimeHours - $firstHours);
@@ -114,6 +122,17 @@ class PayslipCalculator
                 $in->overtimeHolidayHours > 0 ? self::number($in->overtimeHolidayHours).' jam hari libur' : null,
             ]);
             $add(self::EARNING, 'overtime', 'Lembur', $amount, true, implode(', ', $parts).' · upah sejam '.self::rupiah(round($hourly)), $in->overtimeHours + $in->overtimeHolidayHours);
+        }
+
+        // ── THR (PP 36/2021, Permenaker 6/2016) ───────────────────────
+        if ($in->thrServiceMonths !== null && $in->thrServiceMonths >= 1) {
+            $wage = $daily
+                ? $in->thrAverageWage
+                : $contractMonthly + ($c->string('payroll.thr_basis') === 'base' ? 0 : $fixedAllowances);
+            $months = (int) floor($in->thrServiceMonths);
+            $factor = $months >= 12 ? 1.0 : $months / 12;
+            $note = $months >= 12 ? 'Masa kerja ≥ 12 bulan: 1 bulan upah' : "Prorata {$months}/12 bulan";
+            $add(self::EARNING, 'thr', 'THR Keagamaan', $wage * $factor, true, $note.' × '.self::rupiah(round($wage)), (float) $months);
         }
 
         // ── Potongan kehadiran ────────────────────────────────────────
@@ -142,6 +161,12 @@ class PayslipCalculator
         foreach ($in->manualLines as $index => $manual) {
             $group = $manual['kind'] === 'deduction' ? self::DEDUCTION : self::EARNING;
             $add($group, 'manual:'.$index, $manual['label'], (float) $manual['amount'], $group === self::EARNING && $manual['is_taxable']);
+        }
+
+        // ── Baris otomatis modul lain (reimbursement, kasbon) ─────────
+        foreach ($in->extraLines as $line) {
+            $group = $line['group'] === 'deduction' ? self::DEDUCTION : self::EARNING;
+            $add($group, $line['code'], $line['label'], (float) $line['amount'], $group === self::EARNING && $line['is_taxable'], $line['note'] ?? null);
         }
 
         // ── BPJS ──────────────────────────────────────────────────────

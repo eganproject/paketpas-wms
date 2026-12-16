@@ -15,10 +15,10 @@ import { useAdminPage } from "@/hooks/use-admin-page";
 import { useForm } from "@/hooks/use-form";
 import { toFormData } from "@/lib/api";
 import { todayIso } from "@/lib/format";
-import { cn } from "@/lib/utils";
 
 export interface LeaveFormData {
   leave: LeaveData | null;
+  leaveTypes: Array<{ id: number; code: string; name: string; category: string; uses_balance: boolean; allow_half_day: boolean; requires_attachment: boolean }>;
   employees: Array<{ id: number; code: string; name: string; position: string | null }>;
   selectedEmployee: number | null;
   selectedDate: string | null;
@@ -34,9 +34,9 @@ export function LeaveFormPage({ id, query }: { id: string | null; query: Record<
   return (
     <div className="space-y-5">
       <PageHeader
-        back={<BackLink href="/attendance-leaves">Izin, Sakit & Cuti</BackLink>}
+        back={<BackLink href="/attendance-leaves">Cuti, Izin & Sakit</BackLink>}
         title={title}
-        summary="Dicatat oleh admin, tanpa persetujuan. Hari-hari ini tidak dihitung tidak hadir."
+        summary="Dicatat oleh admin: langsung disetujui. Hari-hari ini tidak dihitung tidak hadir."
       />
       {error ? (
         <Card>
@@ -58,7 +58,7 @@ function LeaveForm({ data }: { data: LeaveFormData }) {
   const fallbackDate = data.selectedDate || todayIso();
   const form = useForm({
     employee_id: String(data.selectedEmployee ?? ""),
-    type: (leave?.type ?? "izin") as string,
+    leave_type_id: String(leave?.leave_type_id ?? data.leaveTypes[0]?.id ?? ""),
     start_date: leave ? toDateInput(leave.start_date) : fallbackDate,
     end_date: leave ? toDateInput(leave.end_date) : fallbackDate,
     is_half_day: Boolean(leave?.is_half_day),
@@ -83,7 +83,8 @@ function LeaveForm({ data }: { data: LeaveFormData }) {
     );
   };
 
-  const typeLabel = LEAVE_TYPES.find((t) => t.value === v.type)?.label ?? "Izin";
+  const selectedType = data.leaveTypes.find((t) => String(t.id) === v.leave_type_id);
+  const typeLabel = LEAVE_TYPES.find((t) => t.value === selectedType?.category)?.label ?? "Izin";
 
   return (
     <form onSubmit={submit} noValidate className="grid grid-cols-1 gap-5 lg:grid-cols-3">
@@ -100,30 +101,15 @@ function LeaveForm({ data }: { data: LeaveFormData }) {
               />
             </Field>
 
-            <fieldset className="sm:col-span-2">
-              <legend className="text-[13px] font-medium text-stone-700">
-                Jenis<span className="ml-0.5 text-red-500" aria-hidden="true">*</span>
-              </legend>
-              <div className="mt-1.5 flex flex-wrap gap-2">
-                {LEAVE_TYPES.map((t) => (
-                  <label
-                    key={t.value}
-                    className={cn(
-                      "cursor-pointer rounded-lg border px-4 py-1.5 text-sm transition-colors has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-brand-500/30",
-                      v.type === t.value ? "border-brand-500 bg-brand-50 font-semibold text-ink ring-1 ring-brand-500" : "border-line text-stone-700 hover:bg-stone-50",
-                    )}
-                  >
-                    <input type="radio" name="type" value={t.value} checked={v.type === t.value} onChange={() => form.set("type", t.value)} className="sr-only" />
-                    {t.label}
-                  </label>
-                ))}
-              </div>
-              {form.error("type") ? (
-                <p role="alert" className="mt-1.5 text-xs font-medium text-red-600">
-                  {form.error("type")}
-                </p>
-              ) : null}
-            </fieldset>
+            <Field
+              label="Jenis"
+              error={form.error("leave_type_id") ?? form.error("type")}
+              hint={selectedType?.uses_balance ? "Memotong saldo cuti karyawan." : undefined}
+              required
+              className="sm:col-span-2"
+            >
+              <Select value={v.leave_type_id} onChange={(e) => form.set("leave_type_id", e.target.value)} options={data.leaveTypes.map((t) => ({ value: String(t.id), label: t.name }))} />
+            </Field>
 
             <Field label="Dari tanggal" error={form.error("start_date")} required>
               <DateInput

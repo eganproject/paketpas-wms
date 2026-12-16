@@ -11,9 +11,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * Izin, sakit, atau cuti yang dicatat admin. Hari-hari ini tidak dihitung
  * "tidak hadir".
  */
-class AttendanceLeave extends Model
+class AttendanceLeave extends Model implements \App\Hr\ApprovableRequest
 {
     use \App\Tenancy\BelongsToTenant;
+    use \App\Hr\HasApprovalFlow;
 
     public const TYPES = [
         'izin' => 'Izin',
@@ -28,7 +29,7 @@ class AttendanceLeave extends Model
     ];
 
     protected $fillable = [
-        'employee_id', 'type', 'start_date', 'end_date', 'is_half_day',
+        'employee_id', 'type', 'leave_type_id', 'start_date', 'end_date', 'is_half_day', 'days_taken',
         'reason', 'attachment_path', 'created_by',
     ];
 
@@ -38,12 +39,43 @@ class AttendanceLeave extends Model
             'start_date' => 'date',
             'end_date' => 'date',
             'is_half_day' => 'boolean',
+            'days_taken' => 'float',
         ];
     }
 
     public function employee(): BelongsTo
     {
         return $this->belongsTo(Employee::class);
+    }
+
+    public function leaveType(): BelongsTo
+    {
+        return $this->belongsTo(LeaveType::class);
+    }
+
+    public static function approvalType(): string
+    {
+        return 'leave';
+    }
+
+    public function approvalSummary(): string
+    {
+        $days = $this->days();
+
+        return $this->typeLabel().' '.($this->is_half_day ? '½ hari' : \App\Payroll\PayslipCalculator::number($days).' hari')
+            .' ('.$this->periodLabel().')';
+    }
+
+    /** Saldo cuti cukup (bila jenisnya memakai saldo). */
+    public function guardApprove(): void
+    {
+        app(\App\Hr\LeaveBalances::class)->guard($this);
+    }
+
+    /** Hanya catatan yang disetujui yang memengaruhi absensi dan saldo. */
+    public function scopeApproved(Builder $query): Builder
+    {
+        return $query->where($this->getTable().'.status', \App\Hr\ApprovalFlow::APPROVED);
     }
 
     public function creator(): BelongsTo
@@ -69,6 +101,10 @@ class AttendanceLeave extends Model
 
     public function typeLabel(): string
     {
+        if ($this->leave_type_id && $this->relationLoaded('leaveType') && $this->leaveType) {
+            return $this->leaveType->name;
+        }
+
         return self::TYPES[$this->type] ?? $this->type;
     }
 
@@ -79,6 +115,10 @@ class AttendanceLeave extends Model
 
     public function days(): float
     {
+        if ($this->days_taken !== null) {
+            return (float) $this->days_taken;
+        }
+
         $days = $this->start_date->diffInDays($this->end_date) + 1;
 
         return $this->is_half_day ? 0.5 : $days;
@@ -114,6 +154,7 @@ class AttendanceLeave extends Model
             'days' => $hasDates && array_key_exists('is_half_day', $attributes) ? $this->days() : null,
             'period_label' => $hasDates ? $this->periodLabel() : null,
             'has_attachment' => filled($attributes['attachment_path'] ?? null),
-        ];
+            'category_label' => array_key_exists('type', $attributes) ? (self::TYPES[$attributes['type']] ?? $attributes['type']) : null,
+        ] + $this->approvalFrontendAttributes();
     }
 }

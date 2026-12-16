@@ -76,7 +76,7 @@ class WorkShiftController extends Controller implements HasMiddleware
 
     public function destroy(WorkShift $workShift): RedirectResponse
     {
-        if ($workShift->employees()->exists()) {
+        if ($workShift->employees()->exists() || \App\Models\WorkSchedule::query()->where('work_shift_id', $workShift->id)->whereDate('date', '>=', now()->toDateString())->exists()) {
             return back()->with('error', 'Jam kerja ini masih dipakai karyawan. Pindahkan karyawannya dulu, atau nonaktifkan jam kerjanya.');
         }
 
@@ -90,7 +90,9 @@ class WorkShiftController extends Controller implements HasMiddleware
         $data = $request->validate([
             'date' => ['required', 'date'],
             'name' => ['required', 'string', 'max:120'],
+            'is_collective_leave' => ['boolean'],
         ]);
+        $data['is_collective_leave'] = $request->boolean('is_collective_leave');
 
         if (Holiday::query()->whereDate('date', $data['date'])->exists()) {
             throw ValidationException::withMessages(['date' => 'Tanggal ini sudah tercatat sebagai hari libur.']);

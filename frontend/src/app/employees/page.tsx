@@ -26,6 +26,7 @@ import type { Paginated } from "@/lib/types";
 interface EmployeesIndex {
   employees: Paginated<EmployeeData>;
   positions: Array<{ id: number; name: string }>;
+  employmentStatuses?: Record<string, string>;
 }
 
 export default function EmployeesPage() {
@@ -38,7 +39,7 @@ export default function EmployeesPage() {
 
   const employees = data?.employees.data ?? [];
   const positions = data?.positions ?? [];
-  const filtered = Boolean(get("search") || get("position") || get("method") || get("status"));
+  const filtered = Boolean(get("search") || get("position") || get("method") || get("status") || get("employment") || get("contract"));
   const setOpen = (id: number | null) => update({ buka: id }, { resetPage: false, replace: false });
 
   const remove = async (employee: EmployeeData) => {
@@ -172,6 +173,15 @@ export default function EmployeesPage() {
               { value: "inactive", label: "Nonaktif" },
             ]}
           />
+          <FilterChips
+            label="Kontrak"
+            value={get("contract")}
+            onChange={(contract) => update({ contract })}
+            chips={[
+              { value: "", label: "Semua" },
+              { value: "ending", label: "Kontrak berakhir ≤ 30 hari" },
+            ]}
+          />
           <Toolbar>
             <SearchInput value={get("search")} onChange={(search) => update({ search })} placeholder="Cari nama, kode, atau jabatan..." className="min-w-0 flex-1" />
             <div className="grid grid-cols-2 gap-2 sm:flex">
@@ -193,9 +203,17 @@ export default function EmployeesPage() {
                 options={ATTENDANCE_METHODS}
                 className="sm:w-48"
               />
+              <Select
+                aria-label="Status karyawan"
+                value={get("employment")}
+                onChange={(e) => update({ employment: e.target.value })}
+                placeholder="Semua status karyawan"
+                options={[{ value: "", label: "Semua status karyawan" }, ...Object.entries(data?.employmentStatuses ?? {}).map(([value, label]) => ({ value, label }))]}
+                className="sm:w-48"
+              />
             </div>
             {filtered ? (
-              <Button variant="ghost" onClick={() => update({ search: null, position: null, method: null, status: null })}>
+              <Button variant="ghost" onClick={() => update({ search: null, position: null, method: null, status: null, employment: null, contract: null })}>
                 <Icons.refresh /> Reset
               </Button>
             ) : null}

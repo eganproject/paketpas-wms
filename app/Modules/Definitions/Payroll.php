@@ -89,11 +89,13 @@ class Payroll extends ModuleDefinition
             Setting::boolean('payroll.deduct_permission_leave', 'Izin ikut dipotong')->default(C::DEFAULTS['payroll.deduct_permission_leave'])->help('Sakit dan cuti tidak pernah dipotong.'),
             Setting::select('payroll.late_deduction', 'Potongan telat', C::LATE_MODES)->default(C::DEFAULTS['payroll.late_deduction']),
             Setting::decimal('payroll.late_deduction_amount', 'Nominal potongan telat')->default(C::DEFAULTS['payroll.late_deduction_amount'])->min(0)->suffix('Rp')->help('Per menit atau per kali, sesuai pilihan di atas.'),
-            Setting::boolean('payroll.overtime', 'Hitung lembur')->default(C::DEFAULTS['payroll.overtime'])->help('Jam lembur diisi per slip gaji.'),
+            Setting::boolean('payroll.overtime', 'Hitung lembur')->default(C::DEFAULTS['payroll.overtime']),
+            Setting::select('payroll.overtime_source', 'Sumber jam lembur', C::OVERTIME_SOURCES)->default(C::DEFAULTS['payroll.overtime_source'])->help('Otomatis: lembur yang disetujui (dan dibatasi tap absen bila diatur di Cuti & Lembur) dihitung per hari dengan pengali PP 35/2021. Manual: jam lembur diisi per slip.')->requires('payroll.overtime'),
             Setting::integer('payroll.overtime_divisor', 'Pembagi upah sejam')->default(C::DEFAULTS['payroll.overtime_divisor'])->min(1)->max(400)->requires('payroll.overtime'),
             Setting::decimal('payroll.overtime_first_hour_rate', 'Lembur hari kerja: jam pertama')->default(C::DEFAULTS['payroll.overtime_first_hour_rate'])->min(0)->max(10)->suffix('x')->requires('payroll.overtime'),
             Setting::decimal('payroll.overtime_next_hour_rate', 'Lembur hari kerja: jam berikutnya')->default(C::DEFAULTS['payroll.overtime_next_hour_rate'])->min(0)->max(10)->suffix('x')->requires('payroll.overtime'),
-            Setting::decimal('payroll.overtime_holiday_rate', 'Lembur hari libur')->default(C::DEFAULTS['payroll.overtime_holiday_rate'])->min(0)->max(10)->suffix('x')->requires('payroll.overtime'),
+            Setting::decimal('payroll.overtime_holiday_rate', 'Lembur hari libur')->default(C::DEFAULTS['payroll.overtime_holiday_rate'])->min(0)->max(10)->suffix('x')->help('Jam pertama sampai ke-7 (6 hari kerja) atau ke-8 (5 hari kerja). Jam berikutnya +1x, lalu +2x, sesuai PP 35/2021.')->requires('payroll.overtime'),
+            Setting::select('payroll.thr_basis', 'Dasar upah THR', C::THR_BASES)->default(C::DEFAULTS['payroll.thr_basis'])->help('PP 36/2021: upah sebulan = gaji pokok + tunjangan tetap. THR dibayar dengan memilih tanggal hari raya saat membuat proses gaji.'),
             Setting::text('payroll.slip_note', 'Catatan di slip gaji')->default(C::DEFAULTS['payroll.slip_note'])->help('Mis. "Slip ini sah tanpa tanda tangan."'),
         ];
     }

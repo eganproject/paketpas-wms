@@ -14,7 +14,7 @@ import { useConfirm } from "@/components/ui/confirm";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { EmptyState, ErrorState } from "@/components/ui/feedback";
 import { Field } from "@/components/ui/field";
-import { Input, Select, DateInput } from "@/components/ui/input";
+import { Checkbox, Input, Select, DateInput } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
 import { useAdminAction } from "@/hooks/use-admin-action";
@@ -28,6 +28,7 @@ interface Holiday {
   id: number;
   date: string;
   name: string;
+  is_collective_leave?: boolean;
 }
 
 interface WorkShiftsIndex {
@@ -219,7 +220,10 @@ function HolidaysCard({
                   <span className="text-sm tabular text-stone-700 sm:w-36">
                     {formatShortDay(holiday.date)} {toDateInput(holiday.date).slice(0, 4)}
                   </span>
-                  <span className="text-sm text-ink">{holiday.name}</span>
+                  <span className="text-sm text-ink">
+                    {holiday.name}
+                    {holiday.is_collective_leave ? <span className="ml-2 rounded bg-amber-50 px-1.5 py-0.5 text-[11px] text-amber-800">Cuti bersama</span> : null}
+                  </span>
                 </div>
                 {canEdit ? (
                   <Button variant="ghost" size="icon-sm" aria-label={`Hapus hari libur ${holiday.name}`} title="Hapus" onClick={() => destroy(holiday)}>
@@ -237,13 +241,13 @@ function HolidaysCard({
 }
 
 function NewHolidayForm() {
-  const form = useForm({ date: "", name: "" });
+  const form = useForm({ date: "", name: "", is_collective_leave: false });
   const action = useAdminAction();
   const submit = (event: FormEvent) => {
     event.preventDefault();
     action.mutate(
       { method: "POST", path: "/admin/holidays", body: form.values },
-      { onSuccess: () => form.reset({ date: "", name: "" }), onError: (e) => form.setErrors(e.errors) },
+      { onSuccess: () => form.reset({ date: "", name: "", is_collective_leave: false }), onError: (e) => form.setErrors(e.errors) },
     );
   };
   return (
@@ -254,6 +258,9 @@ function NewHolidayForm() {
       <Field error={form.error("name")} className="flex-1">
         <Input aria-label="Nama hari libur" value={form.values.name} onChange={(e) => form.set("name", e.target.value)} placeholder="Nama hari libur, misalnya Idul Fitri" maxLength={120} />
       </Field>
+      <div className="flex h-10 items-center">
+        <Checkbox checked={form.values.is_collective_leave} onChange={(e) => form.set("is_collective_leave", e.target.checked)} label="Cuti bersama" />
+      </div>
       <Button type="submit" variant="secondary" loading={action.isPending}>
         <Icons.plus /> Tambah
       </Button>

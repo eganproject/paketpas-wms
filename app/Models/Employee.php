@@ -35,12 +35,23 @@ class Employee extends Model
     protected $fillable = [
         'code', 'name', 'position', 'job_position_id', 'phone', 'user_id', 'work_shift_id',
         'attendance_method', 'machine_pin', 'joined_at', 'is_active',
+        'shift_pattern_id', 'pattern_start_date', 'supervisor_id', 'employment_status', 'contract_end_date',
+    ];
+
+    public const EMPLOYMENT_STATUSES = [
+        'tetap' => 'Tetap (PKWTT)',
+        'kontrak' => 'Kontrak (PKWT)',
+        'percobaan' => 'Masa percobaan',
+        'harian' => 'Harian lepas',
+        'magang' => 'Magang',
     ];
 
     protected function casts(): array
     {
         return [
             'joined_at' => 'date',
+            'pattern_start_date' => 'date',
+            'contract_end_date' => 'date',
             'is_active' => 'boolean',
         ];
     }
@@ -89,6 +100,27 @@ class Employee extends Model
     public function workShift(): BelongsTo
     {
         return $this->belongsTo(WorkShift::class);
+    }
+
+    public function shiftPattern(): BelongsTo
+    {
+        return $this->belongsTo(ShiftPattern::class);
+    }
+
+    /** Atasan langsung: penyetuju tingkat pertama pengajuan karyawan ini. */
+    public function supervisor(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class, 'supervisor_id');
+    }
+
+    public function subordinates(): HasMany
+    {
+        return $this->hasMany(Employee::class, 'supervisor_id');
+    }
+
+    public function schedules(): HasMany
+    {
+        return $this->hasMany(WorkSchedule::class);
     }
 
     public function punches(): HasMany
@@ -167,6 +199,8 @@ class Employee extends Model
         return [
             'method_label' => array_key_exists('attendance_method', $attributes) ? $this->methodLabel() : null,
             'initials' => array_key_exists('name', $attributes) ? $this->initials() : null,
+            'employment_status_label' => isset($attributes['employment_status'])
+                ? (self::EMPLOYMENT_STATUSES[$attributes['employment_status']] ?? $attributes['employment_status']) : null,
         ];
     }
 }

@@ -16,7 +16,8 @@ use Illuminate\Support\Collection;
  *    manual), packing, antrean kirim, retur, dan toko.
  *  - Transaksi Stok: dokumen yang menggerakkan saldo.
  *  - Master Data: barang dan pemasok.
- *  - Absensi: kehadiran, karyawan, dan jam kerja.
+ *  - Absensi (HRIS): pengajuan & persetujuan, kehadiran, jadwal, cuti &
+ *    lembur, karyawan, reimbursement & kasbon, penggajian.
  *  - Laporan: semua yang hanya dibaca.
  *  - Pengaturan: pengguna, akses, dan langganan perusahaan sendiri.
  *  - Admin Platform: hanya untuk pengelola Paketpas (klien, tagihan, paket,
@@ -241,34 +242,74 @@ class Navigation
                 'label' => 'Absensi',
                 'icon' => 'clock',
                 'items' => [
+                    ['label' => 'Pengajuan Saya', 'icon' => 'user', 'route' => 'admin.self-service.index',
+                        'match' => 'admin.self-service.*', 'can' => 'hr-requests.self-service',
+                        // Super Admin lolos semua izin; menu ini hanya untuk akun karyawan.
+                        'when' => fn () => auth()->user()?->tenant_id !== null && auth()->user()->employee()->exists() && (bool) module_setting('hr.self_service'),
+                        'keywords' => 'pengajuan saya ess self service ajukan cuti izin lembur koreksi absen tukar shift reimbursement kasbon slip gaji saldo cuti jadwal saya'],
+                    ['label' => 'Persetujuan HR', 'icon' => 'approval', 'route' => 'admin.hr-requests.index',
+                        'match' => 'admin.hr-requests.*', 'can' => 'hr-requests.inbox',
+                        'badge' => fn () => HrApprovalCounter::waiting() ?: null,
+                        'keywords' => 'persetujuan pengajuan karyawan setujui tolak cuti izin lembur koreksi tukar shift reimbursement kasbon approval berjenjang atasan'],
                     ['label' => 'Kehadiran', 'icon' => 'clock', 'tabs' => [
                         ['label' => 'Harian', 'icon' => 'clock', 'route' => 'admin.attendance.index',
                             'match' => ['admin.attendance.index', 'admin.attendance.employee'], 'can' => 'attendance.view',
                             'search' => 'Absensi Harian',
-                            'keywords' => 'absensi absen hadir telat masuk pulang fingerprint selfie karyawan hari ini harian'],
-                        ['label' => 'Izin, Sakit & Cuti', 'icon' => 'calendar', 'route' => 'admin.attendance-leaves.index',
-                            'match' => 'admin.attendance-leaves.*', 'can' => 'leaves.view',
-                            'create' => ['route' => 'admin.attendance-leaves.create', 'can' => 'leaves.create'],
-                            'keywords' => 'izin sakit cuti libur tidak masuk surat dokter'],
+                            'keywords' => 'absensi absen hadir telat masuk pulang fingerprint selfie karyawan hari ini harian live attendance'],
                         ['label' => 'Rekap', 'icon' => 'calendar-days', 'route' => 'admin.attendance.report',
                             'match' => 'admin.attendance.report', 'can' => 'attendance.view',
                             'search' => 'Rekap Absensi',
                             'keywords' => 'rekap absensi bulanan kehadiran persen telat tidak hadir'],
+                        ['label' => 'Koreksi Absen', 'icon' => 'pencil', 'route' => 'admin.attendance-corrections.index',
+                            'match' => 'admin.attendance-corrections.*', 'can' => 'corrections.view',
+                            'keywords' => 'koreksi absen lupa absen lupa tap jam masuk pulang perbaiki'],
+                    ]],
+                    ['label' => 'Jadwal Kerja', 'icon' => 'calendar-days', 'tabs' => [
+                        ['label' => 'Jadwal Shift', 'icon' => 'calendar-days', 'route' => 'admin.schedules.index',
+                            'match' => 'admin.schedules.*', 'can' => 'schedules.view',
+                            'keywords' => 'jadwal shift roster mingguan atur shift libur karyawan'],
+                        ['label' => 'Pola Shift', 'icon' => 'refresh', 'route' => 'admin.shift-patterns.index',
+                            'match' => 'admin.shift-patterns.*', 'can' => 'schedules.view',
+                            'keywords' => 'pola shift rotasi bergilir pagi siang malam libur berulang'],
+                        ['label' => 'Jam Kerja & Libur', 'icon' => 'clock', 'route' => 'admin.work-shifts.index',
+                            'match' => 'admin.work-shifts.*', 'can' => 'work-shifts.view',
+                            'search' => 'Jam Kerja',
+                            'keywords' => 'jam kerja shift toleransi telat hari libur nasional cuti bersama kalender libur'],
+                    ]],
+                    ['label' => 'Cuti & Lembur', 'icon' => 'calendar', 'tabs' => [
+                        ['label' => 'Cuti, Izin & Sakit', 'icon' => 'calendar', 'route' => 'admin.attendance-leaves.index',
+                            'match' => 'admin.attendance-leaves.*', 'can' => 'leaves.view',
+                            'create' => ['route' => 'admin.attendance-leaves.create', 'can' => 'leaves.create'],
+                            'keywords' => 'izin sakit cuti libur tidak masuk surat dokter'],
+                        ['label' => 'Saldo Cuti', 'icon' => 'calculator', 'route' => 'admin.leave-balances.index',
+                            'match' => 'admin.leave-balances.*', 'can' => 'leaves.balances',
+                            'keywords' => 'saldo cuti sisa cuti jatah cuti tahunan hak cuti penyesuaian'],
+                        ['label' => 'Lembur', 'icon' => 'clock', 'route' => 'admin.overtimes.index',
+                            'match' => 'admin.overtimes.*', 'can' => 'overtimes.view',
+                            'keywords' => 'lembur overtime jam lembur pengali pp 35 upah lembur'],
+                        ['label' => 'Jenis Cuti', 'icon' => 'list', 'route' => 'admin.leave-types.index',
+                            'match' => 'admin.leave-types.*', 'can' => 'leaves.types',
+                            'keywords' => 'jenis cuti cuti melahirkan cuti menikah cuti khusus kuota'],
                     ]],
                     ['label' => 'Karyawan', 'icon' => 'users', 'tabs' => [
                         ['label' => 'Data Karyawan', 'icon' => 'users', 'route' => 'admin.employees.index',
                             'match' => 'admin.employees.*', 'can' => 'employees.view',
                             'create' => ['route' => 'admin.employees.create', 'can' => 'employees.create'],
-                            'keywords' => 'karyawan pegawai staf pin mesin metode absen'],
+                            'keywords' => 'karyawan pegawai staf pin mesin metode absen atasan kontrak'],
                         ['label' => 'Jabatan', 'icon' => 'clipboard', 'route' => 'admin.job-positions.index',
                             'match' => 'admin.job-positions.*', 'can' => 'employees.view',
                             'keywords' => 'jabatan posisi peran bawaan karyawan'],
-                        ['label' => 'Jam Kerja', 'icon' => 'clock', 'route' => 'admin.work-shifts.index',
-                            'match' => 'admin.work-shifts.*', 'can' => 'work-shifts.view',
-                            'keywords' => 'jam kerja shift toleransi telat hari libur nasional cuti bersama'],
                         ['label' => 'Lokasi & Mesin Absen', 'icon' => 'map-pin', 'route' => 'admin.attendance-settings.index',
                             'match' => 'admin.attendance-settings.*', 'can' => 'attendance-settings.view',
                             'keywords' => 'lokasi gps radius mesin fingerprint zkteco selfie absen hp'],
+                    ]],
+                    ['label' => 'Reimbursement & Kasbon', 'icon' => 'receipt', 'tabs' => [
+                        ['label' => 'Reimbursement', 'icon' => 'receipt', 'route' => 'admin.reimbursements.index',
+                            'match' => ['admin.reimbursements.*', 'admin.reimbursement-types.*'], 'can' => 'reimbursements.view',
+                            'keywords' => 'reimbursement klaim biaya penggantian nota bensin pengobatan'],
+                        ['label' => 'Kasbon & Pinjaman', 'icon' => 'wallet', 'route' => 'admin.employee-loans.index',
+                            'match' => 'admin.employee-loans.*', 'can' => 'loans.view',
+                            'keywords' => 'kasbon pinjaman karyawan cicilan potong gaji'],
                     ]],
                     ['label' => 'Penggajian', 'icon' => 'wallet', 'tabs' => [
                         ['label' => 'Proses Gaji', 'icon' => 'wallet', 'route' => 'admin.payroll.index',
