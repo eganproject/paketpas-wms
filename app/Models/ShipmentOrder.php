@@ -205,6 +205,54 @@ class ShipmentOrder extends Model
             : 'Batal menurut data import'.($this->order_status ? " ({$this->order_status})" : '');
     }
 
+    /**
+     * Keadaan turunan untuk tampilan baru (Next.js). Hanya dihitung dari
+     * relasi yang sudah dimuat pemanggil, supaya daftar tidak menjadi N+1.
+     *
+     * @return array<string, mixed>
+     */
+    public function frontendAttributes(): array
+    {
+        // Baris agregat (mis. hitungan per ekspedisi) bukan satu resi.
+        if (! array_key_exists('id', $this->attributes)) {
+            return [];
+        }
+
+        $outboundKnown = $this->relationLoaded('outbound');
+        $outbound = $outboundKnown ? $this->getRelation('outbound') : null;
+        // Tahap membutuhkan jumlah unit dokumen: dari withSum atau baris yang dimuat.
+        $stageKnown = $outboundKnown && (
+            $outbound === null
+            || $outbound->isPosted()
+            || $this->isCancelled()
+            || ! $outbound->isResiVerified()
+            || (array_key_exists('items_sum_quantity', $outbound->getAttributes())
+                && array_key_exists('items_sum_scanned_quantity', $outbound->getAttributes()))
+        );
+        $itemsKnown = $this->relationLoaded('items');
+        $stage = $stageKnown && ($outbound !== null || $itemsKnown || $this->isCancelled()) ? $this->stage() : null;
+        $deadline = $this->ship_by ? $this->deadlineState() : null;
+
+        return [
+            'stage' => $stage,
+            'stage_label' => $stage ? self::STAGES[$stage] : null,
+            'stage_detail' => $stage ? $this->stageDetail() : null,
+            'is_cancelled' => $this->isCancelled(),
+            'is_cancelled_by_hand' => $this->isCancelledByHand(),
+            'cancellation_detail' => $this->cancellationDetail(),
+            'cancellation_blocker' => $stage ? $this->cancellationBlocker() : null,
+            'is_open' => $outboundKnown ? $this->isOpen() : null,
+            'is_ship_by_locked' => $this->isShipByLocked(),
+            'differs_from_tiktok' => $this->differsFromTikTok(),
+            'deadline_state' => $deadline ? ['text' => $deadline[0], 'tone' => $deadline[1]] : null,
+            'order_kind' => \App\Http\Controllers\Admin\OrderController::orderKind($this),
+            'ready_label' => $stage ? \App\Http\Controllers\Admin\OrderController::readyLabel($this) : null,
+            'total_quantity' => $itemsKnown ? $this->totalQuantity() : null,
+            'unmatched_skus' => $itemsKnown ? $this->unmatchedItems()->pluck('sku')->values()->all() : null,
+            'is_fully_matched' => $itemsKnown ? $this->isFullyMatched() : null,
+        ];
+    }
+
     /* ------------------------------------------------------------ tahap -- */
 
     public const STAGE_AWAITING_QC = 'belum-qc';

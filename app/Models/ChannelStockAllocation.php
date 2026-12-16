@@ -41,6 +41,12 @@ class ChannelStockAllocation extends Model
         return $this->belongsTo(Product::class);
     }
 
+    /** @return array<string, mixed> */
+    public function frontendAttributes(): array
+    {
+        return ['description' => self::describe($this->mode, $this->value)];
+    }
+
     public static function describe(?string $mode, ?int $value): string
     {
         return match ($mode) {

@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EnsureModuleEnabled;
 use App\Http\Middleware\EnsureTenantWritable;
+use App\Http\Middleware\NextFrontendResponses;
 use App\Http\Middleware\StockApiAccess;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -24,6 +25,12 @@ return Application::configure(basePath: dirname(__DIR__))
             'tenant.writable' => EnsureTenantWritable::class,
             'module' => EnsureModuleEnabled::class,
         ]);
+
+        // Tampilan Next.js (/app) memakai controller admin yang sama; jawaban
+        // view/redirect diubah menjadi JSON bila diminta tampilan itu.
+        // Dipasang sebelum EnsureTenantWritable supaya penolakan mode
+        // hanya-baca juga dijawab JSON (423).
+        $middleware->appendToGroup('web', NextFrontendResponses::class);
 
         // Langganan ditangguhkan/berhenti: hanya baca (lihat docs/BILLING.md).
         $middleware->appendToGroup('web', EnsureTenantWritable::class);

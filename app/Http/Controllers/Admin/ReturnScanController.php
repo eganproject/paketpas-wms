@@ -39,9 +39,17 @@ class ReturnScanController extends Controller implements HasMiddleware
 
         $return->load('items.product');
 
+        $progress = $this->scanner->progress($return);
+
+        // progress() memuat ulang baris tanpa barangnya; tampilan Next.js
+        // membaca nama barang dari JSON, jadi dimuat lagi khusus untuknya.
+        if (\App\Http\Middleware\NextFrontendResponses::wantsNext(request())) {
+            $return->load(['items.product', 'foreignItems']);
+        }
+
         return view('admin.returns.scan', [
             'return' => $return,
-            'progress' => $this->scanner->progress($return),
+            'progress' => $progress,
         ]);
     }
 

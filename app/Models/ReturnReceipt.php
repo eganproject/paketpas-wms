@@ -116,6 +116,55 @@ class ReturnReceipt extends Model
         };
     }
 
+    /**
+     * Nilai turunan yang dibaca tampilan Next.js (lihat ViewDataSerializer).
+     *
+     * Tidak pernah memuat relasi: jumlah unit dan penghalang hanya dihitung
+     * dari baris yang sudah dimuat.
+     *
+     * @return array<string, mixed>
+     */
+    public function frontendAttributes(): array
+    {
+        $items = $this->relationLoaded('items');
+        $foreign = $this->relationLoaded('foreignItems');
+
+        $blockers = null;
+
+        if ($items && $foreign) {
+            $blockers = [];
+
+            if ($this->items->isEmpty() && $this->foreignItems->isEmpty()) {
+                $blockers[] = 'Dokumen belum memiliki baris barang.';
+            }
+
+            if ($this->requiresResiScan() && ! $this->isResiVerified()) {
+                $blockers[] = 'Resi retur belum discan dan diverifikasi.';
+            }
+        }
+
+        return [
+            'status_label' => $this->statusLabel(),
+            'status_variant' => $this->statusVariant(),
+            'is_editable' => $this->isEditable(),
+            'is_draft' => $this->isDraft(),
+            'is_pending' => $this->isPending(),
+            'is_rejected' => $this->isRejected(),
+            'is_posted' => $this->isPosted(),
+            'is_marketplace' => $this->isMarketplace(),
+            'is_resi_verified' => $this->isResiVerified(),
+            'requires_resi_scan' => $this->requiresResiScan(),
+            'foreign_status_label' => $this->foreignStatusLabel(),
+            'foreign_status_variant' => $this->foreignStatusVariant(),
+            'total_quantity' => $items ? $this->totalQuantity() : null,
+            'good_quantity' => $items ? $this->goodQuantity() : null,
+            'damaged_quantity' => $items ? $this->damagedQuantity() : null,
+            'missing_quantity' => $items ? $this->missingQuantity() : null,
+            'foreign_quantity' => $foreign ? $this->foreignQuantity() : null,
+            'posting_blockers' => $blockers,
+        ];
+    }
+
     public function foreignQuantity(): int
     {
         return (int) $this->foreignItems->sum('quantity');

@@ -72,6 +72,20 @@ class ChannelReturn extends Model
         return $query->whereIn('link_status', [self::LINK_WAITING, self::LINK_NEEDS_MAPPING]);
     }
 
+    /**
+     * Label dan jumlah barang untuk tampilan Next.js (sama dengan Blade).
+     *
+     * @return array<string, mixed>
+     */
+    public function frontendAttributes(): array
+    {
+        return [
+            'link_label' => self::linkLabels()[$this->link_status] ?? null,
+            'reason_label' => self::reasonLabels()[$this->reason] ?? $this->reason,
+            'item_quantity' => (int) collect($this->items ?? [])->sum('quantity'),
+        ];
+    }
+
     /** @return array<string, string> */
     public static function linkLabels(): array
     {

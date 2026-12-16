@@ -72,4 +72,21 @@ class Tenant extends Model
             ->where('is_active', true)
             ->first();
     }
+
+    /**
+     * Nilai turunan untuk tampilan Next.js. Hash token API tidak pernah
+     * dikirim; yang dikirim hanya penanda sudah ada atau belum.
+     *
+     * @return array<string, mixed>
+     */
+    public function frontendAttributes(): array
+    {
+        $attributes = $this->getAttributes();
+
+        return [
+            'stock_api_token_exists' => array_key_exists('stock_api_token_hash', $attributes)
+                ? filled($attributes['stock_api_token_hash'])
+                : null,
+        ];
+    }
 }

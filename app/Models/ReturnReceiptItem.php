@@ -46,6 +46,16 @@ class ReturnReceiptItem extends Model
         return $this->belongsTo(Product::class);
     }
 
+    /** @return array<string, mixed> Nilai turunan untuk tampilan Next.js. */
+    public function frontendAttributes(): array
+    {
+        return [
+            'missing_quantity' => $this->missingQuantity(),
+            'is_checked' => $this->isChecked(),
+            'condition_summary' => $this->conditionSummary(),
+        ];
+    }
+
     /**
      * Jumlah yang tidak ditemukan saat paket dibuka.
      */

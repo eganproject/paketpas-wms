@@ -39,6 +39,15 @@ class StockAdjustmentItem extends Model
         return $this->belongsTo(Product::class);
     }
 
+    /** @return array<string, mixed> Nilai turunan untuk tampilan Next.js. */
+    public function frontendAttributes(): array
+    {
+        return [
+            'difference' => $this->difference(),
+            'applied_differently' => $this->wasAppliedDifferently(),
+        ];
+    }
+
     /**
      * Selisih menurut dokumen: hasil hitung fisik dikurangi saldo tercatat.
      */

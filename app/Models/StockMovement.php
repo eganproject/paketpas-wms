@@ -74,6 +74,21 @@ class StockMovement extends Model
         return $this->belongsTo(User::class);
     }
 
+    /** @return array<string, mixed> Nilai turunan untuk tampilan Next.js. */
+    public function frontendAttributes(): array
+    {
+        $url = $this->sourceUrl();
+
+        return [
+            'is_incoming' => $this->isIncoming(),
+            'is_damaged' => $this->isDamaged(),
+            'bucket_label' => $this->bucketLabel(),
+            'source_key' => $this->sourceKey(),
+            'source_label' => $this->sourceLabel(),
+            'source_url' => $url ? (parse_url($url, PHP_URL_PATH) ?: null) : null,
+        ];
+    }
+
     public function isIncoming(): bool
     {
         return $this->type === 'in';

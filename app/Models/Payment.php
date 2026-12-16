@@ -49,4 +49,16 @@ class Payment extends Model
     {
         return self::STATUS_LABELS[$this->status] ?? $this->status;
     }
+
+    /**
+     * Nilai turunan untuk tampilan Next.js (lihat ViewDataSerializer).
+     *
+     * @return array<string, mixed>
+     */
+    public function frontendAttributes(): array
+    {
+        return [
+            'status_label' => array_key_exists('status', $this->getAttributes()) ? $this->statusLabel() : null,
+        ];
+    }
 }

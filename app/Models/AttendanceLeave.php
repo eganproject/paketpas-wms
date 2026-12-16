@@ -97,4 +97,23 @@ class AttendanceLeave extends Model
             ? $start->format('j').'–'.$end->translatedFormat('j M Y')
             : $start->translatedFormat('j M').' – '.$end->translatedFormat('j M Y');
     }
+
+    /**
+     * Nilai turunan untuk tampilan Next.js (lihat ViewDataSerializer).
+     *
+     * @return array<string, mixed>
+     */
+    public function frontendAttributes(): array
+    {
+        $attributes = $this->getAttributes();
+        $hasDates = ! empty($attributes['start_date']) && ! empty($attributes['end_date']);
+
+        return [
+            'type_label' => array_key_exists('type', $attributes) ? $this->typeLabel() : null,
+            'variant' => array_key_exists('type', $attributes) ? $this->variant() : null,
+            'days' => $hasDates && array_key_exists('is_half_day', $attributes) ? $this->days() : null,
+            'period_label' => $hasDates ? $this->periodLabel() : null,
+            'has_attachment' => filled($attributes['attachment_path'] ?? null),
+        ];
+    }
 }
