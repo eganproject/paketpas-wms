@@ -358,6 +358,9 @@ class Navigation
                 'label' => 'Admin Platform',
                 'icon' => 'settings',
                 'items' => [
+                    ['label' => 'Ringkasan Pemilik', 'icon' => 'report', 'route' => 'admin.platform.overview',
+                        'match' => 'admin.platform.overview', 'can' => 'platform.tenants',
+                        'keywords' => 'ringkasan pemilik saas mrr pendapatan klien kontrak dashboard platform'],
                     ['label' => 'Klien', 'icon' => 'users', 'route' => 'admin.platform.tenants.index',
                         'match' => 'admin.platform.tenants.*', 'can' => 'platform.tenants',
                         'keywords' => 'tenant klien perusahaan platform'],

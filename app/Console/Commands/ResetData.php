@@ -42,6 +42,8 @@ class ResetData extends Command
         'invoices',
         'invoice_items',
         'payments',
+        // Riwayat tindakan admin platform (profil, kontrak, modul klien).
+        'platform_audit_logs',
         // Toko marketplace yang sudah dihubungkan (token-nya). Listing,
         // pesanan, dan riwayat sinkron ikut dikosongkan lalu ditarik ulang.
         'channel_accounts',

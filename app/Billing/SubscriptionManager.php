@@ -71,6 +71,7 @@ class SubscriptionManager
 
             $reissue = Invoice::query()
                 ->where('subscription_id', $subscription->id)
+                ->where('kind', Invoice::KIND_SUBSCRIPTION)
                 ->where('status', Invoice::OPEN)
                 ->whereDoesntHave('payments', fn ($q) => $q->where('status', \App\Models\Payment::PENDING))
                 ->get();
@@ -107,7 +108,11 @@ class SubscriptionManager
         });
     }
 
-    /** Berhenti sekarang. Invoice terbuka dibatalkan. Data tetap ada (hanya baca). */
+    /**
+     * Berhenti sekarang. Invoice langganan yang terbuka dibatalkan; invoice
+     * sekali bayar (biaya implementasi) tetap terbuka karena pekerjaannya
+     * sudah/sedang dilakukan. Data tetap ada (hanya baca).
+     */
     public function cancelNow(Subscription $subscription, ?User $by = null, string $reason = 'Dihentikan admin platform'): Subscription
     {
         return $this->asTenant($subscription->tenant_id, function () use ($subscription, $by, $reason) {
@@ -116,6 +121,7 @@ class SubscriptionManager
             }
 
             Invoice::query()->where('subscription_id', $subscription->id)->where('status', Invoice::OPEN)
+                ->where('kind', Invoice::KIND_SUBSCRIPTION)
                 ->get()->each(fn (Invoice $invoice) => $this->void($invoice, 'Langganan berhenti'));
 
             $subscription->forceFill(['cancelled_at' => now(), 'cancel_at_period_end' => false])->save();
@@ -161,7 +167,13 @@ class SubscriptionManager
 
                 $invoice->forceFill(['status' => Invoice::PAID, 'paid_at' => now()])->save();
 
+                // Sekali bayar (implementasi): lunas saja, langganan tidak berubah.
+                if ($invoice->isOneTime()) {
+                    return $invoice;
+                }
+
                 $subscription = $invoice->subscription()->firstOrFail();
+                $this->startContract($subscription, $invoice);
 
                 if ($subscription->status !== Subscription::ACTIVE) {
                     $subscription->forceFill([
@@ -178,6 +190,21 @@ class SubscriptionManager
                 return $invoice;
             });
         });
+    }
+
+    /**
+     * Kontrak sewa minimal mulai saat invoice langganan berbayar pertama
+     * lunas, bila admin platform belum mengisinya sendiri. Invoice gratis
+     * (total 0) tidak memulai kontrak.
+     */
+    private function startContract(Subscription $subscription, Invoice $invoice): void
+    {
+        if ($invoice->total <= 0) {
+            return;
+        }
+
+        Tenant::query()->whereKey($subscription->tenant_id)->whereNull('contract_started_on')
+            ->update(['contract_started_on' => $invoice->period_start->toDateString()]);
     }
 
     public function void(Invoice $invoice, string $reason = 'Dibatalkan'): Invoice

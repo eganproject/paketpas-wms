@@ -46,6 +46,14 @@ class BillingController extends Controller implements HasMiddleware
 
         $openInvoice = $invoices->first(fn (Invoice $i) => $i->isOpen());
         $gateway = $gateways->default();
+        // Bisa lebih dari satu: tagihan periode dan tagihan sekali bayar
+        // (biaya implementasi). Semuanya ditampilkan dengan instruksinya.
+        $openInvoices = $invoices->filter(fn (Invoice $i) => $i->isOpen())->sortBy('due_at')->values()
+            ->map(fn (Invoice $i) => [
+                'invoice' => $i,
+                'pending' => $i->payments->firstWhere('status', Payment::PENDING),
+                'instructions' => $gateway->instructions($i),
+            ]);
 
         return view('admin.billing.index', [
             'subscription' => $subscription,
@@ -53,6 +61,7 @@ class BillingController extends Controller implements HasMiddleware
             'usage' => $meter->report($tenantId),
             'invoices' => $invoices,
             'openInvoice' => $openInvoice,
+            'openInvoices' => $openInvoices,
             'pendingPayment' => $openInvoice?->payments->firstWhere('status', Payment::PENDING),
             'instructions' => $openInvoice ? $gateway->instructions($openInvoice) : null,
             'gatewayFields' => $gateway->fields(),

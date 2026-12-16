@@ -37,6 +37,7 @@ use App\Http\Controllers\Admin\PackingListController;
 use App\Http\Controllers\Admin\PermissionController;
 use App\Http\Controllers\Admin\Platform\BillingController as PlatformBillingController;
 use App\Http\Controllers\Admin\Platform\MarketplaceCredentialController as PlatformMarketplaceCredentialController;
+use App\Http\Controllers\Admin\Platform\OverviewController as PlatformOverviewController;
 use App\Http\Controllers\Admin\Platform\PlanController as PlatformPlanController;
 use App\Http\Controllers\Admin\Platform\TenantController as PlatformTenantController;
 use App\Http\Controllers\Admin\ProductController;
@@ -273,7 +274,10 @@ Route::middleware('auth')
         Route::get('mobile-app/{release}/download', [MobileAppReleaseController::class, 'download'])->name('mobile-app.download');
 
         // Khusus admin platform (lintas klien)
+        Route::get('platform/overview', [PlatformOverviewController::class, 'index'])->name('platform.overview');
         Route::get('platform/tenants', [PlatformTenantController::class, 'index'])->name('platform.tenants.index');
+        Route::get('platform/tenants/{tenant}', [PlatformTenantController::class, 'show'])->whereNumber('tenant')->name('platform.tenants.show');
+        Route::put('platform/tenants/{tenant}/profile', [PlatformTenantController::class, 'updateProfile'])->whereNumber('tenant')->name('platform.tenants.profile');
         Route::post('platform/tenants', [PlatformTenantController::class, 'store'])->name('platform.tenants.store');
         Route::put('platform/tenants/{tenant}', [PlatformTenantController::class, 'update'])->name('platform.tenants.update');
         Route::post('platform/tenants/{tenant}/stock-api-token', [PlatformTenantController::class, 'rotateStockApiToken'])->name('platform.tenants.stock-api-token');
@@ -286,6 +290,7 @@ Route::middleware('auth')
         Route::put('platform/billing/{tenant}/plan', [PlatformBillingController::class, 'changePlan'])->name('platform.billing.plan');
         Route::post('platform/billing/{tenant}/cancel', [PlatformBillingController::class, 'cancel'])->name('platform.billing.cancel');
         Route::post('platform/billing/{tenant}/reactivate', [PlatformBillingController::class, 'reactivate'])->name('platform.billing.reactivate');
+        Route::post('platform/billing/{tenant}/one-time-invoice', [PlatformBillingController::class, 'oneTimeInvoice'])->name('platform.billing.one-time-invoice');
         Route::post('platform/billing/payments/{payment}/confirm', [PlatformBillingController::class, 'confirmPayment'])->whereNumber('payment')->name('platform.billing.payments.confirm');
         Route::post('platform/billing/payments/{payment}/reject', [PlatformBillingController::class, 'rejectPayment'])->whereNumber('payment')->name('platform.billing.payments.reject');
         Route::post('platform/billing/invoices/{invoice}/record', [PlatformBillingController::class, 'recordPayment'])->whereNumber('invoice')->name('platform.billing.invoices.record');

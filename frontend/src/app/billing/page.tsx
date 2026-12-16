@@ -7,6 +7,7 @@ import {
   INVOICE_TONE,
   SUBSCRIPTION_TONE,
   UsageMeterRow,
+  invoicePeriodLabel,
   planPrice,
   rupiah,
   type InvoiceData,
@@ -34,6 +35,8 @@ interface BillingIndex {
   usage: UsageRow[];
   invoices: InvoiceData[];
   openInvoice: InvoiceData | null;
+  /** Semua invoice terbuka (periode + sekali bayar), masing-masing dengan instruksinya. */
+  openInvoices?: { invoice: InvoiceData; pending: PaymentData | null; instructions: BillingIndex["instructions"] }[];
   pendingPayment: PaymentData | null;
   instructions: { title: string; lines: string[]; ready: boolean } | null;
   gatewayFields: string[];
@@ -48,11 +51,7 @@ export default function BillingPage() {
     {
       key: "period",
       header: "Periode",
-      cell: (i) => (
-        <span className="text-sm">
-          {formatDate(i.period_start)} s/d {formatDate(i.period_end)}
-        </span>
-      ),
+      cell: (i) => <span className="text-sm">{invoicePeriodLabel(i, formatDate)}</span>,
     },
     { key: "due", header: "Jatuh tempo", cell: (i) => <span className="text-sm">{formatDate(i.due_at)}</span> },
     { key: "total", header: "Total", align: "right", cell: (i) => <span className="text-sm tabular-nums">{rupiah(i.total)}</span> },
@@ -97,9 +96,13 @@ export default function BillingPage() {
                   </CardBody>
                 </Card>
               </div>
-              {data.openInvoice ? (
-                <OpenInvoice invoice={data.openInvoice} pending={data.pendingPayment} instructions={data.instructions} fields={data.gatewayFields} />
-              ) : null}
+              {data.openInvoices
+                ? data.openInvoices.map((open) => (
+                    <OpenInvoice key={open.invoice.id} invoice={open.invoice} pending={open.pending} instructions={open.instructions} fields={data.gatewayFields} />
+                  ))
+                : data.openInvoice ? (
+                    <OpenInvoice invoice={data.openInvoice} pending={data.pendingPayment} instructions={data.instructions} fields={data.gatewayFields} />
+                  ) : null}
             </>
           )}
 
