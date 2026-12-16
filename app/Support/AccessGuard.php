@@ -34,14 +34,43 @@ class AccessGuard
             return [];
         }
 
-        $actor->loadMissing('role.permissions');
-
         $allowed = array_merge(
-            $actor->role?->permissions->pluck('id')->all() ?? [],
+            self::heldPermissionIds($actor),
             $role?->permissions()->pluck('permissions.id')->all() ?? [],
         );
 
         return array_values(array_diff(array_map('intval', $permissionIds), $allowed));
+    }
+
+    /**
+     * Izin tambahan/pencabutan per pengguna yang hendak diubah tetapi izinnya
+     * tidak dimiliki pengubah. Mencabut izin yang tidak ia punya juga
+     * ditolak, supaya ia tidak mengatur hal yang tidak ia kuasai. Pengecualian
+     * yang sudah ada pada target dan tidak diubah tidak dihitung.
+     *
+     * @param  array<int, int|string>  $permissionIds  izin yang ditambah atau dicabut
+     * @param  array<int, int>  $unchanged  izin yang pengecualiannya tidak berubah
+     * @return array<int, int>
+     */
+    public static function unheldOverrides(User $actor, array $permissionIds, array $unchanged = []): array
+    {
+        if ($actor->isSuperAdmin()) {
+            return [];
+        }
+
+        return array_values(array_diff(
+            array_map('intval', $permissionIds),
+            self::heldPermissionIds($actor),
+            array_map('intval', $unchanged),
+        ));
+    }
+
+    /** @return array<int, int> */
+    public static function heldPermissionIds(User $actor): array
+    {
+        $slugs = $actor->effectivePermissionSlugs();
+
+        return \App\Models\Permission::query()->whereIn('slug', $slugs)->pluck('id')->map(fn ($id) => (int) $id)->all();
     }
 
     /**

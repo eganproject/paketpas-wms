@@ -126,7 +126,7 @@ class RoleController extends Controller implements HasMiddleware
         }
 
         return array_values(array_unique(array_merge(
-            $actor->role?->permissions->pluck('id')->all() ?? [],
+            \App\Support\AccessGuard::heldPermissionIds($actor),
             $role?->permissions->pluck('id')->all() ?? [],
         )));
     }

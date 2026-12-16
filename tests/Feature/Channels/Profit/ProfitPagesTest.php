@@ -48,7 +48,7 @@ class ProfitPagesTest extends TestCase
         $this->staff = User::factory()->create(['role_id' => Role::where('slug', 'staff-gudang')->value('id')]);
         // Boleh melihat toko, tetapi tidak boleh melihat HPP.
         $viewer = Role::create(['name' => 'Admin Toko', 'slug' => 'admin-toko', 'is_super_admin' => false]);
-        $viewer->permissions()->sync(Permission::whereIn('slug', ['channels.view'])->pluck('id'));
+        $viewer->permissions()->sync(Permission::whereIn('slug', ['channels.view', 'fields.selling_price'])->pluck('id'));
         $this->viewer = User::factory()->create(['role_id' => $viewer->id]);
 
         $shop = $this->account('SHOP-A', ['name' => 'Toko Alfa']);

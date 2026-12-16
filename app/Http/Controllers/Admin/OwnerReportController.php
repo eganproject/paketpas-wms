@@ -111,8 +111,8 @@ class OwnerReportController extends Controller implements HasMiddleware
             'laba' => $export
                 ->sheet('Laba per Barang', [
                     ['SKU', 'text'], ['Nama Barang', 'text'], ['Unit', 'sum'], ['Omzet (Rp)', 'sum'],
-                    ['Potongan Marketplace (Rp)', 'sum'], ['HPP per Unit (Rp)', 'number'], ['Total HPP (Rp)', 'sum'],
-                    ['Laba Kotor (Rp)', 'sum'], ['Margin %', 'number'],
+                    ['Potongan Marketplace (Rp)', 'sum', 'profit'], ['HPP per Unit (Rp)', 'number', 'cost'], ['Total HPP (Rp)', 'sum', 'cost'],
+                    ['Laba Kotor (Rp)', 'sum', 'profit'], ['Margin %', 'number', 'profit'],
                 ], $data['rows']->map(fn ($r) => [
                     $r->product->sku, $r->product->name, $r->units, $money($r->revenue), $money($r->fee),
                     $r->unit_cost !== null ? $money($r->unit_cost) : null, $r->cost !== null ? $money($r->cost) : null,
@@ -146,9 +146,9 @@ class OwnerReportController extends Controller implements HasMiddleware
                 ->sheet('Alasan', [['Alasan', 'text'], ['Dokumen Retur', 'sum']], $data['reasons']->map(fn ($r) => [$r->reason, (int) $r->receipts])),
             'stok' => $export
                 ->sheet('Umur Stok', [
-                    ['SKU', 'text'], ['Nama Barang', 'text'], ['Stok', 'sum'], ['HPP (Rp)', 'number'], ['Nilai Stok (Rp)', 'sum'],
+                    ['SKU', 'text'], ['Nama Barang', 'text'], ['Stok', 'sum'], ['HPP (Rp)', 'number', 'cost'], ['Nilai Stok (Rp)', 'sum', 'cost'],
                     ['Terakhir Terjual', 'date'], ['Hari Sejak Terjual', 'number'],
-                ], $data['rows']->map(fn ($r) => [$r->product->sku, $r->product->name, $r->stock, $r->cost !== null ? $money($r->cost) : null, $r->value !== null ? $money($r->value) : null, $r->last_out, $r->age])),
+                ], $data['rows']->map(fn ($r) => [$r->product->sku, $r->product->name, $r->stock, $r->cost !== null ? $money($r->cost) : null, $r->stock_value !== null ? $money($r->stock_value) : null, $r->last_out, $r->age])),
             'tim' => $export
                 ->sheet('Per Orang', [
                     ['Nama', 'text'], ['Akun', 'text'], ['Paket Dikemas', 'sum'], ['Unit', 'sum'],

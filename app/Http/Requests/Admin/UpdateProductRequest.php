@@ -49,7 +49,7 @@ class UpdateProductRequest extends FormRequest
             'min_stock' => ['required', 'integer', 'min:0', 'max:1000000'],
             // HPP hanya ditulis oleh yang boleh melihat Ringkasan Bisnis; bagi yang
             // lain kolomnya tidak ada, dan HPP lama tidak boleh ikut terhapus.
-            ...($this->user()?->can('owner-reports.view') ? ['cost' => ['nullable', 'numeric', 'min:0', 'max:9999999999']] : []),
+            ...($this->user()?->can('fields.cost') ? ['cost' => ['nullable', 'numeric', 'min:0', 'max:9999999999']] : []),
             'is_active' => ['boolean'],
             // Foto dari HP biasanya 2–5 MB; batas 4 MB cukup tanpa membebani hosting.
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],

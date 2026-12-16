@@ -57,7 +57,7 @@ class ChannelPricePagesTest extends TestCase
         $this->staffA = User::factory()->create(['role_id' => Role::where('slug', 'staff-gudang')->value('id')]);
         // Pengatur harga: boleh melihat & mengubah harga, tetapi tidak boleh melihat HPP.
         $pricer = Role::create(['name' => 'Pengatur Harga', 'slug' => 'pengatur-harga', 'is_super_admin' => false]);
-        $pricer->permissions()->sync(Permission::whereIn('slug', ['prices.view', 'prices.update'])->pluck('id'));
+        $pricer->permissions()->sync(Permission::whereIn('slug', ['prices.view', 'prices.update', 'fields.selling_price'])->pluck('id'));
         $this->pricerA = User::factory()->create(['role_id' => $pricer->id]);
 
         $this->shopA = $this->account('SHOP-A', ['name' => 'Toko Alfa']);

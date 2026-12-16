@@ -33,7 +33,7 @@ use Tests\TestCase;
  * Next.js (frontend/src/app/channels, frontend/src/app/approvals).
  *
  * Selain bentuk data: token toko tidak pernah ikut JSON, dan HPP/laba
- * hanya terkirim bagi izin prices.view_cost, sama dengan halaman Blade.
+ * hanya terkirim bagi izin fields.cost + fields.profit, sama dengan halaman Blade.
  */
 class ChannelsApprovalsPagesTest extends TestCase
 {
@@ -63,7 +63,7 @@ class ChannelsApprovalsPagesTest extends TestCase
         $this->staff = User::factory()->create(['role_id' => Role::where('slug', 'staff-gudang')->value('id')]);
         $role = Role::create(['name' => 'Admin Toko', 'slug' => 'admin-toko', 'is_super_admin' => false]);
         $role->permissions()->sync(Permission::whereIn('slug', [
-            'channels.view', 'channels.update', 'prices.view', 'prices.update', 'products.update',
+            'channels.view', 'channels.update', 'prices.view', 'prices.update', 'products.update', 'fields.selling_price',
         ])->pluck('id'));
         $this->viewer = User::factory()->create(['role_id' => $role->id]);
 

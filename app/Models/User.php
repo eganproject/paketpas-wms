@@ -107,13 +107,76 @@ class User extends Authenticatable
     }
 
     /**
-     * Determine whether the user's role grants the given permission slug.
+     * Pengecualian izin khusus pengguna ini, di atas izin perannya.
+     * Pivot allowed=true menambah izin, allowed=false mencabutnya.
+     */
+    public function permissionOverrides(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(Permission::class)->withPivot('allowed')->withTimestamps();
+    }
+
+    /**
+     * Izin efektif: izin peran, ditambah izin tambahan pengguna, dikurangi
+     * izin yang dicabut untuknya. Super Admin selalu punya semua izin;
+     * pengecualian tidak berlaku baginya.
      */
     public function hasPermission(string $slug): bool
     {
         $this->loadMissing('role.permissions');
 
+        if ($this->role?->is_super_admin) {
+            return true;
+        }
+
+        $override = $this->overrideFor($slug);
+
+        if ($override !== null) {
+            return $override;
+        }
+
         return (bool) $this->role?->hasPermission($slug);
+    }
+
+    /** true = ditambahkan, false = dicabut, null = ikut peran. */
+    public function overrideFor(string $slug): ?bool
+    {
+        if (! $this->exists) {
+            return null;
+        }
+
+        $this->loadMissing('permissionOverrides');
+        $permission = $this->permissionOverrides->firstWhere('slug', $slug);
+
+        return $permission === null ? null : (bool) $permission->pivot->allowed;
+    }
+
+    /**
+     * Slug izin efektif pengguna ini (tanpa saklar modul paket).
+     *
+     * @return list<string>
+     */
+    public function effectivePermissionSlugs(): array
+    {
+        $this->loadMissing('role.permissions', 'permissionOverrides');
+
+        if ($this->role?->is_super_admin) {
+            return Permission::query()->orderBy('slug')->pluck('slug')->all();
+        }
+
+        $slugs = array_flip($this->role?->permissions->pluck('slug')->all() ?? []);
+
+        foreach ($this->permissionOverrides as $permission) {
+            if ($permission->pivot->allowed) {
+                $slugs[$permission->slug] = true;
+            } else {
+                unset($slugs[$permission->slug]);
+            }
+        }
+
+        $slugs = array_keys($slugs);
+        sort($slugs);
+
+        return $slugs;
     }
 
     /**
