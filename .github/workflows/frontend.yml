@@ -1,0 +1,54 @@
+name: Tampilan admin (Next.js)
+
+# Memeriksa dan membangun tampilan admin baru (folder frontend/) setiap kali
+# kodenya berubah. Hasil build siap pasang diunggah sebagai artefak
+# "paketpas-frontend": unduh, lalu ekstrak di folder proyek di server
+# (lihat DEPLOY.md bagian 17). Server tidak perlu Node.
+on:
+  push:
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/frontend.yml'
+  pull_request:
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/frontend.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+
+      - name: Build dan salin ke storage/frontend + public/frontend-assets
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+
+      - name: Kemas hasil build
+        working-directory: .
+        run: zip -qr paketpas-frontend.zip storage/frontend public/frontend-assets
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paketpas-frontend
+          path: paketpas-frontend.zip
+          retention-days: 30

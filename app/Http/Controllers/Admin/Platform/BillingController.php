@@ -7,6 +7,7 @@ use App\Billing\SubscriptionManager;
 use App\Billing\UsageMeter;
 use App\Http\Controllers\Admin\BillingController as TenantBillingController;
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\NextFrontendResponses;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Plan;
@@ -36,7 +37,7 @@ class BillingController extends Controller implements HasMiddleware
         return [new Middleware('can:platform.billing')];
     }
 
-    public function index(TenantContext $context, UsageMeter $meter): View
+    public function index(Request $request, TenantContext $context, UsageMeter $meter): View
     {
         [$tenants, $pending, $open] = $context->withoutTenancy(fn () => [
             Tenant::query()->orderBy('id')->get(),
@@ -58,7 +59,10 @@ class BillingController extends Controller implements HasMiddleware
             'openInvoices' => $open,
             'plans' => Plan::query()->orderBy('sort_order')->orderBy('id')->get(),
             'tenantNames' => $tenants->pluck('name', 'id'),
-        ]);
+        ] + (NextFrontendResponses::wantsNext($request)
+            // Blade membaca config ini langsung di view.
+            ? ['schedulerEnabled' => (bool) config('billing.scheduler_enabled')]
+            : []));
     }
 
     public function startTrial(Request $request, Tenant $tenant, SubscriptionManager $manager): RedirectResponse

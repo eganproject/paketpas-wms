@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\NextFrontendResponses;
 use App\Models\Inbound;
 use App\Models\Outbound;
 use App\Models\Product;
@@ -73,6 +74,8 @@ class DashboardController extends Controller implements HasMiddleware
         ] + $this->periodActivity($range);
 
         return view('admin.dashboard', [
+            // Hanya tampilan baru: grafik 14 hari terakhir.
+            ...(NextFrontendResponses::wantsNext($request) ? ['trend' => $this->dailyTrend()] : []),
             'stats' => $stats,
             'range' => $range,
             'periodLabel' => $this->periodLabel($range),
@@ -116,6 +119,48 @@ class DashboardController extends Controller implements HasMiddleware
             'inbound_units' => (int) ($units->inbound_units ?? 0),
             'outbound_units' => (int) ($units->outbound_units ?? 0),
         ];
+    }
+
+    /**
+     * Unit masuk, unit terkirim, dan resi diunggah per hari selama 14 hari
+     * terakhir, untuk grafik kecil di tampilan baru. Hitungannya sama dengan
+     * periodActivity, hanya dipecah per hari.
+     *
+     * @return array<int, array{date: string, inbound: int, outbound: int, orders: int}>
+     */
+    protected function dailyTrend(): array
+    {
+        $start = Carbon::today()->subDays(13);
+
+        $units = StockMovement::query()
+            ->where('created_at', '>=', $start)
+            ->where('bucket', StockMovement::BUCKET_GOOD)
+            ->whereIn('reference_type', [Inbound::class, Outbound::class])
+            ->selectRaw('DATE(created_at) as day')
+            ->selectRaw("COALESCE(SUM(CASE WHEN reference_type = ? AND type = 'in' THEN quantity ELSE 0 END), 0) as inbound_units", [Inbound::class])
+            ->selectRaw("COALESCE(SUM(CASE WHEN reference_type = ? THEN (CASE WHEN type = 'out' THEN quantity ELSE -quantity END) ELSE 0 END), 0) as outbound_units", [Outbound::class])
+            ->groupByRaw('DATE(created_at)')
+            ->toBase()
+            ->get()
+            ->keyBy('day');
+
+        $orders = ShipmentOrder::query()
+            ->where('created_at', '>=', $start)
+            ->selectRaw('DATE(created_at) as day, COUNT(*) as total')
+            ->groupByRaw('DATE(created_at)')
+            ->toBase()
+            ->pluck('total', 'day');
+
+        return collect(range(0, 13))->map(function (int $offset) use ($start, $units, $orders) {
+            $day = $start->copy()->addDays($offset)->toDateString();
+
+            return [
+                'date' => $day,
+                'inbound' => (int) ($units[$day]->inbound_units ?? 0),
+                'outbound' => (int) ($units[$day]->outbound_units ?? 0),
+                'orders' => (int) ($orders[$day] ?? 0),
+            ];
+        })->all();
     }
 
     protected function periodLabel(DateRange $range): string

@@ -1,0 +1,48 @@
+{
+ "view": "admin.opnames.station",
+ "data": {
+  "opname": {
+   "id": 1,
+   "code": "OPN-202612-0001",
+   "date": "2026-12-15T17:00:00.000000Z",
+   "scope": "all",
+   "scope_value": null,
+   "note": "Opname contoh",
+   "status": "draft",
+   "submitted_at": null,
+   "submitted_by": null,
+   "approved_at": null,
+   "approved_by": null,
+   "rejected_at": null,
+   "rejected_by": null,
+   "rejection_reason": null,
+   "posted_at": null,
+   "user_id": 1,
+   "created_at": "2026-12-15T18:29:56.000000Z",
+   "updated_at": "2026-12-15T18:29:56.000000Z",
+   "tenant_id": 1,
+   "status_label": "Draft",
+   "status_variant": "neutral",
+   "is_editable": true,
+   "is_draft": true,
+   "is_pending": false,
+   "is_rejected": false,
+   "is_posted": false,
+   "scope_label": "Seluruh gudang"
+  },
+  "progress": {
+   "total": 6,
+   "counted": 1,
+   "mine": 1,
+   "remaining": 5,
+   "percentage": 17,
+   "counters": [
+    {
+     "name": "Super Admin",
+     "counted": 1
+    }
+   ]
+  }
+ },
+ "flash": []
+}

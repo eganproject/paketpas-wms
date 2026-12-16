@@ -31,3 +31,9 @@ yarn-error.log
 /.nova
 /.vscode
 /.zed
+
+# Hasil build tampilan Next.js (frontend/). Dibangun di CI atau server,
+# lihat DEPLOY.md bagian 17.
+/storage/frontend
+/storage/frontend.baru
+/public/frontend-assets

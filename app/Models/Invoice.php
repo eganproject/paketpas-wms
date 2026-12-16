@@ -89,4 +89,19 @@ class Invoice extends Model
     {
         return str_replace(['/', '\\'], '-', $this->number).'.pdf';
     }
+
+    /**
+     * Nilai turunan untuk tampilan Next.js (lihat ViewDataSerializer).
+     *
+     * @return array<string, mixed>
+     */
+    public function frontendAttributes(): array
+    {
+        $hasStatus = array_key_exists('status', $this->getAttributes());
+
+        return [
+            'status_label' => $hasStatus ? $this->statusLabel() : null,
+            'is_open' => $hasStatus ? $this->isOpen() : null,
+        ];
+    }
 }

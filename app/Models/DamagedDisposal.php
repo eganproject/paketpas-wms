@@ -258,6 +258,54 @@ class DamagedDisposal extends Model
         });
     }
 
+    /**
+     * Nilai turunan yang dibaca tampilan Next.js (lihat ViewDataSerializer).
+     *
+     * Tidak pernah memuat relasi: jumlah unit hanya dihitung dari baris yang
+     * sudah dimuat atau dari hasil withSum.
+     *
+     * @return array<string, mixed>
+     */
+    public function frontendAttributes(): array
+    {
+        $items = $this->relationLoaded('items');
+        $sum = fn (string $key) => array_key_exists($key, $this->attributes) ? (int) $this->attributes[$key] : null;
+
+        $sent = $items ? $this->totalQuantity() : $sum('items_sum_quantity');
+        $replaced = $items ? $this->replacedQuantity() : $sum('items_sum_replaced_quantity');
+        $rejected = $items ? $this->rejectedQuantity() : $sum('items_sum_rejected_quantity');
+        $cancelled = $items ? (int) $this->items->sum('cancelled_quantity') : $sum('items_sum_cancelled_quantity');
+
+        return [
+            'status_label' => $this->statusLabel(),
+            'status_variant' => $this->statusVariant(),
+            'is_editable' => $this->isEditable(),
+            'is_draft' => $this->isDraft(),
+            'is_pending' => $this->isPending(),
+            'is_rejected' => $this->isRejected(),
+            'is_posted' => $this->isPosted(),
+            'bucket_label' => $this->bucketLabel(),
+            'is_from_damaged' => $this->isFromDamaged(),
+            'action_label' => $this->actionLabel(),
+            'leaves_the_warehouse' => $this->leavesTheWarehouse(),
+            'posted_summary' => $this->postedSummary(),
+            'tracks_supplier_return' => $this->tracksSupplierReturn(),
+            'return_status_label' => $this->return_status ? $this->returnStatusLabel() : null,
+            'return_status_variant' => $this->returnStatusVariant(),
+            'is_return_unsent' => $this->isReturnUnsent(),
+            'is_return_sent' => $this->isReturnSent(),
+            'is_return_done' => $this->isReturnDone(),
+            'is_return_cancelled' => $this->isReturnCancelled(),
+            'is_return_closed' => $this->isReturnClosed(),
+            'days_with_supplier' => $this->daysWithSupplier(),
+            'total_quantity' => $sent,
+            'replaced_quantity' => $replaced,
+            'rejected_quantity' => $rejected,
+            'outstanding_quantity' => $sent === null ? null : max(0, $sent - (int) $replaced - (int) $rejected - (int) $cancelled),
+            'posting_blockers' => $items ? $this->postingBlockers() : null,
+        ];
+    }
+
     public function isDraft(): bool
     {
         return $this->status === self::STATUS_DRAFT;

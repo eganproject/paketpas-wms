@@ -131,6 +131,36 @@ class Product extends Model
         });
     }
 
+    /**
+     * Nilai turunan untuk tampilan Next.js (lihat ViewDataSerializer).
+     *
+     * Hanya dihitung dari data yang sudah dimuat: tidak pernah memicu kueri
+     * tambahan per baris. Nilai yang butuh relasi yang tidak dimuat menjadi
+     * null, bukan dimuat diam-diam.
+     *
+     * @return array<string, mixed>
+     */
+    public function frontendAttributes(): array
+    {
+        $isBundle = $this->isBundle();
+        $availabilityKnown = ! $isBundle
+            || ! $this->is_active
+            || array_key_exists('bundle_availability', $this->attributes)
+            || $this->relationLoaded('bundleComponents');
+        $imageKnown = filled($this->image_path)
+            || ! ($this->attributes['product_group_id'] ?? null)
+            || $this->relationLoaded('group');
+
+        return [
+            'is_bundle' => $isBundle,
+            'is_variant' => $this->isVariant(),
+            'variant_label' => $this->variantLabel(),
+            'image_url' => $imageKnown ? $this->image_url : null,
+            'available_stock' => $availabilityKnown ? $this->availableStock() : null,
+            'stock_status' => $availabilityKnown ? $this->stockStatus() : null,
+        ];
+    }
+
     public function movements(): HasMany
     {
         return $this->hasMany(StockMovement::class)->latest('id');

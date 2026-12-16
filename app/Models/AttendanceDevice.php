@@ -35,4 +35,16 @@ class AttendanceDevice extends Model
         return $this->last_seen_at !== null
             && $this->last_seen_at->greaterThan(now()->subMinutes(self::ONLINE_WINDOW_MINUTES));
     }
+
+    /**
+     * Nilai turunan untuk tampilan Next.js (lihat ViewDataSerializer).
+     *
+     * @return array<string, mixed>
+     */
+    public function frontendAttributes(): array
+    {
+        return [
+            'is_online' => array_key_exists('last_seen_at', $this->getAttributes()) ? $this->isOnline() : null,
+        ];
+    }
 }

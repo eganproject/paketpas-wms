@@ -32,7 +32,8 @@ class ChannelAccount extends Model
         'stock_allocation_mode', 'stock_allocation_value',
     ];
 
-    protected $hidden = ['credentials'];
+    /** settings berisi pengenal teknis driver (open_id, shop_cipher), tidak untuk tampilan. */
+    protected $hidden = ['credentials', 'settings'];
 
     protected $attributes = [
         'environment' => 'live',
@@ -132,6 +133,51 @@ class ChannelAccount extends Model
     public function isThrottled(): bool
     {
         return $this->throttled_until !== null && $this->throttled_until->isFuture();
+    }
+
+    /**
+     * Label untuk tampilan Next.js (sama dengan halaman Blade). Kolom yang
+     * tidak ikut di-select (get(['id', 'name', ...])) dilewati.
+     *
+     * @return array<string, mixed>
+     */
+    public function frontendAttributes(): array
+    {
+        $has = fn (string $key) => array_key_exists($key, $this->attributes);
+        $out = [];
+
+        if ($has('channel')) {
+            $out['marketplace'] = \App\Http\Controllers\Admin\OrderController::marketplaceKey($this->channel);
+            $out['channel_label'] = match ($this->channel) {
+                'shopee' => 'Shopee',
+                'tiktok_shop' => 'TikTok Shop',
+                default => ucfirst((string) $this->channel),
+            };
+        }
+
+        if ($has('environment')) {
+            $out['environment_label'] = \App\Support\ChannelLabels::environment($this->environment);
+        }
+
+        if ($has('is_active') && $has('status')) {
+            [$out['status_label'], $out['status_tone']] = match (true) {
+                ! $this->is_active => ['Nonaktif', 'neutral'],
+                $this->status === self::STATUS_EXPIRED => ['Perlu dihubungkan ulang', 'danger'],
+                $this->status === self::STATUS_DISCONNECTED => ['Terputus', 'danger'],
+                $has('throttled_until') && $this->isThrottled() => ['Istirahat sementara', 'warning'],
+                default => ['Terhubung', 'success'],
+            };
+        }
+
+        if ($has('throttled_until')) {
+            $out['is_throttled'] = $this->isThrottled();
+        }
+
+        if ($has('stock_allocation_mode')) {
+            $out['allocation_label'] = ChannelStockAllocation::describe($this->stock_allocation_mode, $has('stock_allocation_value') ? $this->stock_allocation_value : null);
+        }
+
+        return $out;
     }
 
     public function webhookAlive(): bool

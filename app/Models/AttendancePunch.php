@@ -55,4 +55,20 @@ class AttendancePunch extends Model
     {
         return $this->source === self::SOURCE_PHONE ? 'HP' : 'Mesin';
     }
+
+    /**
+     * Nilai turunan untuk tampilan Next.js. Foto selfie tetap lewat alamat
+     * admin yang dilindungi; yang dikirim hanya penanda ada/tidaknya.
+     *
+     * @return array<string, mixed>
+     */
+    public function frontendAttributes(): array
+    {
+        $attributes = $this->getAttributes();
+
+        return [
+            'source_label' => array_key_exists('source', $attributes) ? $this->sourceLabel() : null,
+            'has_selfie' => filled($attributes['selfie_path'] ?? null),
+        ];
+    }
 }

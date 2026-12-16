@@ -1,0 +1,120 @@
+"use client";
+
+import Link from "next/link";
+import { Icons } from "@/components/icons";
+import { BackLink, useAdminRedirect, useDocumentPage } from "@/components/adjustments/shared";
+import { Button } from "@/components/ui/button";
+import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { ErrorState, PageSkeleton } from "@/components/ui/feedback";
+import { Field } from "@/components/ui/field";
+import { Input, Select, Textarea } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
+import { useAdminAction } from "@/hooks/use-admin-action";
+import { useForm } from "@/hooks/use-form";
+import { todayIso } from "@/lib/format";
+
+interface CreateData {
+  code: string;
+  categories: string[];
+  locations: string[];
+}
+
+const SCOPES = [
+  { value: "all", label: "Seluruh gudang" },
+  { value: "category", label: "Satu kategori" },
+  { value: "location", label: "Satu lokasi rak" },
+];
+
+function OpnameCreateForm({ data }: { data: CreateData }) {
+  const go = useAdminRedirect();
+  const form = useForm({ date: todayIso(), scope: "all", scope_value: "", note: "" });
+  const action = useAdminAction({ followRedirect: false, onSuccess: (r) => go(r.redirect), onError: (e) => form.setErrors(e.errors ?? {}) });
+
+  const submit = () => {
+    form.setErrors({});
+    action.mutate({
+      method: "POST",
+      path: "/admin/opnames",
+      body: { date: form.values.date, scope: form.values.scope, scope_value: form.values.scope === "all" ? null : form.values.scope_value || null, note: form.values.note || null },
+    });
+  };
+
+  const options = form.values.scope === "category" ? data.categories : data.locations;
+
+  return (
+    <form
+      className="mx-auto max-w-3xl space-y-5"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+    >
+      <Card>
+        <CardHeader title="Cakupan Hitung" description="Barang yang akan masuk ke daftar hitung sesi ini." />
+        <CardBody className="space-y-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field label="Tanggal opname" required error={form.error("date")}>
+              <Input type="date" value={form.values.date} onChange={(e) => form.set("date", e.target.value)} />
+            </Field>
+            <Field label="Cakupan" error={form.error("scope")}>
+              <Select
+                value={form.values.scope}
+                onChange={(e) => {
+                  form.set("scope", e.target.value);
+                  form.set("scope_value", "");
+                }}
+                options={SCOPES}
+              />
+            </Field>
+          </div>
+          {form.values.scope !== "all" ? (
+            <Field label={form.values.scope === "category" ? "Kategori" : "Lokasi rak"} error={form.error("scope_value")}>
+              <Select
+                value={form.values.scope_value}
+                onChange={(e) => form.set("scope_value", e.target.value)}
+                placeholder={form.values.scope === "category" ? "Pilih kategori…" : "Pilih lokasi…"}
+                options={options.map((v) => ({ value: v, label: v }))}
+              />
+            </Field>
+          ) : form.error("scope_value") ? (
+            <p role="alert" className="text-xs font-medium text-red-600">
+              {form.error("scope_value")}
+            </p>
+          ) : null}
+          <Field label="Catatan (opsional)" error={form.error("note")}>
+            <Textarea rows={2} value={form.values.note} placeholder="Misal: opname rutin akhir bulan, tim gudang shift pagi." onChange={(e) => form.set("note", e.target.value)} />
+          </Field>
+          <p className="flex items-start gap-2 rounded-xl bg-stone-50 px-4 py-3 text-xs leading-relaxed text-stone-500">
+            <Icons.info className="mt-px size-4 shrink-0 text-stone-400" aria-hidden="true" />
+            <span>
+              Saldo tercatat tiap barang ikut dipotret saat sesi dibuka, jadi selisihnya tetap terbaca meski stok berubah di tengah penghitungan. Stok baru bergerak setelah hasilnya disetujui.
+            </span>
+          </p>
+        </CardBody>
+      </Card>
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
+        <Button asChild variant="ghost">
+          <Link href="/opnames">Batal</Link>
+        </Button>
+        <Button type="submit" loading={action.isPending}>
+          <Icons.check /> Buka Sesi &amp; Mulai Hitung
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+export default function CreateOpnamePage() {
+  const { data, error, refetch } = useDocumentPage<CreateData>("/admin/opnames/create");
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        back={<BackLink href="/opnames" label="Stok Opname" />}
+        title="Buka Sesi Opname"
+        summary={data ? `Nomor sesi ${data.code}, isinya dipotret saat sesi dibuka.` : "Isinya dipotret saat sesi dibuka."}
+      />
+      {error ? <ErrorState error={error} onRetry={() => refetch()} /> : data ? <OpnameCreateForm data={data} /> : <PageSkeleton />}
+    </div>
+  );
+}

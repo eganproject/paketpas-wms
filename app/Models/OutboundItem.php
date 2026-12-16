@@ -42,6 +42,17 @@ class OutboundItem extends Model
         return $this->scanned_quantity >= $this->quantity;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
+    public function frontendAttributes(): array
+    {
+        return [
+            'is_fully_scanned' => $this->isFullyScanned(),
+            'remaining_to_scan' => $this->remainingToScan(),
+        ];
+    }
+
     public function remainingToScan(): int
     {
         return max(0, $this->quantity - $this->scanned_quantity);

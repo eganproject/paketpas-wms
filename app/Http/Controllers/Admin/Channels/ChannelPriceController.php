@@ -8,6 +8,7 @@ use App\Channels\Pricing\ChannelPriceCalculator;
 use App\Channels\Pricing\PriceBook;
 use App\Channels\Pricing\PriceQuote;
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\NextFrontendResponses;
 use App\Jobs\Channels\PushChannelPrices;
 use App\Models\ChannelAccount;
 use App\Models\ChannelListing;
@@ -125,7 +126,11 @@ class ChannelPriceController extends Controller implements HasMiddleware
 
         return view('admin.channels.prices', array_merge($data, [
             'products' => $products,
-            'quotes' => $quotes,
+            // Tampilan Next.js: PriceQuote membawa HPP dan batas bawah, jadi
+            // dikirim versi yang sudah disaring (sama dengan kolom Blade).
+            'quotes' => NextFrontendResponses::wantsNext($request)
+                ? $this->quotesForNext($quotes, $listingsByProduct, $data['canViewCost'])
+                : $quotes,
             'overrides' => ChannelPriceOverride::query()
                 ->where('channel_account_id', $account->id)
                 ->whereIn('product_id', $products->getCollection()->modelKeys())
@@ -246,6 +251,92 @@ class ChannelPriceController extends Controller implements HasMiddleware
         return back()->with('success', $account->price_push_enabled
             ? "Kirim harga ke {$account->name} dinyalakan."
             : "Kirim harga ke {$account->name} dimatikan.");
+    }
+
+    /**
+     * Untuk tampilan Next.js view Blade tetap dirender (jembatan JSON membaca
+     * datanya sesudahnya), jadi Blade tetap mendapat PriceQuote lewat
+     * ArrayAccess, sedangkan JSON hanya berisi versi yang sudah disaring.
+     *
+     * @param  array<int, PriceQuote>  $quotes
+     */
+    private function quotesForNext(array $quotes, \Illuminate\Support\Collection $listingsByProduct, bool $canViewCost): \ArrayAccess&\JsonSerializable
+    {
+        $visible = $this->visibleQuotes($quotes, $listingsByProduct, $canViewCost);
+
+        return new class($quotes, $visible) implements \ArrayAccess, \JsonSerializable
+        {
+            /**
+             * @param  array<int, PriceQuote>  $quotes
+             * @param  array<int, array<string, mixed>>  $visible
+             */
+            public function __construct(private readonly array $quotes, private readonly array $visible) {}
+
+            public function offsetExists(mixed $offset): bool
+            {
+                return isset($this->quotes[$offset]);
+            }
+
+            public function offsetGet(mixed $offset): mixed
+            {
+                return $this->quotes[$offset];
+            }
+
+            public function offsetSet(mixed $offset, mixed $value): void
+            {
+                throw new \LogicException('Harga hanya untuk dibaca.');
+            }
+
+            public function offsetUnset(mixed $offset): void
+            {
+                throw new \LogicException('Harga hanya untuk dibaca.');
+            }
+
+            public function jsonSerialize(): array
+            {
+                return $this->visible;
+            }
+        };
+    }
+
+    /**
+     * Harga per SKU untuk tampilan Next.js: status, sumber harga, dan apakah
+     * akan dikirim. HPP dan batas bawah hanya untuk prices.view_cost.
+     *
+     * @param  array<int, PriceQuote>  $quotes
+     * @return array<int, array<string, mixed>>
+     */
+    private function visibleQuotes(array $quotes, \Illuminate\Support\Collection $listingsByProduct, bool $canViewCost): array
+    {
+        $out = [];
+
+        foreach ($quotes as $productId => $quote) {
+            $listings = $listingsByProduct[$productId] ?? collect();
+            $row = [
+                'status' => $quote->status,
+                'price' => $quote->price,
+                'source_label' => match (true) {
+                    $quote->source === PriceQuote::SOURCE_OVERRIDE => 'harga tetap',
+                    $quote->ruleScope === 'default' => 'aturan bawaan',
+                    str_starts_with((string) $quote->ruleScope, 'channel:') => 'aturan channel',
+                    str_starts_with((string) $quote->ruleScope, 'account:') => 'aturan toko',
+                    default => 'harga dasar',
+                },
+                'message' => $quote->message(),
+                'sendable' => $quote->sendable(),
+                'pending' => $quote->sendable()
+                    && $listings->contains(fn (ChannelListing $l) => PushChannelPrices::changed($l->price_pushed, $quote->price)),
+            ];
+
+            if ($canViewCost) {
+                $row['cost'] = $quote->cost;
+                $row['floor'] = $quote->floor;
+            }
+
+            $out[$productId] = $row;
+        }
+
+        return $out;
     }
 
     /** Tingkat channel harus channel yang terdaftar; tingkat toko harus toko milik tenant ini. */

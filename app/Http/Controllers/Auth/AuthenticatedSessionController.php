@@ -49,7 +49,7 @@ class AuthenticatedSessionController extends Controller
 
         $user->forceFill(['last_login_at' => now()])->save();
 
-        return redirect()->intended(route('admin.dashboard', absolute: false));
+        return redirect()->intended(\App\Http\Controllers\Frontend\AppShellController::home());
     }
 
     /**
