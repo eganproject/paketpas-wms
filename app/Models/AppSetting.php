@@ -49,15 +49,46 @@ class AppSetting extends Model
 
     public static function get(string $key): ?string
     {
-        return Cache::remember(TenantContext::current()->cacheKey('app-setting.'.$key), now()->addMinutes(10), function () use ($key) {
-            return static::query()->whereKey($key)->value('value') ?? (self::DEFAULTS[$key] ?? null);
-        });
+        $all = static::allForTenant();
+
+        return array_key_exists($key, $all) ? $all[$key] : (self::DEFAULTS[$key] ?? null);
+    }
+
+    /**
+     * Semua setelan tersimpan milik klien aktif dalam satu query, disimpan di
+     * cache sebagai satu peta. Dulu tiap kunci dibaca terpisah dan kunci yang
+     * belum pernah disimpan (null) tidak pernah masuk cache, sehingga satu
+     * permintaan sesi menjalankan ~190 query hanya untuk setelan.
+     *
+     * @return array<string, string|null>
+     */
+    public static function allForTenant(): array
+    {
+        return Cache::memo()->remember(static::cacheKey(), now()->addMinutes(10), fn () => static::query()->pluck('value', 'key')->all());
     }
 
     public static function put(string $key, ?string $value): void
     {
         static::query()->updateOrCreate(['key' => $key], ['value' => $value]);
-        Cache::forget(TenantContext::current()->cacheKey('app-setting.'.$key));
+        static::forgetCache();
+    }
+
+    public static function forgetCache(): void
+    {
+        Cache::memo()->forget(static::cacheKey());
+    }
+
+    protected static function cacheKey(): string
+    {
+        return TenantContext::current()->cacheKey('app-settings');
+    }
+
+    protected static function booted(): void
+    {
+        // Setelan yang ditulis langsung lewat model (bukan put()) tetap
+        // membuat cache basi hilang.
+        static::saved(fn () => static::forgetCache());
+        static::deleted(fn () => static::forgetCache());
     }
 
     public static function normalShipDays(): int

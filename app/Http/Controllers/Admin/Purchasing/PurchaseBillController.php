@@ -34,7 +34,7 @@ class PurchaseBillController extends Controller implements HasMiddleware
         $status = $request->input('status');
 
         $bills = PurchaseBill::query()
-            ->with('supplier:id,code,name', 'order:id,code')
+            ->with('supplier:id,code,name', 'order:id,code,status')
             ->search($request->string('search')->trim()->value())
             ->when($status === 'open', fn ($query) => $query->whereIn('status', [PurchaseBill::STATUS_UNPAID, PurchaseBill::STATUS_PARTIAL]))
             ->when($status === 'overdue', fn ($query) => $query->whereIn('status', [PurchaseBill::STATUS_UNPAID, PurchaseBill::STATUS_PARTIAL])
@@ -68,7 +68,7 @@ class PurchaseBillController extends Controller implements HasMiddleware
 
     public function show(PurchaseBill $purchaseBill): View
     {
-        $purchaseBill->load(['supplier', 'order:id,code', 'items', 'payments.user:id,name', 'user:id,name']);
+        $purchaseBill->load(['supplier', 'order:id,code,status', 'items', 'payments.user:id,name', 'user:id,name']);
 
         return view('admin.purchase-bills.show', [
             'bill' => $purchaseBill,
