@@ -52,7 +52,7 @@ class NavigationTest extends TestCase
         // Halaman yang sudah menjadi tab tidak punya menu sendiri, dan Pre Order
         // serta Import Resi sudah tidak ada sama sekali.
         foreach (['Packing List', 'Import Resi', 'QC Kemas', 'Serah Terima Paket', 'Lama PO', 'Pre Order', 'Stok Opname',
-            'Barang Rusak', 'Mutasi Stok', 'Kebutuhan Restock', 'Resi per Ekspedisi', 'Hak Akses',
+            'Stok Karantina', 'Mutasi Stok', 'Kebutuhan Restock', 'Resi per Ekspedisi', 'Hak Akses',
             'Jam Kerja', 'Rekap', 'Penjualan Manual'] as $entry) {
             $this->assertNotContains($entry, $menu);
         }

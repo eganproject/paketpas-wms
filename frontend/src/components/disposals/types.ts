@@ -22,6 +22,13 @@ export interface DisposalItem {
   product?: DisposalProduct | null;
 }
 
+export interface DisposalOutput {
+  id: number;
+  product_id: number;
+  quantity: number;
+  product?: DisposalProduct | null;
+}
+
 export interface Replacement {
   id: number;
   date: string;
@@ -61,6 +68,9 @@ export interface Disposal extends ApprovalDoc {
   rejected_quantity: number | null;
   outstanding_quantity: number | null;
   posting_blockers?: string[] | null;
+  is_rework?: boolean;
+  output_quantity?: number | null;
+  outputs?: DisposalOutput[];
   items_count?: number;
   items_sum_quantity?: number | string | null;
   user?: PersonRef | null;
@@ -74,7 +84,8 @@ export const DISPOSAL_ACTIONS: Record<string, string> = {
   dibuang: "Dibuang / dimusnahkan",
   dikembalikan: "Dikembalikan ke pemasok",
   diperbaiki: "Diperbaiki jadi layak jual",
-  ditandai_rusak: "Dipindahkan ke stok rusak",
+  dirakit_ulang: "Dirakit ulang jadi barang bagus",
+  ditandai_rusak: "Dipindahkan ke stok karantina",
 };
 
 export const RETURN_STATUSES: Record<string, string> = {
@@ -87,11 +98,12 @@ export const RETURN_STATUSES: Record<string, string> = {
 /** Tindakan yang masuk akal bagi saldo asal (DamagedDisposal::actionsFor). */
 export function actionsFor(bucket: string) {
   const shared = ["dibuang", "dikembalikan"];
-  return (bucket === "good" ? [...shared, "ditandai_rusak"] : [...shared, "diperbaiki"]).map((value) => ({ value, label: DISPOSAL_ACTIONS[value] }));
+  return (bucket === "good" ? [...shared, "ditandai_rusak"] : [...shared, "diperbaiki", "dirakit_ulang"]).map((value) => ({ value, label: DISPOSAL_ACTIONS[value] }));
 }
 
 export function actionDescription(action: string) {
-  if (action === "diperbaiki") return "Unitnya pindah ke saldo layak jual, tetap di gudang.";
-  if (action === "ditandai_rusak") return "Unitnya pindah ke saldo rusak, tetap di gudang.";
+  if (action === "diperbaiki") return "Unit yang sama pindah ke stok layak jual, tetap di gudang.";
+  if (action === "dirakit_ulang") return "Beberapa unit (boleh beda SKU) digabung jadi barang bagus, SKU sama atau SKU lain. Bahannya habis, hasilnya masuk stok layak jual.";
+  if (action === "ditandai_rusak") return "Unitnya pindah ke stok karantina, tetap di gudang.";
   return "Unitnya keluar dari gudang untuk selamanya.";
 }

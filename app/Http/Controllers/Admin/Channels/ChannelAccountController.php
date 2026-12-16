@@ -53,6 +53,8 @@ class ChannelAccountController extends Controller implements HasMiddleware
             'accounts' => $accounts,
             'lastRuns' => $lastRuns,
             'syncEnabled' => (bool) config('channels.sync_enabled'),
+            'warehouses' => \App\Models\Warehouse::options(),
+            'multiWarehouse' => \App\Models\Warehouse::moduleEnabled(),
             // Galat menghubungkan toko (lihat RedirectsConnectErrors), tampil sebagai kotak tetap.
             'connectError' => session('channel_error') ?? session(NextFrontendResponses::CARRIED_FLASH.'.channel_error'),
             'missingCredentials' => [
@@ -74,7 +76,9 @@ class ChannelAccountController extends Controller implements HasMiddleware
             'order_sync_enabled' => ['required', 'boolean'],
             'stock_push_enabled' => ['required', 'boolean'],
             'confirm_single_writer' => ['nullable', 'boolean'],
-        ]);
+            // Sumber stok yang dikirim: kosong = jumlah semua gudang.
+            'stock_warehouse_id' => ['sometimes', ...\App\Models\Warehouse::rule()],
+        ], [], ['stock_warehouse_id' => 'sumber stok']);
 
         $turningOnStock = $data['stock_push_enabled'] && ! $account->stock_push_enabled;
 
@@ -96,12 +100,23 @@ class ChannelAccountController extends Controller implements HasMiddleware
             'stock_push_enabled' => $data['stock_push_enabled'],
         ]);
 
+        if (array_key_exists('stock_warehouse_id', $data)) {
+            $account->stock_warehouse_id = $data['stock_warehouse_id'] ?: null;
+        }
+
+        $sourceChanged = $account->isDirty('stock_warehouse_id');
+
         if ($turningOnStock) {
             // Kiriman pertama setelah dinyalakan selalu rekonsiliasi penuh.
             $account->forceFill(['last_full_stock_push_at' => null]);
         }
 
         $account->save();
+
+        // Sumber stok berubah: semua toko dihitung ulang (jatah dibagi per sumber).
+        if ($sourceChanged) {
+            app(\App\Channels\StockAllocator::class)->repushAll();
+        }
 
         $mapped = ChannelListing::query()->where('channel_account_id', $account->id)->live()->mapped()->count();
         $message = "Pengaturan toko {$account->name} disimpan.";

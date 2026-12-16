@@ -34,12 +34,15 @@ class Carton extends Model
 
     public const EVENT_RESEALED = 'resealed';
 
+    public const EVENT_TRANSFERRED = 'transferred';
+
     /** Awalan kode koli, contoh KL-2612-000001. */
     public const CODE_PREFIX = 'KL-';
 
     protected $fillable = [
         'code',
         'product_id',
+        'warehouse_id',
         'quantity',
         'inbound_id',
         'inbound_item_id',
@@ -64,6 +67,11 @@ class Carton extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    public function warehouse(): BelongsTo
+    {
+        return $this->belongsTo(Warehouse::class);
     }
 
     public function inbound(): BelongsTo
@@ -197,6 +205,7 @@ class Carton extends Model
                 $carton = self::create([
                     'code' => $prefix.str_pad((string) $next++, 6, '0', STR_PAD_LEFT),
                     'product_id' => $item->product_id,
+                    'warehouse_id' => $inbound->warehouseId(),
                     'quantity' => $item->units_per_carton,
                     'inbound_id' => $inbound->id,
                     'inbound_item_id' => $item->id,

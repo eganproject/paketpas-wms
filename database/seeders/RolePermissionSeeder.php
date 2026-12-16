@@ -60,6 +60,15 @@ class RolePermissionSeeder extends Seeder
             'adjustments.post' => 'Mengajukan penyesuaian stok',
             'adjustments.approve' => 'Menyetujui penyesuaian stok',
         ],
+        'Gudang' => [
+            'warehouses.view' => 'Melihat daftar gudang & stok per gudang',
+            'warehouses.manage' => 'Menambah & mengubah gudang',
+        ],
+        'Pindah Stok' => [
+            'transfers.view' => 'Melihat pindah stok antar gudang',
+            'transfers.create' => 'Membuat & mengubah draf pindah stok',
+            'transfers.post' => 'Memproses pindah stok (stok berpindah gudang)',
+        ],
         'Pemasok' => [
             'suppliers.view' => 'Melihat daftar pemasok',
             'suppliers.create' => 'Menambah pemasok',
@@ -268,6 +277,7 @@ class RolePermissionSeeder extends Seeder
                 'adjustments.view', 'adjustments.create', 'adjustments.update', 'adjustments.post',
                 'opnames.view', 'opnames.create', 'opnames.update', 'opnames.post', 'opnames.export',
                 'disposals.view', 'disposals.create', 'disposals.post',
+                'warehouses.view', 'transfers.view', 'transfers.create', 'transfers.post',
             ])->pluck('id'),
         );
 

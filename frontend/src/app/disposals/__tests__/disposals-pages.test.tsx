@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import DisposalsPage from "../page";
 import DisposalDetailPage from "../detail/page";
+import CreateDisposalPage from "../create/page";
 import riwayat from "./fixtures/dis-riwayat.json";
 import show from "./fixtures/dis-show.json";
 import { currentLocation } from "@/test/navigation";
@@ -17,8 +18,9 @@ const saldo = {
     tab: "saldo",
     disposals: null,
     overdueIds: [],
-    damaged: { data: [{ id: 7, sku: "SKU-007", name: "Kaos Rusak", unit: "pcs", category: "Kaos", stock: 4, damaged_stock: 2 }], meta: meta(1) },
-    summary: { ...riwayat.data.summary, units: 2, skus: 1 },
+    quarantineAlertDays: 30,
+    damaged: { data: [{ id: 7, sku: "SKU-007", name: "Kaos Rusak", unit: "pcs", category: "Kaos", stock: 4, damaged_stock: 2, quarantine_days: 41, quarantined_since: "2026-11-05T10:00:00+07:00" }], meta: meta(1) },
+    summary: { ...riwayat.data.summary, units: 2, skus: 1, aged: 1 },
   },
 };
 
@@ -40,20 +42,62 @@ const pemasok = {
 };
 
 describe("halaman Barang Rusak", () => {
-  it("tab saldo menampilkan stok rusak dan tombol tangani", async () => {
-    mockApi({ "/admin/disposals": saldo });
+  it("tab karantina menampilkan lama ditahan dan tombol cepat per barang", async () => {
+    const { calls } = mockApi({ "/admin/disposals": saldo });
+    const user = userEvent.setup();
     renderPage(<DisposalsPage />, { url: "/disposals" });
     expect((await screen.findAllByText("Kaos Rusak")).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole("link", { name: "Tangani" })[0]).toHaveAttribute("href", expect.stringContaining("/disposals/create?product=7"));
-    expect(screen.getByText("Unit Rusak")).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "Rakit ulang" })[0]).toHaveAttribute("href", expect.stringContaining("/disposals/create?product=7&action=dirakit_ulang"));
+    expect(screen.getAllByRole("link", { name: "Buang" })[0]).toHaveAttribute("href", expect.stringContaining("action=dibuang"));
+    expect(screen.getAllByRole("link", { name: "Retur pemasok" })[0]).toHaveAttribute("href", expect.stringContaining("action=dikembalikan"));
+    expect(screen.getByText("Unit di Karantina")).toBeInTheDocument();
+    expect(screen.getAllByText("41 hari").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Perlu diputuskan").length).toBeGreaterThan(0);
+
+    await user.click(screen.getByRole("radio", { name: /Lebih dari 30 hari/ }));
+    await waitFor(() => expect(calls.some((c) => c.path === "/admin/disposals" && c.search.get("umur") === "lama")).toBe(true));
   });
 
-  it("tanpa izin membuat, tombol tangani tidak muncul", async () => {
+  it("tanpa izin membuat, tombol cepat tidak muncul", async () => {
     mockApi({ "/admin/disposals": saldo }, makeSession({}, ["disposals.view"]));
     renderPage(<DisposalsPage />, { url: "/disposals" });
     await screen.findAllByText("Kaos Rusak");
-    expect(screen.queryByRole("link", { name: "Tangani" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /Tangani Barang Rusak/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Rakit ulang" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Tangani Barang Karantina/ })).not.toBeInTheDocument();
+  });
+
+  it("form rakit ulang mengirim bahan dan hasil, lalu langsung diproses", async () => {
+    const kaos = { id: 7, sku: "SKU-007", name: "Kaos Rusak", unit: "pcs", barcode: null, stock: 4, damaged_stock: 2 };
+    const set = { id: 8, sku: "SET-01", name: "Kaos Set Baru", unit: "pcs", barcode: "8990008", stock: 0, damaged_stock: 0 };
+    const { calls } = mockApi({
+      "/admin/disposals/create": {
+        view: "admin.disposals.create",
+        flash: [],
+        data: { code: "RSK-202612-0009", bucket: "damaged", products: [kaos], preselected: kaos, preselectedAction: "dirakit_ulang", suppliers: [], outputProducts: [kaos, set], canProcess: true },
+      },
+      "POST /admin/disposals": { redirect: "/app/disposals/detail?id=9", flash: { success: "Diproses." } },
+    });
+    const user = userEvent.setup();
+    renderPage(<CreateDisposalPage />, { url: "/disposals/create?product=7&action=dirakit_ulang" });
+
+    expect(await screen.findByText("Bahan dari Karantina")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /Dirakit ulang/ })).toBeChecked();
+    // Barang yang dibuka dari tombol cepat sudah menjadi hasil awal; tambah SKU lain lewat pemindai.
+    await user.type(screen.getByLabelText("Cari barang hasil"), "8990008{Enter}");
+    await user.clear(screen.getByLabelText("Jumlah hasil Kaos Set Baru"));
+    await user.type(screen.getByLabelText("Jumlah hasil Kaos Set Baru"), "2");
+    await user.click(screen.getByRole("button", { name: "Hapus hasil Kaos Rusak" }));
+    await user.click(screen.getByRole("button", { name: /Simpan & Proses Sekarang/ }));
+
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "POST" && c.path === "/admin/disposals")?.body).toMatchObject({
+        action: "dirakit_ulang",
+        bucket: "damaged",
+        quantities: { "7": 2 },
+        outputs: { "8": 2 },
+        process: true,
+      }),
+    );
   });
 
   it("tab riwayat: saringan dikirim dengan nama param tab, klik baris membuka panel", async () => {

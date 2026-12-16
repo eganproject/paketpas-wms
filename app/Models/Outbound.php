@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Outbound extends Model
 {
     use \App\Tenancy\BelongsToTenant;
+    use \App\Models\Concerns\BelongsToWarehouse;
 
     use FiltersByDate, GeneratesDocumentCode, HasApprovalWorkflow;
 

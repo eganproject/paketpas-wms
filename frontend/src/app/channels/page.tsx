@@ -1,5 +1,6 @@
 "use client";
 
+import type { WarehouseOption } from "@/components/domain/warehouse";
 import Link from "next/link";
 import { Can, useSession } from "@/components/session";
 import { Icons } from "@/components/icons";
@@ -28,6 +29,7 @@ interface ChannelsIndex {
   accounts: ChannelAccountRow[];
   lastRuns: Record<string, SyncRunRow[]> | [];
   syncEnabled: boolean;
+  warehouses?: WarehouseOption[];
   connectError?: string | null;
   missingCredentials?: Record<string, string[]>;
 }
@@ -71,7 +73,7 @@ const RUN_NAMES: Array<[string, string]> = [
   ["returns_pull", "Retur"],
 ];
 
-function AccountCard({ account, runs }: { account: ChannelAccountRow; runs: SyncRunRow[] }) {
+function AccountCard({ account, runs, warehouses }: { account: ChannelAccountRow; runs: SyncRunRow[]; warehouses?: WarehouseOption[] }) {
   const listings = account.listings_count ?? 0;
   const unmapped = listings - (account.mapped_count ?? 0);
   const pendingReturns = account.pending_returns_count ?? 0;
@@ -158,7 +160,7 @@ function AccountCard({ account, runs }: { account: ChannelAccountRow; runs: Sync
       ) : null}
 
       <Can ability="channels.update">
-        <AccountSettingsForm account={account} />
+        <AccountSettingsForm account={account} warehouses={warehouses} />
       </Can>
     </Card>
   );
@@ -254,7 +256,7 @@ export default function ChannelsPage() {
 
           <div className="grid gap-4 xl:grid-cols-2">
             {accounts.map((account) => (
-              <AccountCard key={account.id} account={account} runs={lastRuns[String(account.id)] ?? []} />
+              <AccountCard key={account.id} account={account} runs={lastRuns[String(account.id)] ?? []} warehouses={data.warehouses} />
             ))}
           </div>
         </>

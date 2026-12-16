@@ -142,6 +142,7 @@ export default function CartonDetailPage() {
             <CardBody>
               <dl className="space-y-3 text-sm">
                 {[
+                  ["Posisi sekarang", carton.warehouse?.name ?? "—"],
                   ["Pemasok", inbound?.supplier?.name ?? "—"],
                   [
                     "Penerimaan",

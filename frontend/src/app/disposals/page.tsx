@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { EmptyState, ErrorState } from "@/components/ui/feedback";
-import { SearchInput, Toolbar } from "@/components/ui/filters";
+import { FilterChips, SearchInput, Toolbar } from "@/components/ui/filters";
 import { Input, Select } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
@@ -40,6 +40,9 @@ interface DamagedProduct {
   category: string | null;
   stock: number;
   damaged_stock: number;
+  /** Sejak kapan barang ini ada di karantina tanpa putus. */
+  quarantined_since?: string | null;
+  quarantine_days?: number | null;
 }
 
 interface IncomingMovement {
@@ -63,8 +66,9 @@ interface DisposalsIndex {
   disposals: Paginated<Disposal> | null;
   suppliers: Array<{ id: number; name: string }>;
   alertDays: number;
+  quarantineAlertDays?: number;
   overdueIds?: number[];
-  summary: { open_returns: number; overdue_returns: number; units: number; skus: number; pending: number; documents: number };
+  summary: { open_returns: number; overdue_returns: number; units: number; skus: number; aged?: number; pending: number; documents: number };
 }
 
 const TABS: Tab[] = ["saldo", "masuk", "riwayat", "pemasok"];
@@ -77,11 +81,11 @@ const SOURCES = [
   { value: "inbound", label: "Penerimaan Barang" },
   { value: "return", label: "Penerimaan Retur" },
   { value: "adjustment", label: "Penyesuaian Stok" },
-  { value: "disposal", label: "Barang Rusak" },
+  { value: "disposal", label: "Stok Karantina" },
 ];
 
 const BUCKETS = [
-  { value: "damaged", label: "Stok rusak" },
+  { value: "damaged", label: "Stok karantina" },
   { value: "good", label: "Stok layak jual" },
 ];
 
@@ -146,6 +150,22 @@ export default function DisposalsPage() {
       <Link href={`/disposals/create?product=${productId}`}>Tangani</Link>
     </Button>
   );
+  const agedDays = data?.quarantineAlertDays ?? 30;
+
+  /** Tombol cepat: form langsung terbuka dengan barang dan tindakannya terisi. */
+  const quickActions = (productId: number) => (
+    <div className="flex flex-wrap justify-end gap-1">
+      <Button asChild variant="secondary" size="sm">
+        <Link href={`/disposals/create?product=${productId}&action=dibuang`}>Buang</Link>
+      </Button>
+      <Button asChild variant="secondary" size="sm">
+        <Link href={`/disposals/create?product=${productId}&action=dirakit_ulang`}>Rakit ulang</Link>
+      </Button>
+      <Button asChild variant="secondary" size="sm">
+        <Link href={`/disposals/create?product=${productId}&action=dikembalikan`}>Retur pemasok</Link>
+      </Button>
+    </div>
+  );
 
   /* ------------------------------------------------------------ saldo -- */
   const saldoColumns: Column<DamagedProduct>[] = [
@@ -168,7 +188,7 @@ export default function DisposalsPage() {
     { key: "category", header: "Kategori", sortKey: "category", cell: (p) => <span className="text-sm text-stone-500">{p.category || "-"}</span> },
     {
       key: "damaged",
-      header: "Stok Rusak",
+      header: "Stok Karantina",
       sortKey: "damaged",
       align: "right",
       cell: (p) => (
@@ -179,13 +199,28 @@ export default function DisposalsPage() {
     },
     { key: "stock", header: "Stok Layak Jual", sortKey: "stock", align: "right", cell: (p) => <span className="text-sm text-stone-600 tabular">{formatNumber(p.stock)}</span> },
     {
+      key: "since",
+      header: "Lama Ditahan",
+      sortKey: "since",
+      cell: (p) => {
+        if (p.quarantine_days === null || p.quarantine_days === undefined) return <span className="text-sm text-stone-400">-</span>;
+        const aged = p.quarantine_days >= agedDays;
+        return (
+          <div className="text-sm">
+            <span className={cn("tabular", aged ? "font-semibold text-red-600" : "text-stone-700")}>{p.quarantine_days === 0 ? "Hari ini" : `${formatNumber(p.quarantine_days)} hari`}</span>
+            {aged ? <p className="text-xs font-medium text-red-600">Perlu diputuskan</p> : p.quarantined_since ? <p className="text-xs text-stone-400">sejak {formatDate(p.quarantined_since)}</p> : null}
+          </div>
+        );
+      },
+    },
+    {
       key: "actions",
       header: <span className="sr-only">Aksi</span>,
       align: "right",
       cell: (p) => (
-        <div className="flex justify-end gap-1">
-          {can("disposals.create") ? tangani(p.id) : null}
-          <Button asChild variant="ghost" size="icon-sm" aria-label={`Kartu stok rusak ${p.sku}`} title="Kartu stok rusak">
+        <div className="flex items-center justify-end gap-1">
+          {can("disposals.create") ? quickActions(p.id) : null}
+          <Button asChild variant="ghost" size="icon-sm" aria-label={`Kartu stok karantina ${p.sku}`} title="Kartu stok karantina">
             <Link href={`/movements?bucket=damaged&search=${encodeURIComponent(p.sku)}&range=semua`}>
               <Icons.eye />
             </Link>
@@ -243,7 +278,7 @@ export default function DisposalsPage() {
         </span>
       ),
     },
-    { key: "balance", header: "Saldo Rusak", align: "right", cell: (m) => <span className="text-sm text-stone-600 tabular">{formatNumber(m.balance_after)}</span> },
+    { key: "balance", header: "Saldo Karantina", align: "right", cell: (m) => <span className="text-sm text-stone-600 tabular">{formatNumber(m.balance_after)}</span> },
     { key: "user", header: "Oleh", hideOnMobile: true, cell: (m) => <span className="text-sm text-stone-600">{m.user?.name ?? "-"}</span> },
     {
       key: "actions",
@@ -383,10 +418,21 @@ export default function DisposalsPage() {
     saldo:
       tab === "saldo"
         ? tableCard(
-            <Toolbar>
-              <SearchInput value={get("search")} onChange={(search) => filter({ search })} placeholder="Cari SKU atau nama barang…" className="min-w-0 flex-1 sm:max-w-sm" />
-              {resetButton(["search"])}
-            </Toolbar>,
+            <>
+              <FilterChips
+                label="Lama ditahan"
+                value={get("umur") === "lama" ? "lama" : ""}
+                onChange={(umur) => filter({ umur: umur || null })}
+                chips={[
+                  { value: "", label: "Semua", count: summary?.skus ?? null },
+                  { value: "lama", label: `Lebih dari ${agedDays} hari`, count: summary?.aged ?? null },
+                ]}
+              />
+              <Toolbar>
+                <SearchInput value={get("search")} onChange={(search) => filter({ search })} placeholder="Cari SKU atau nama barang…" className="min-w-0 flex-1 sm:max-w-sm" />
+                {resetButton(["search", "umur"])}
+              </Toolbar>
+            </>,
             <DataTable
               rows={data?.damaged?.data ?? []}
               columns={saldoColumns}
@@ -394,8 +440,14 @@ export default function DisposalsPage() {
               loading={loading}
               sort={sortState()}
               onSortChange={onSort}
-              caption="Saldo barang rusak"
-              empty={<EmptyState icon={Icons.circleCheck} title="Tidak ada barang rusak" description="Barang rusak masuk ke sini otomatis dari penerimaan barang, penerimaan retur, dan stok opname." />}
+              caption="Stok karantina"
+              empty={
+                <EmptyState
+                  icon={Icons.circleCheck}
+                  title={get("umur") === "lama" ? `Tidak ada barang yang ditahan lebih dari ${agedDays} hari` : "Karantina kosong"}
+                  description="Barang rusak masuk ke karantina otomatis dari penerimaan barang, penerimaan retur, stok opname, dan temuan saat QC."
+                />
+              }
             />,
             data?.damaged?.meta,
             "barang",
@@ -419,12 +471,12 @@ export default function DisposalsPage() {
               columns={masukColumns}
               rowKey={(m) => m.id}
               loading={loading}
-              caption="Barang rusak masuk"
+              caption="Masuk karantina"
               empty={
                 <EmptyState
                   icon={Icons.clipboard}
-                  title="Tidak ada barang rusak masuk"
-                  description="Barang rusak dari penerimaan barang, penerimaan retur, dan stok opname tercatat di sini. Coba ubah rentang tanggalnya."
+                  title="Tidak ada barang masuk karantina"
+                  description="Barang rusak dari penerimaan barang, penerimaan retur, stok opname, dan temuan saat QC tercatat di sini. Coba ubah rentang tanggalnya."
                 />
               }
             />,
@@ -550,8 +602,8 @@ export default function DisposalsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Barang Rusak"
-        summary="Saldo barang rusak, beserta dokumen setiap barang yang keluar di luar penjualan."
+        title="Stok Karantina"
+        summary="Barang rusak ditahan di sini sampai diputuskan: dibuang, dirakit ulang, diperbaiki, atau diretur ke pemasok."
         actions={
           <>
             <Button asChild variant="secondary">
@@ -567,7 +619,7 @@ export default function DisposalsPage() {
               </Button>
               <Button asChild>
                 <Link href="/disposals/create">
-                  <Icons.plus /> Tangani Barang Rusak
+                  <Icons.plus /> Tangani Barang Karantina
                 </Link>
               </Button>
             </Can>
@@ -575,9 +627,16 @@ export default function DisposalsPage() {
         }
       />
 
-      <StatGrid className="lg:grid-cols-3">
-        <StatCard label="Unit Rusak" value={summary ? formatNumber(summary.units) : "-"} hint="Masih tersimpan di gudang" tone={summary && summary.units > 0 ? "danger" : "neutral"} icon={<Icons.warning />} />
-        <StatCard label="Jenis Barang" value={summary ? formatNumber(summary.skus) : "-"} hint="SKU yang punya stok rusak" icon={<Icons.package />} />
+      <StatGrid className="lg:grid-cols-4">
+        <StatCard label="Unit di Karantina" value={summary ? formatNumber(summary.units) : "-"} hint="Masih tersimpan di gudang" tone={summary && summary.units > 0 ? "danger" : "neutral"} icon={<Icons.warning />} />
+        <StatCard label="Jenis Barang" value={summary ? formatNumber(summary.skus) : "-"} hint="SKU yang punya stok karantina" icon={<Icons.package />} />
+        <StatCard
+          label="Perlu Diputuskan"
+          value={summary ? formatNumber(summary.aged ?? 0) : "-"}
+          hint={`Ditahan lebih dari ${agedDays} hari`}
+          tone={summary && (summary.aged ?? 0) > 0 ? "warning" : "neutral"}
+          icon={<Icons.clock />}
+        />
         <StatCard label="Menunggu Persetujuan" value={summary ? formatNumber(summary.pending) : "-"} hint="Dokumen pengeluaran" tone={summary && summary.pending > 0 ? "warning" : "neutral"} icon={<Icons.clock />} />
       </StatGrid>
 
@@ -585,8 +644,8 @@ export default function DisposalsPage() {
         value={tab}
         onValueChange={switchTab}
         tabs={[
-          { value: "saldo", label: <>Saldo Barang Rusak{count(summary?.skus)}</>, content: content.saldo },
-          { value: "masuk", label: "Barang Rusak Masuk", content: content.masuk },
+          { value: "saldo", label: <>Stok Karantina{count(summary?.skus)}</>, content: content.saldo },
+          { value: "masuk", label: "Masuk Karantina", content: content.masuk },
           { value: "riwayat", label: <>Riwayat Pengeluaran{count(summary?.documents)}</>, content: content.riwayat },
           { value: "pemasok", label: <>Retur ke Pemasok{count(summary?.open_returns)}</>, content: content.pemasok },
         ]}
@@ -599,7 +658,7 @@ export default function DisposalsPage() {
         description={openRow ? `${openRow.action_label} · ${formatDate(openRow.date)}` : undefined}
         breadcrumb={
           <>
-            Barang Rusak <span className="text-stone-300">/</span> <span className="text-ink">{openRow?.code ?? `#${open}`}</span>
+            Stok Karantina <span className="text-stone-300">/</span> <span className="text-ink">{openRow?.code ?? `#${open}`}</span>
           </>
         }
         wide

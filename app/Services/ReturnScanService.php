@@ -59,7 +59,7 @@ class ReturnScanService
             $taken = $this->adoptItemsFromImport($return, $order);
 
             $message = $taken > 0
-                ? "Resi cocok dengan pesanan toko ({$order->order_number}). {$taken} baris barang diambil otomatis dari pesanan."
+                ? "Resi cocok dengan pesanan toko ({$order->order_number}). {$taken} baris barang diambil otomatis dari pesanan. Periksa kondisinya lewat Ubah dokumen sebelum diproses."
                 : "Resi terverifikasi dan cocok dengan pesanan toko ({$order->order_number}).";
         }
 
@@ -93,7 +93,9 @@ class ReturnScanService
 
         DB::transaction(function () use ($return, $order, $lines) {
             $return->items()->createMany($lines);
-            $return->forceFill(['shipment_order_id' => $order->id])->save();
+            // Baris disalin dari pesanan dengan kondisi "semua layak jual";
+            // kondisi sebenarnya masih harus dinilai petugas.
+            $return->forceFill(['shipment_order_id' => $order->id, 'condition_pending' => true])->save();
         });
 
         $return->load('items.product');

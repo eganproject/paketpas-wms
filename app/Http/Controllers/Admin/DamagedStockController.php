@@ -76,15 +76,28 @@ class DamagedStockController extends Controller implements HasMiddleware
             $damaged = Product::query()
                 ->where('damaged_stock', '>', 0)
                 ->search($search)
-                ->orderByDesc('damaged_stock')
+                ->addSelect(['quarantined_since' => self::quarantinedSince()])
+                ->when($request->string('umur')->value() === 'lama',
+                    fn ($query) => $query->where(self::quarantinedSince(), '<=', self::agedCutoff()))
                 ->tap(fn ($query) => Listing::sort($query, $request, [
                     'name' => 'name',
                     'category' => 'category',
                     'damaged' => 'damaged_stock',
                     'stock' => 'stock',
+                    'since' => 'quarantined_since',
                 ], ['damaged', 'desc'], 'stok'))
                 ->paginate(Listing::perPage($request, pageName: 'stok'), ['*'], 'stok')
                 ->withQueryString();
+
+            // Lama di karantina dalam hari, supaya tampilan tidak perlu
+            // menafsirkan waktu mentah dari subkueri.
+            $damaged->getCollection()->each(function (Product $product) {
+                $since = $product->getAttribute('quarantined_since');
+                $product->setAttribute('quarantine_days', $since
+                    ? (int) \Illuminate\Support\Carbon::parse($since)->startOfDay()->diffInDays(now()->startOfDay())
+                    : null);
+                $product->setAttribute('quarantined_since', $since ? \Illuminate\Support\Carbon::parse($since)->toIso8601String() : null);
+            });
         } elseif ($tab === 'pemasok') {
             $returns = $this->filteredSupplierReturns($request)
                 ->with('supplier')
@@ -134,11 +147,14 @@ class DamagedStockController extends Controller implements HasMiddleware
             'incoming' => $incoming,
             'suppliers' => $tab === 'pemasok' ? Supplier::orderBy('name')->get(['id', 'name']) : collect(),
             'alertDays' => $alertDays,
+            'quarantineAlertDays' => DamagedDisposal::quarantineAlertDays(),
             'summary' => [
                 'open_returns' => DamagedDisposal::openSupplierReturns()->count(),
                 'overdue_returns' => DamagedDisposal::overdueSupplierReturns()->count(),
                 'units' => (int) Product::sum('damaged_stock'),
                 'skus' => $skus,
+                'aged' => Product::query()->where('damaged_stock', '>', 0)
+                    ->where(self::quarantinedSince(), '<=', self::agedCutoff())->count(),
                 'pending' => DamagedDisposal::pending()->count(),
                 'documents' => DamagedDisposal::count(),
             ],
@@ -162,22 +178,28 @@ class DamagedStockController extends Controller implements HasMiddleware
             $rows = function () use ($search) {
                 $number = 0;
 
-                foreach (Product::query()->where('damaged_stock', '>', 0)->search($search)->orderByDesc('damaged_stock')->orderBy('id')->lazy(500) as $product) {
-                    yield [++$number, $product->sku, $product->name, $product->unit, (int) $product->stock, (int) $product->damaged_stock];
+                foreach (Product::query()->where('damaged_stock', '>', 0)->search($search)
+                    ->addSelect(['quarantined_since' => self::quarantinedSince()])
+                    ->orderByDesc('damaged_stock')->orderBy('id')->lazy(500) as $product) {
+                    yield [
+                        ++$number, $product->sku, $product->name, $product->unit, (int) $product->stock, (int) $product->damaged_stock,
+                        $product->quarantined_since ? \Illuminate\Support\Carbon::parse($product->quarantined_since) : null,
+                    ];
                 }
             };
 
-            return TableExport::make('Saldo Barang Rusak')
+            return TableExport::make('Stok Karantina')
                 ->note($search !== '' ? 'Cari: '.$search : null)
-                ->sheet('Saldo Rusak', [
+                ->sheet('Stok Karantina', [
                     ['No', 'number'],
                     ['SKU', 'text'],
                     ['Nama Barang', 'text'],
                     ['Satuan', 'text'],
                     ['Stok Layak Jual', 'sum'],
-                    ['Stok Rusak', 'sum'],
+                    ['Stok Karantina', 'sum'],
+                    ['Di Karantina Sejak', 'datetime'],
                 ], $rows())
-                ->download('saldo-barang-rusak-'.$stamp.'.xlsx');
+                ->download('stok-karantina-'.$stamp.'.xlsx');
         }
 
         if ($this->tabFrom($request) === 'pemasok') {
@@ -217,7 +239,7 @@ class DamagedStockController extends Controller implements HasMiddleware
                     ['SKU', 'text'],
                     ['Nama Barang', 'text'],
                     ['Qty', 'sum'],
-                    ['Saldo Rusak Sesudah', 'number'],
+                    ['Saldo Karantina Sesudah', 'number'],
                     ['Keterangan', 'text'],
                     ['Oleh', 'text'],
                 ], $rows())
@@ -246,7 +268,7 @@ class DamagedStockController extends Controller implements HasMiddleware
         };
 
         $items = function () use ($request) {
-            foreach ($this->filteredDisposals($request)->with('items.product', 'supplier')->lazy(500) as $disposal) {
+            foreach ($this->filteredDisposals($request)->with('items.product', 'outputs.product', 'supplier')->lazy(500) as $disposal) {
                 foreach ($disposal->items as $item) {
                     yield [
                         $disposal->date,
@@ -257,7 +279,23 @@ class DamagedStockController extends Controller implements HasMiddleware
                         $item->product?->sku,
                         $item->product?->name,
                         (int) $item->quantity,
-                        $item->note,
+                        $disposal->isRework() ? trim('Bahan. '.$item->note) : $item->note,
+                    ];
+                }
+
+                // Hasil rakit ulang ikut di lembar yang sama supaya bahan dan
+                // hasilnya terbaca berdampingan.
+                foreach ($disposal->outputs as $output) {
+                    yield [
+                        $disposal->date,
+                        $disposal->code,
+                        'Stok layak jual',
+                        $disposal->actionLabel(),
+                        $disposal->statusLabel(),
+                        $output->product?->sku,
+                        $output->product?->name,
+                        (int) $output->quantity,
+                        trim('Hasil rakit ulang. '.$output->note),
                     ];
                 }
             }
@@ -269,7 +307,7 @@ class DamagedStockController extends Controller implements HasMiddleware
         return TableExport::make('Penanganan Barang Rusak')
             ->note(collect([
                 'Tanggal: '.DateRange::fromRequest($request)->label(),
-                $bucket === StockMovement::BUCKET_GOOD ? 'Asal: stok layak jual' : ($bucket === StockMovement::BUCKET_DAMAGED ? 'Asal: stok rusak' : null),
+                $bucket === StockMovement::BUCKET_GOOD ? 'Asal: stok layak jual' : ($bucket === StockMovement::BUCKET_DAMAGED ? 'Asal: stok karantina' : null),
                 array_key_exists($action, DamagedDisposal::actions()) ? 'Tindakan: '.DamagedDisposal::actions()[$action] : null,
                 $search !== '' ? 'Cari: '.$search : null,
             ])->filter()->implode(' · '))
@@ -444,6 +482,29 @@ class DamagedStockController extends Controller implements HasMiddleware
             ->latest('id');
     }
 
+    /**
+     * Sejak kapan barang ada di karantina tanpa putus: waktu pergerakan
+     * masuk karantina terakhir yang berangkat dari saldo nol (saldo sesudah =
+     * jumlahnya). Unit tertua yang masih menunggu keputusan masuk saat itu.
+     */
+    protected static function quarantinedSince(): \Illuminate\Database\Eloquent\Builder
+    {
+        return StockMovement::query()
+            ->select('created_at')
+            ->whereColumn('stock_movements.product_id', 'products.id')
+            ->where('bucket', StockMovement::BUCKET_DAMAGED)
+            ->where('type', 'in')
+            ->whereColumn('balance_after', 'quantity')
+            ->latest('created_at')
+            ->latest('id')
+            ->limit(1);
+    }
+
+    protected static function agedCutoff(): string
+    {
+        return now()->subDays(DamagedDisposal::quarantineAlertDays())->toDateTimeString();
+    }
+
     protected function tabFrom(Request $request): string
     {
         $tab = $request->string('tab')->value();
@@ -461,6 +522,8 @@ class DamagedStockController extends Controller implements HasMiddleware
 
         $products = Product::where($this->columnFor($bucket), '>', 0)->orderBy('name')->get();
 
+        $action = $request->string('action')->value();
+
         return view('admin.disposals.create', [
             'code' => DamagedDisposal::nextCode(),
             'bucket' => $bucket,
@@ -468,7 +531,19 @@ class DamagedStockController extends Controller implements HasMiddleware
             // Dibuka dari tombol "Tangani" di tab saldo: barangnya langsung
             // masuk daftar dengan seluruh saldonya, tinggal disesuaikan.
             'preselected' => $products->firstWhere('id', $request->integer('product')),
+            // Tombol cepat Buang / Rakit ulang / Retur pemasok di tab saldo
+            // membuka form dengan tindakannya sudah terpilih.
+            'preselectedAction' => array_key_exists($action, DamagedDisposal::actionsFor($bucket)) ? $action : null,
             'suppliers' => Supplier::where('is_active', true)->orderBy('name')->get(),
+            'warehouses' => \App\Models\Warehouse::options(),
+            // Saldo per gudang, supaya form bisa menampilkan saldo gudang terpilih.
+            'warehouse_stocks' => \App\Models\WarehouseStock::breakdown($products->modelKeys()),
+            // Hasil rakit ulang boleh barang apa saja yang punya stok sendiri,
+            // termasuk yang saat ini kosong.
+            'outputProducts' => $bucket === StockMovement::BUCKET_DAMAGED
+                ? Product::singles()->where('is_active', true)->orderBy('name')->get(['id', 'sku', 'name', 'unit', 'barcode', 'stock', 'damaged_stock'])
+                : collect(),
+            'canProcess' => $request->user()->can('disposals.approve'),
         ]);
     }
 
@@ -489,9 +564,18 @@ class DamagedStockController extends Controller implements HasMiddleware
             // tanpa itu tidak ada yang bisa ditagih atau ditelusuri.
             'supplier_id' => ['nullable', Rule::requiredIf(fn () => $request->input('action') === DamagedDisposal::ACTION_RETURN), TenantRule::exists('suppliers')],
             'note' => ['nullable', 'string', 'max:1000'],
+            'warehouse_id' => \App\Models\Warehouse::rule(),
             'quantities' => ['array'],
             'quantities.*' => ['nullable', 'integer', 'min:0'],
-        ], ['supplier_id.required' => 'Pilih pemasok tujuan untuk barang yang dikembalikan.'], ['quantities.*' => 'jumlah']);
+            // Hasil rakit ulang: barang jadi yang masuk stok layak jual.
+            'outputs' => ['array', Rule::requiredIf(fn () => $request->input('action') === DamagedDisposal::ACTION_REWORK)],
+            'outputs.*' => ['nullable', 'integer', 'min:0', 'max:1000000'],
+            // Penyetuju bisa menyimpan dan langsung memproses dalam satu klik.
+            'process' => ['nullable', 'boolean'],
+        ], [
+            'supplier_id.required' => 'Pilih pemasok tujuan untuk barang yang dikembalikan.',
+            'outputs.required' => 'Isi barang hasil rakit ulang.',
+        ], ['quantities.*' => 'jumlah', 'outputs.*' => 'jumlah hasil']);
 
         $lines = collect($data['quantities'] ?? [])
             ->filter(fn ($quantity) => (int) $quantity > 0);
@@ -500,23 +584,56 @@ class DamagedStockController extends Controller implements HasMiddleware
             return back()->withInput()->with('error', 'Isi jumlah pada minimal satu barang.');
         }
 
-        $products = Product::whereIn('id', $lines->keys())->get()->keyBy('id');
-        $label = $bucket === StockMovement::BUCKET_GOOD ? 'stok layak jual' : 'stok rusak';
+        $outputs = collect($data['action'] === DamagedDisposal::ACTION_REWORK ? ($data['outputs'] ?? []) : [])
+            ->filter(fn ($quantity) => (int) $quantity > 0);
 
-        // Tidak boleh mengeluarkan lebih banyak daripada yang tercatat.
+        if ($data['action'] === DamagedDisposal::ACTION_REWORK) {
+            if ($outputs->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'outputs' => 'Isi minimal satu barang hasil rakit ulang yang masuk stok layak jual.',
+                ]);
+            }
+
+            $targets = Product::whereIn('id', $outputs->keys())->get()->keyBy('id');
+
+            foreach ($outputs->keys() as $productId) {
+                $target = $targets->get((int) $productId);
+
+                if (! $target) {
+                    throw ValidationException::withMessages(['outputs' => 'Barang hasil rakit ulang tidak ditemukan.']);
+                }
+
+                // Paket bundling tidak punya stok sendiri; yang dirakit
+                // selalu barang satuan.
+                if ($target->isBundle()) {
+                    throw ValidationException::withMessages([
+                        'outputs' => "{$target->sku} adalah paket bundling. Pilih barang satuan sebagai hasil rakit ulang.",
+                    ]);
+                }
+            }
+        }
+
+        $products = Product::whereIn('id', $lines->keys())->get()->keyBy('id');
+        $label = $bucket === StockMovement::BUCKET_GOOD ? 'stok layak jual' : 'stok karantina';
+        $warehouseId = (int) ($data['warehouse_id'] ?? 0) ?: \App\Models\Warehouse::defaultId();
+        $balances = \App\Models\WarehouseStock::breakdown($lines->keys());
+
+        // Tidak boleh mengeluarkan lebih banyak daripada yang tercatat di gudang itu.
         foreach ($lines as $productId => $quantity) {
             $product = $products->get((int) $productId);
+            $have = (int) ($balances[(int) $productId][$warehouseId][$column] ?? 0);
 
-            if (! $product || (int) $quantity > $product->{$column}) {
+            if (! $product || (int) $quantity > $have) {
                 throw ValidationException::withMessages([
-                    'quantities' => "Jumlah {$product?->name} melebihi {$label} yang tercatat ({$product?->{$column}}).",
+                    'quantities' => "Jumlah {$product?->name} melebihi {$label} yang tercatat ({$have}).",
                 ]);
             }
         }
 
-        $disposal = DB::transaction(function () use ($data, $lines, $bucket) {
+        $disposal = DB::transaction(function () use ($data, $lines, $outputs, $bucket, $warehouseId) {
             $disposal = DamagedDisposal::create([
                 'code' => DamagedDisposal::nextCode(),
+                'warehouse_id' => $warehouseId,
                 'date' => $data['date'],
                 'bucket' => $bucket,
                 'action' => $data['action'],
@@ -533,21 +650,63 @@ class DamagedStockController extends Controller implements HasMiddleware
                 ])->values()->all(),
             );
 
+            if ($outputs->isNotEmpty()) {
+                $disposal->outputs()->createMany(
+                    $outputs->map(fn ($quantity, $productId) => [
+                        'product_id' => (int) $productId,
+                        'quantity' => (int) $quantity,
+                    ])->values()->all(),
+                );
+            }
+
             return $disposal;
         });
+
+        // Mengajukan butuh izin yang sama dengan tombol Ajukan di dokumennya.
+        if ($request->boolean('process') && $request->user()->can('disposals.post')) {
+            return $this->processNow($request, $disposal);
+        }
 
         return redirect()
             ->route('admin.disposals.show', $disposal)
             ->with('success', "Dokumen {$disposal->code} dibuat. Ajukan untuk memproses barangnya.");
     }
 
+    /**
+     * Simpan lalu langsung proses (penyetuju) atau ajukan (petugas biasa).
+     * Bila stoknya keburu berubah dan dokumen gagal diproses, dokumennya tetap
+     * tersimpan sebagai draft dan petugas dibawa ke sana dengan alasannya.
+     */
+    protected function processNow(Request $request, DamagedDisposal $disposal): RedirectResponse
+    {
+        $disposal->load('items.product', 'outputs.product');
+        $selfApprove = $request->user()->can('disposals.approve');
+
+        try {
+            $selfApprove
+                ? $this->approvals->submitAndApprove($disposal)
+                : $this->approvals->submit($disposal);
+        } catch (ValidationException $exception) {
+            return redirect()
+                ->route('admin.disposals.show', $disposal)
+                ->with('error', "Dokumen {$disposal->code} tersimpan sebagai draft, tetapi belum bisa diproses: "
+                    .collect($exception->errors())->flatten()->implode(' '));
+        }
+
+        return redirect()
+            ->route('admin.disposals.show', $disposal)
+            ->with('success', $selfApprove
+                ? "Dokumen {$disposal->code} diproses. {$disposal->postedSummary()}"
+                : "Dokumen {$disposal->code} diajukan dan menunggu persetujuan.");
+    }
+
     public function show(DamagedDisposal $disposal): View
     {
-        $disposal->load('items.product', 'user', 'supplier', 'closer', 'replacements.items.product', 'replacements.user');
+        $disposal->load('items.product', 'outputs.product', 'user', 'supplier', 'closer', 'replacements.items.product', 'replacements.user');
 
         // Tampilan Next.js membaca status persetujuan dan tanda terlambat
         // dari JSON.
-        $disposal->load(['submitter', 'approver', 'rejecter']);
+        $disposal->load(['warehouse', 'submitter', 'approver', 'rejecter']);
 
         return view('admin.disposals.show', [
             'disposal' => $disposal,
@@ -557,7 +716,7 @@ class DamagedStockController extends Controller implements HasMiddleware
 
     public function submit(Request $request, DamagedDisposal $disposal): RedirectResponse
     {
-        $disposal->load('items.product');
+        $disposal->load('items.product', 'outputs.product');
 
         $selfApprove = $request->user()->can('disposals.approve');
 
@@ -576,7 +735,7 @@ class DamagedStockController extends Controller implements HasMiddleware
 
     public function approve(DamagedDisposal $disposal): RedirectResponse
     {
-        $disposal->load('items.product');
+        $disposal->load('items.product', 'outputs.product');
 
         try {
             $this->approvals->approve($disposal);

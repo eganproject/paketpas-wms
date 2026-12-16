@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Models\Warehouse;
 use App\Http\Controllers\Controller;
 use App\Support\DateRange;
 use App\Http\Requests\Admin\StoreOutboundRequest;
@@ -141,6 +142,7 @@ class OutboundController extends Controller implements HasMiddleware
     protected function filtered(Request $request): \Illuminate\Database\Eloquent\Builder
     {
         return Outbound::query()
+            ->inWarehouse($request->input('warehouse'))
             ->where('type', Outbound::TYPE_REGULAR)
             ->search($request->string('search')->trim()->value())
             ->when($request->filled('status'), fn ($query) => $query->atStage($request->string('status')->value()))
@@ -152,7 +154,7 @@ class OutboundController extends Controller implements HasMiddleware
     public function index(Request $request): View
     {
         $outbounds = $this->filtered($request)
-            ->with('user')
+            ->with('user', 'warehouse:id,name')
             ->withCount('items')
             ->withSum('items', 'quantity')
             // Progres scan dinilai dari jumlahnya, jadi baris barang tidak
@@ -168,6 +170,7 @@ class OutboundController extends Controller implements HasMiddleware
             ->withQueryString();
 
         return view('admin.outbounds.index', [
+            'warehouses' => Warehouse::options(),
             'outbounds' => $outbounds,
         ] + ([
             // Pilihan dan angka chip tahap untuk tampilan Next.js. Saringan
@@ -187,6 +190,7 @@ class OutboundController extends Controller implements HasMiddleware
         // Form ini hanya untuk penjualan manual. Dokumen pesanan marketplace
         // dibuat oleh QC Kemas dari data resi.
         return view('admin.outbounds.create', [
+            'warehouses' => Warehouse::options(),
             'outbound' => null,
             'code' => Outbound::nextCode(),
             'products' => $this->products(),
@@ -200,6 +204,7 @@ class OutboundController extends Controller implements HasMiddleware
 
         $outbound = DB::transaction(function () use ($data) {
             $outbound = Outbound::create([
+                'warehouse_id' => $data['warehouse_id'] ?? null,
                 'code' => Outbound::nextCode(),
                 'date' => $data['date'],
                 'type' => $data['type'],
@@ -242,7 +247,7 @@ class OutboundController extends Controller implements HasMiddleware
         $outbound->load(['items.product', 'bundles.bundle', 'user', 'shipmentOrder']);
 
         // Relasi persetujuan dibaca tampilan Next.js.
-        $outbound->load(['submitter', 'approver', 'rejecter']);
+        $outbound->load(['warehouse', 'submitter', 'approver', 'rejecter']);
 
         return view('admin.outbounds.show', compact('outbound'));
     }
@@ -260,6 +265,7 @@ class OutboundController extends Controller implements HasMiddleware
         $outbound->load('items.product', 'bundles.bundle');
 
         return view('admin.outbounds.edit', [
+            'warehouses' => Warehouse::options(),
             'outbound' => $outbound,
             'code' => $outbound->code,
             'products' => $this->products($outbound),
@@ -294,6 +300,7 @@ class OutboundController extends Controller implements HasMiddleware
             }
 
             $outbound->update([
+                'warehouse_id' => $data['warehouse_id'] ?? $outbound->warehouse_id,
                 'date' => $data['date'],
                 'type' => $data['type'],
                 'recipient' => $data['recipient'],

@@ -1,5 +1,6 @@
 "use client";
 
+import { hasManyWarehouses, WarehouseFilter, type WarehouseOption } from "@/components/domain/warehouse";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Can, useSession } from "@/components/session";
@@ -50,11 +51,11 @@ export default function OpnamesPage() {
   const { query, get, update } = useQueryState();
   const { can } = useSession();
   const confirm = useConfirm();
-  const { data, isLoading, isFetching, error, refetch } = useAdminPage<{ opnames: Paginated<Opname> }>("/admin/opnames", query);
+  const { data, isLoading, isFetching, error, refetch } = useAdminPage<{ opnames: Paginated<Opname>; warehouses?: WarehouseOption[] }>("/admin/opnames", query);
   const remove = useAdminAction({ followRedirect: false });
 
   const rows = data?.opnames.data ?? [];
-  const filtered = ["search", "status", "from", "to"].some((k) => get(k));
+  const filtered = ["search", "status", "from", "to", "warehouse"].some((k) => get(k));
 
   const onDelete = async (o: Opname) => {
     const ok = await confirm({ title: "Hapus sesi ini?", description: `Sesi ${o.code} beserta seluruh hitungannya akan dihapus permanen.`, confirmLabel: "Hapus", danger: true });
@@ -70,6 +71,7 @@ export default function OpnamesPage() {
       cell: (o) => (
         <div>
           <p className="font-mono text-sm font-medium text-ink">{o.code}</p>
+          {hasManyWarehouses(data?.warehouses) && o.warehouse ? <p className="truncate text-xs text-stone-500">{o.warehouse.name}</p> : null}
           <p className="text-xs text-stone-400">{formatDate(o.date)}</p>
         </div>
       ),
@@ -157,12 +159,13 @@ export default function OpnamesPage() {
         <div className="space-y-3 border-b border-line p-3 sm:p-4">
           <Toolbar>
             <SearchInput value={get("search")} onChange={(search) => update({ search })} placeholder="Cari nomor sesi, cakupan, atau catatan..." className="min-w-0 flex-1" />
+            <WarehouseFilter warehouses={data?.warehouses} value={get("warehouse")} onChange={(warehouse) => update({ warehouse })} />
             <Select aria-label="Status" value={get("status")} onChange={(e) => update({ status: e.target.value })} placeholder="Semua status" options={STATUSES} className="sm:w-48" />
           </Toolbar>
           <div className="flex flex-wrap items-end justify-between gap-3">
             <DateRangeFilter label="Tanggal opname" get={get} update={update} />
             {filtered ? (
-              <Button variant="ghost" onClick={() => update({ search: null, status: null, from: null, to: null, range: null })}>
+              <Button variant="ghost" onClick={() => update({ search: null, status: null, from: null, to: null, range: null, warehouse: null })}>
                 <Icons.close /> Reset
               </Button>
             ) : null}

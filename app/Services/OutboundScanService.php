@@ -204,9 +204,11 @@ class OutboundScanService
         // Barang yang stoknya tidak tercatat tidak boleh keluar. Diperiksa
         // ulang di sini karena stok bisa habis oleh paket lain setelah resi
         // ini dibuka.
-        if ($item->product->stock < $item->quantity) {
+        $have = \App\Models\WarehouseStock::goodFor($item->product, (int) $outbound->warehouse_id);
+
+        if ($have < $item->quantity) {
             throw ValidationException::withMessages([
-                'code' => $this->shortageMessage($item->product, $item->quantity),
+                'code' => $this->shortageMessage($item->product, $item->quantity, $have),
             ]);
         }
 
@@ -253,16 +255,20 @@ class OutboundScanService
      * @param  array<int, array<string, mixed>>  $lines
      * @return array<int, string>
      */
-    public function stockShortages(array $lines): array
+    public function stockShortages(array $lines, ?int $warehouseId = null): array
     {
         $needed = collect($lines)
             ->groupBy('product_id')
             ->map(fn ($group) => (int) $group->sum('quantity'));
 
+        // Yang dihitung saldo gudang pengirim, bukan total semua gudang.
+        $warehouseId ??= \App\Models\Warehouse::defaultId();
+        $have = \App\Models\WarehouseStock::goodIn($warehouseId, $needed->keys());
+
         return Product::whereIn('id', $needed->keys())
             ->get()
-            ->filter(fn (Product $product) => $product->stock < $needed[$product->id])
-            ->map(fn (Product $product) => $this->shortageMessage($product, $needed[$product->id]))
+            ->filter(fn (Product $product) => ($have[$product->id] ?? 0) < $needed[$product->id])
+            ->map(fn (Product $product) => $this->shortageMessage($product, $needed[$product->id], $have[$product->id] ?? 0))
             ->values()
             ->all();
     }
@@ -270,15 +276,15 @@ class OutboundScanService
     /**
      * Satu kalimat untuk stok yang kurang, dengan angka yang bisa ditindak.
      */
-    protected function shortageMessage(Product $product, int $needed): string
+    protected function shortageMessage(Product $product, int $needed, int $have): string
     {
         // Sependek mungkin tanpa kehilangan yang bisa ditindak: barang mana,
         // dan apa yang kurang. Operator membacanya sambil memegang paket.
-        if ($product->stock < 1) {
+        if ($have < 1) {
             return "Stok {$product->sku} kosong — catat Penerimaan Barang dulu";
         }
 
-        return "Stok {$product->sku} kurang · butuh {$needed}, ada {$product->stock} {$product->unit}";
+        return "Stok {$product->sku} kurang · butuh {$needed}, ada {$have} {$product->unit}";
     }
 
     /**

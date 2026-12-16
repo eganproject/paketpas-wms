@@ -1,5 +1,6 @@
 "use client";
 
+import { hasManyWarehouses, type WarehouseOption } from "@/components/domain/warehouse";
 import Link from "next/link";
 import { useState } from "react";
 import { ProductThumb } from "@/components/domain/product";
@@ -42,6 +43,7 @@ interface PackingData {
   marketplaces: string[];
   stores: string[];
   couriers: string[];
+  warehouses?: WarehouseOption[];
 }
 
 const TYPES: Array<{ value: PackingType; label: string; hint: string }> = [
@@ -363,6 +365,14 @@ export default function PackingListPage() {
               value={get("store")}
               onChange={(store) => set({ store })}
               options={data.stores.map((s) => ({ value: s, label: s, title: s, icon: <Icons.store className="size-3.5" aria-hidden="true" /> }))}
+            />
+          ) : null}
+          {data && hasManyWarehouses(data.warehouses) ? (
+            <PillFilter
+              label="Gudang"
+              value={get("warehouse")}
+              onChange={(warehouse) => set({ warehouse })}
+              options={(data.warehouses ?? []).map((w) => ({ value: String(w.id), label: w.name, title: w.name, icon: <Icons.warehouse className="size-3.5" aria-hidden="true" /> }))}
             />
           ) : null}
           {data?.couriers.length ? (

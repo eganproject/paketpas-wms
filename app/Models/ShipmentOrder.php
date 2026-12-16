@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\DB;
 class ShipmentOrder extends Model
 {
     use \App\Tenancy\BelongsToTenant;
+    use \App\Models\Concerns\BelongsToWarehouse;
 
     use FiltersByDate, NormalizesScanCode;
 

@@ -209,8 +209,18 @@ class ChannelReturnLinker
         $account = $return->account;
         $label = self::marketplaceLabel($account->channel);
 
+        // Retur diterima di gudang yang dulu mengirim pesanannya (bisa
+        // diubah di dokumen retur). Tanpa pesanan gudang: gudang default.
+        $warehouseId = \App\Models\ChannelOrder::query()
+            ->where('channel_account_id', $account->id)
+            ->where('external_order_id', $return->external_order_id)
+            ->whereNotNull('shipment_order_id')
+            ->with('shipmentOrder:id,warehouse_id')
+            ->first()?->shipmentOrder?->warehouse_id;
+
         $receipt = ReturnReceipt::create([
             'code' => ReturnReceipt::nextCode(),
+            'warehouse_id' => $warehouseId,
             'date' => now()->toDateString(),
             'type' => ReturnReceipt::TYPE_MARKETPLACE,
             'sender' => "Pembeli {$label}",
@@ -221,6 +231,8 @@ class ChannelReturnLinker
             'note' => "Disiapkan otomatis dari retur {$label} {$return->external_return_id} (toko {$account->name}). "
                 .'Scan resi dan periksa kondisi barang saat paket tiba.',
             'status' => ReturnReceipt::STATUS_DRAFT,
+            // Isian "semua layak jual" di bawah hanya tebakan mesin.
+            'condition_pending' => true,
         ]);
 
         $receipt->items()->createMany($lines);

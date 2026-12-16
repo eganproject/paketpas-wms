@@ -1,5 +1,6 @@
 "use client";
 
+import { defaultWarehouseId, hasManyWarehouses, WarehouseField, type WarehouseOption } from "@/components/domain/warehouse";
 import { useState } from "react";
 import { Icons } from "@/components/icons";
 import { useSession } from "@/components/session";
@@ -30,6 +31,7 @@ export const ORDER_FILTER_KEYS = [
   "per_page",
   "ready",
   "deadline",
+  "warehouse",
 ] as const;
 
 /**
@@ -185,6 +187,60 @@ export function OrderDeadlineControl({ order }: { order: ShipmentOrderRow }) {
             <DateTimeInput value={value} onChange={(e) => setValue(e.target.value)} required />
           </Field>
         </form>
+      </Modal>
+    </>
+  );
+}
+
+/**
+ * Pindah gudang pengirim satu pesanan (PUT /admin/orders/{id}/warehouse).
+ * Tidak tampil bila hanya ada satu gudang atau paketnya sudah dikirim.
+ */
+export function OrderWarehouseControl({ order, warehouses }: { order: ShipmentOrderRow; warehouses: WarehouseOption[] | undefined }) {
+  const { can } = useSession();
+  const action = useAdminAction({ followRedirect: false });
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState("");
+  const [error, setError] = useState<string | undefined>();
+
+  if (!can("imports.create") || !order.is_open || !hasManyWarehouses(warehouses)) return null;
+
+  const show = () => {
+    setValue(order.warehouse_id ? String(order.warehouse_id) : defaultWarehouseId(warehouses));
+    setError(undefined);
+    setOpen(true);
+  };
+
+  const save = () =>
+    action.mutate(
+      { method: "PUT", path: `/admin/orders/${order.id}/warehouse`, body: { warehouse_id: value } },
+      { onSuccess: () => setOpen(false), onError: (e) => setError(e.errors.warehouse_id?.[0]) },
+    );
+
+  return (
+    <>
+      <Button variant="ghost" size="icon-sm" onClick={show} aria-label={`Ubah gudang pengirim ${order.tracking_number}`} title="Ubah gudang pengirim">
+        <Icons.warehouse />
+      </Button>
+      <Modal
+        open={open}
+        onOpenChange={setOpen}
+        size="sm"
+        title="Gudang pengirim"
+        description={<span className="font-mono">{order.tracking_number}</span>}
+        footer={
+          <Button onClick={save} loading={action.isPending} disabled={!value}>
+            Simpan
+          </Button>
+        }
+      >
+        <WarehouseField
+          warehouses={warehouses}
+          value={value}
+          onChange={setValue}
+          error={error}
+          hint="Paket dikemas dan stoknya diambil dari gudang ini. Dokumen kirim yang belum diproses ikut pindah."
+        />
       </Modal>
     </>
   );

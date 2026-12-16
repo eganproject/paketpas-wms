@@ -17,6 +17,8 @@ export interface CartonRow {
   id: number;
   code: string;
   product_id: number;
+  warehouse_id?: number | null;
+  warehouse?: { id: number; code?: string; name: string } | null;
   quantity: number;
   inbound_id: number | null;
   sequence: number;
@@ -46,6 +48,8 @@ export interface CartonRow {
 
 export interface CartonsIndex {
   cartons: Paginated<CartonRow>;
+  /** Kosong bila hanya ada satu gudang. */
+  warehouses?: Array<{ id: number; name: string }>;
   status_counts?: Record<string, number> | [];
 }
 

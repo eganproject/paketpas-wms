@@ -28,6 +28,7 @@ class StoreInboundRequest extends FormRequest
     {
         return [
             'date' => ['required', 'date'],
+            'warehouse_id' => \App\Models\Warehouse::rule(),
             'supplier_id' => ['nullable', 'integer', TenantRule::exists('suppliers')],
             'reference' => ['nullable', 'string', 'max:100'],
             'note' => ['nullable', 'string', 'max:1000'],
@@ -132,6 +133,7 @@ class StoreInboundRequest extends FormRequest
     {
         return [
             'date' => 'tanggal',
+            'warehouse_id' => 'gudang',
             'supplier_id' => 'pemasok',
             'reference' => 'nomor referensi',
             'note' => 'catatan',

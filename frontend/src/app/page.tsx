@@ -170,7 +170,7 @@ export default function DashboardPage() {
           href={can("products.view") ? "/products" : undefined}
         />
         {can("disposals.view") ? (
-          <StatCard label="Barang Rusak" value={stats ? formatNumber(stats.damaged_units) : "…"} hint="Unit menunggu ditangani" icon={<Icons.packageX />} href={linkHref("/admin/disposals")} />
+          <StatCard label="Stok Karantina" value={stats ? formatNumber(stats.damaged_units) : "…"} hint="Unit menunggu ditangani" icon={<Icons.packageX />} href={linkHref("/admin/disposals")} />
         ) : null}
         <StatCard
           label="Stok Menipis"

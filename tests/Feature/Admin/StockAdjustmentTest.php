@@ -371,7 +371,7 @@ class StockAdjustmentTest extends TestCase
         $this->assertSame(StockMovement::BUCKET_DAMAGED, $movement->bucket);
         $this->assertSame('out', $movement->type);
         $this->assertSame(3, $movement->quantity);
-        $this->assertStringContainsString('Penyesuaian stok rusak', $movement->description);
+        $this->assertStringContainsString('Penyesuaian stok karantina', $movement->description);
     }
 
     public function test_a_form_without_a_balance_still_means_sellable_stock(): void
@@ -390,7 +390,7 @@ class StockAdjustmentTest extends TestCase
         $adjustment = $this->makeAdjustment([[$this->filter, 6, 3]], StockMovement::BUCKET_DAMAGED);
 
         $this->actingAs($this->admin)->get(route('admin.adjustments.show', $adjustment))
-            ->assertOk()->assertSee('Stok rusak');
+            ->assertOk()->assertSee('Stok karantina');
 
         $this->actingAs($this->admin)->get(route('admin.adjustments.create'))
             ->assertOk();

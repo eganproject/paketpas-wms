@@ -51,7 +51,7 @@ class CartonController extends Controller implements HasMiddleware
         }
 
         $cartons = $this->filtered($request)
-            ->with(['product:id,sku,name,unit,product_group_id,option1,option2', 'product.group:id,name', 'inbound:id,code,date,supplier_id', 'inbound.supplier:id,name'])
+            ->with(['product:id,sku,name,unit,product_group_id,option1,option2', 'product.group:id,name', 'inbound:id,code,date,supplier_id', 'inbound.supplier:id,name', 'warehouse:id,name'])
             ->tap(fn ($query) => Listing::sort($query, $request, [
                 'code' => 'code',
                 'quantity' => 'quantity',
@@ -73,6 +73,7 @@ class CartonController extends Controller implements HasMiddleware
         return view('admin.cartons.index', [
             'cartons' => $cartons,
             'status_counts' => $statusCounts,
+            'warehouses' => \App\Models\Warehouse::isMulti() ? \App\Models\Warehouse::options() : [],
         ]);
     }
 
@@ -82,7 +83,8 @@ class CartonController extends Controller implements HasMiddleware
             ->search($request->string('search')->trim()->value() ?: null)
             ->when($request->filled('status'), fn ($query) => $query->where('status', $request->string('status')))
             ->when($request->filled('inbound'), fn ($query) => $query->where('inbound_id', (int) $request->input('inbound')))
-            ->when($request->filled('product'), fn ($query) => $query->where('product_id', (int) $request->input('product')));
+            ->when($request->filled('product'), fn ($query) => $query->where('product_id', (int) $request->input('product')))
+            ->when($request->filled('warehouse'), fn ($query) => $query->where('warehouse_id', (int) $request->input('warehouse')));
     }
 
     /**
@@ -93,6 +95,7 @@ class CartonController extends Controller implements HasMiddleware
     {
         $carton->load([
             'product.group:id,name',
+            'warehouse:id,code,name',
             'inbound.supplier:id,code,name',
             'inbound.user:id,name',
             'inbound.approver:id,name',

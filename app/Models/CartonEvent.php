@@ -54,7 +54,7 @@ class CartonEvent extends Model
             Carton::EVENT_RECEIVED => 'Diterima',
             Carton::EVENT_OPENED => 'Dibuka',
             Carton::EVENT_RESEALED => 'Ditandai utuh lagi',
-            'transferred' => 'Dipindah gudang',
+            Carton::EVENT_TRANSFERRED => 'Dipindah gudang',
             default => Str::headline((string) $this->type),
         };
     }

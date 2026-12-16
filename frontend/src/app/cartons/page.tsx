@@ -10,6 +10,7 @@ import { asRecord } from "@/components/inbounds/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Select } from "@/components/ui/input";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { EmptyState, ErrorState } from "@/components/ui/feedback";
 import { FilterChips, SearchInput, Toolbar } from "@/components/ui/filters";
@@ -20,7 +21,7 @@ import { useQueryState } from "@/hooks/use-query-state";
 import { formatDate, formatNumber } from "@/lib/format";
 import { linkHref } from "@/lib/routes";
 
-const FILTER_KEYS = ["search", "status", "inbound", "product"] as const;
+const FILTER_KEYS = ["search", "status", "inbound", "product", "warehouse"] as const;
 
 /**
  * Daftar koli. Kolom cari juga menerima hasil scan QR koli (kode atau
@@ -91,6 +92,16 @@ export default function CartonsPage() {
           <span className="text-stone-400">—</span>
         ),
     },
+    ...(data?.warehouses?.length
+      ? [
+          {
+            key: "warehouse",
+            header: "Gudang",
+            mobileLabel: "Gudang",
+            cell: (row: CartonRow) => <span className="text-sm text-stone-700">{row.warehouse?.name ?? "—"}</span>,
+          },
+        ]
+      : []),
     {
       key: "status",
       header: "Status",
@@ -125,8 +136,17 @@ export default function CartonsPage() {
           />
           <Toolbar className="items-end">
             <SearchInput value={get("search")} onChange={(search) => update({ search })} placeholder="Scan QR koli, atau cari kode koli, SKU, nama barang, nomor penerimaan..." className="min-w-0 flex-1" autoFocus />
+            {data?.warehouses?.length ? (
+              <Select
+                aria-label="Gudang"
+                value={get("warehouse")}
+                onChange={(e) => update({ warehouse: e.target.value || null })}
+                options={[{ value: "", label: "Semua gudang" }, ...data.warehouses.map((w) => ({ value: String(w.id), label: w.name }))]}
+                className="w-full sm:w-48"
+              />
+            ) : null}
             {filtered ? (
-              <Button variant="ghost" onClick={() => update({ search: null, status: null, inbound: null, product: null })}>
+              <Button variant="ghost" onClick={() => update({ search: null, status: null, inbound: null, product: null, warehouse: null })}>
                 <Icons.close /> Reset
               </Button>
             ) : null}

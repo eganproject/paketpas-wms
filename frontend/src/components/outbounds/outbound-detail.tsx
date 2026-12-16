@@ -320,6 +320,7 @@ export function OutboundDetail({ id, variant = "sheet", onDeleted }: { id: strin
         ) : null}
         <dl className="space-y-3 border-t border-line pt-4 text-sm">
           {[
+            ...(outbound.warehouse ? [["Gudang", outbound.warehouse.name, false]] : []),
             ["Jenis", outbound.is_marketplace ? (outbound.marketplace ?? "Marketplace") : "Reguler", false],
             ["Resi", outbound.tracking_number || "—", true],
             ["Dibuat oleh", outbound.user?.name ?? "—", false],

@@ -12,6 +12,9 @@ use App\Models\StockAdjustment;
 use App\Models\StockMovement;
 use App\Models\SupplierReplacement;
 use App\Models\StockOpname;
+use App\Models\StockTransfer;
+use App\Models\Warehouse;
+use App\Models\WarehouseStock;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -86,7 +89,7 @@ class StockService
             throw ValidationException::withMessages(['status' => $blockers]);
         }
 
-        $this->guardAgainstNegativeStock($outbound->items);
+        $this->guardAgainstNegativeStock($outbound->items, $outbound->warehouseId());
 
         DB::transaction(function () use ($outbound) {
             foreach ($outbound->items as $item) {
@@ -226,7 +229,7 @@ class StockService
                     abs($difference),
                     $adjustment,
                     $adjustment->isForDamaged()
-                        ? "Penyesuaian stok rusak {$adjustment->code} — {$adjustment->reason}"
+                        ? "Penyesuaian stok karantina {$adjustment->code} — {$adjustment->reason}"
                         : "Penyesuaian stok {$adjustment->code} — {$adjustment->reason}",
                     // Saldo yang dikoreksi disebut dokumennya: layak jual atau rusak.
                     $adjustment->stockBucket(),
@@ -258,7 +261,7 @@ class StockService
             ]);
         }
 
-        $disposal->loadMissing('items.product');
+        $disposal->loadMissing('items.product', 'outputs.product');
 
         if ($blockers = $disposal->postingBlockers()) {
             throw ValidationException::withMessages(['status' => $blockers]);
@@ -268,13 +271,15 @@ class StockService
             $source = $disposal->sourceBucket();
             $target = $disposal->targetBucket();
 
-            $leaving = $disposal->isFromDamaged()
-                ? "Barang rusak {$disposal->code} — {$disposal->actionLabel()}"
-                : "Pengeluaran barang {$disposal->code} — {$disposal->actionLabel()}";
+            $leaving = match (true) {
+                $disposal->isRework() => "Bahan rakit ulang {$disposal->code}",
+                $disposal->isFromDamaged() => "Barang karantina {$disposal->code} — {$disposal->actionLabel()}",
+                default => "Pengeluaran barang {$disposal->code} — {$disposal->actionLabel()}",
+            };
 
             $arriving = match ($target) {
                 StockMovement::BUCKET_GOOD => "Perbaikan barang rusak {$disposal->code}",
-                StockMovement::BUCKET_DAMAGED => "Ditandai rusak {$disposal->code}",
+                StockMovement::BUCKET_DAMAGED => "Masuk karantina {$disposal->code}",
                 default => null,
             };
 
@@ -283,6 +288,16 @@ class StockService
 
                 if ($target !== null) {
                     $this->move($item->product_id, 'in', $item->quantity, $disposal, $arriving, $target);
+                }
+            }
+
+            // Hasil rakit ulang: barang jadi masuk stok layak jual dengan nomor
+            // dokumen yang sama, jadi bahan dan hasilnya bisa ditelusuri
+            // bersama di kartu stok.
+            if ($disposal->isRework()) {
+                foreach ($disposal->outputs as $output) {
+                    $this->move($output->product_id, 'in', $output->quantity, $disposal,
+                        "Hasil rakit ulang {$disposal->code}", StockMovement::BUCKET_GOOD);
                 }
             }
 
@@ -559,9 +574,13 @@ class StockService
         }
 
         return DB::transaction(function () use ($product, $target, $reference, $description) {
+            // Angka di berkas adalah saldo gudang dokumen import ini (gudang
+            // default bila tidak dipilih), bukan total semua gudang.
             $locked = Product::lockForUpdate()->findOrFail($product->id);
+            $warehouseId = $reference->warehouseId();
+            $current = WarehouseStock::goodIn($warehouseId, [$locked->id])[$locked->id] ?? 0;
 
-            $difference = $target - $locked->stock;
+            $difference = $target - $current;
 
             if ($difference === 0) {
                 return false;
@@ -580,19 +599,116 @@ class StockService
     }
 
     /**
+     * Proses pindah stok: unit keluar dari gudang asal dan masuk ke gudang
+     * tujuan dalam satu transaksi. Total stok barang tidak berubah.
+     */
+    public function postTransfer(StockTransfer $transfer): void
+    {
+        DB::transaction(function () use ($transfer) {
+            // Dibaca ulang dengan kunci: dua klik Proses tidak boleh sama-sama
+            // memindahkan stok.
+            $fresh = StockTransfer::lockForUpdate()->findOrFail($transfer->getKey());
+
+            if (! $fresh->isDraft()) {
+                throw ValidationException::withMessages([
+                    'status' => 'Pindah stok ini sudah diproses sebelumnya.',
+                ]);
+            }
+
+            $transfer->setRawAttributes($fresh->getAttributes(), true);
+            $transfer->load('items.product', 'fromWarehouse', 'toWarehouse');
+
+            if ($transfer->items->isEmpty()) {
+                throw ValidationException::withMessages(['items' => 'Belum ada barang yang dipindah.']);
+            }
+
+            if ((int) $transfer->from_warehouse_id === (int) $transfer->to_warehouse_id) {
+                throw ValidationException::withMessages(['to_warehouse_id' => 'Gudang asal dan tujuan harus berbeda.']);
+            }
+
+            if (! $transfer->toWarehouse?->is_active) {
+                throw ValidationException::withMessages(['to_warehouse_id' => 'Gudang tujuan tidak aktif.']);
+            }
+
+            $this->guardAgainstNegativeStock($transfer->items, (int) $transfer->from_warehouse_id);
+
+            $from = $transfer->fromWarehouse->name;
+            $to = $transfer->toWarehouse->name;
+
+            foreach ($transfer->items as $item) {
+                $this->move($item->product_id, 'out', $item->quantity, $transfer,
+                    "Pindah stok {$transfer->code} ke {$to}", StockMovement::BUCKET_GOOD, (int) $transfer->from_warehouse_id);
+                $this->move($item->product_id, 'in', $item->quantity, $transfer,
+                    "Pindah stok {$transfer->code} dari {$from}", StockMovement::BUCKET_GOOD, (int) $transfer->to_warehouse_id);
+            }
+
+            $this->moveTransferCartons($transfer);
+
+            $transfer->forceFill([
+                'status' => StockTransfer::STATUS_POSTED,
+                'posted_at' => now(),
+                'posted_by' => auth()->id(),
+            ])->save();
+        });
+    }
+
+    /**
+     * Koli yang discan pada pindah stok ikut berpindah gudang dan riwayatnya
+     * dicatat. Dicek ulang saat diproses: koli bisa saja dibuka atau dipindah
+     * dokumen lain sejak draf disimpan.
+     */
+    protected function moveTransferCartons(StockTransfer $transfer): void
+    {
+        $ids = $transfer->cartonLinks()->pluck('carton_id');
+
+        if ($ids->isEmpty()) {
+            return;
+        }
+
+        $cartons = \App\Models\Carton::query()->whereIn('id', $ids->all())->lockForUpdate()->get();
+        $errors = [];
+
+        foreach ($cartons as $carton) {
+            if (! $carton->isSealed()) {
+                $errors[] = "Koli {$carton->code} sudah dibuka. Hapus dari daftar koli lalu proses lagi.";
+            } elseif ((int) $carton->warehouse_id !== (int) $transfer->from_warehouse_id) {
+                $errors[] = "Koli {$carton->code} sudah tidak berada di gudang asal.";
+            }
+        }
+
+        if ($errors) {
+            throw ValidationException::withMessages(['cartons' => $errors]);
+        }
+
+        foreach ($cartons as $carton) {
+            $carton->update(['warehouse_id' => $transfer->to_warehouse_id]);
+            $carton->record(
+                \App\Models\Carton::EVENT_TRANSFERRED,
+                $transfer,
+                "{$transfer->code}: {$transfer->fromWarehouse->name} → {$transfer->toWarehouse->name}",
+                ['from_warehouse_id' => (int) $transfer->from_warehouse_id, 'to_warehouse_id' => (int) $transfer->to_warehouse_id],
+            );
+        }
+    }
+
+    /**
      * Catat satu pergerakan stok dan perbarui saldo barang.
      *
-     * Tiap barang punya dua saldo: layak jual dan rusak. Saldo mana yang
-     * disentuh ditentukan $bucket, dan pergerakannya menyimpan itu juga
-     * supaya kartu stok keduanya bisa direkonstruksi terpisah.
+     * Tiap barang punya dua saldo: layak jual dan rusak, dan keduanya
+     * dicatat per gudang (warehouse_stocks). Total di products selalu sama
+     * dengan jumlah semua gudang. Saldo mana yang disentuh ditentukan
+     * $bucket dan $warehouseId (bawaan: gudang dokumennya), dan
+     * pergerakannya menyimpan keduanya supaya kartu stok bisa
+     * direkonstruksi per saldo dan per gudang.
      */
     protected function move(
         int $productId,
         string $type,
         int $quantity,
-        Inbound|Outbound|ReturnReceipt|ProductImport|StockAdjustment|StockOpname|DamagedDisposal $reference,
+        Inbound|Outbound|ReturnReceipt|ProductImport|StockAdjustment|StockOpname|DamagedDisposal|StockTransfer $reference,
         string $description,
         string $bucket = StockMovement::BUCKET_GOOD,
+        ?int $warehouseId = null,
     ): void {
         // Kunci baris agar dua dokumen tidak menghitung saldo dari angka yang sama.
         $product = Product::lockForUpdate()->findOrFail($productId);
@@ -616,27 +732,47 @@ class StockService
             ]);
         }
 
+        $warehouseId ??= $reference instanceof StockTransfer
+            ? (int) $reference->from_warehouse_id
+            : $reference->warehouseId();
+        $warehouse = Warehouse::query()->findOrFail($warehouseId);
+
         $column = $bucket === StockMovement::BUCKET_DAMAGED ? 'damaged_stock' : 'stock';
+        $rows = $this->lockedWarehouseRows($product);
+        $row = $rows->get($warehouseId) ?? new WarehouseStock([
+            'warehouse_id' => $warehouseId,
+            'product_id' => $product->id,
+            'stock' => 0,
+            'damaged_stock' => 0,
+        ]);
+
         $current = (int) $product->{$column};
-
         $balance = $type === 'in' ? $current + $quantity : $current - $quantity;
+        $warehouseCurrent = (int) $row->{$column};
+        $warehouseBalance = $type === 'in' ? $warehouseCurrent + $quantity : $warehouseCurrent - $quantity;
 
-        if ($balance < 0) {
+        if ($balance < 0 || $warehouseBalance < 0) {
+            $where = Warehouse::isMulti() ? " di {$warehouse->name}" : '';
+            $left = min($warehouseCurrent, $current);
+
             throw ValidationException::withMessages([
                 'items' => $bucket === StockMovement::BUCKET_DAMAGED
-                    ? "Stok rusak {$product->name} tidak mencukupi (tersisa {$current} {$product->unit})."
-                    : "Stok {$product->name} tidak mencukupi (tersisa {$current} {$product->unit}).",
+                    ? "Stok karantina {$product->name}{$where} tidak mencukupi (tersisa {$left} {$product->unit})."
+                    : "Stok {$product->name}{$where} tidak mencukupi (tersisa {$left} {$product->unit}).",
             ]);
         }
 
+        $row->forceFill([$column => $warehouseBalance])->save();
         $product->forceFill([$column => $balance])->save();
 
         StockMovement::create([
             'product_id' => $product->id,
+            'warehouse_id' => $warehouseId,
             'type' => $type,
             'bucket' => $bucket,
             'quantity' => $quantity,
             'balance_after' => $balance,
+            'warehouse_balance_after' => $warehouseBalance,
             'reference_type' => $reference->getMorphClass(),
             'reference_id' => $reference->getKey(),
             'description' => $description,
@@ -645,21 +781,61 @@ class StockService
     }
 
     /**
-     * Cek ketersediaan stok sebelum transaksi dimulai supaya pesan error
-     * bisa menyebut semua barang yang bermasalah sekaligus.
+     * Saldo per gudang satu barang, dikunci, dan sudah disamakan dengan
+     * totalnya. Selisih dari saldo yang ditulis langsung ke products (data
+     * lama, impor di luar aplikasi) dibukukan ke gudang default, sama
+     * seperti yang ditampilkan WarehouseStock::breakdown.
      *
-     * @param  \Illuminate\Support\Collection<int, \App\Models\InboundItem|\App\Models\OutboundItem|\App\Models\ReturnReceiptItem>  $items
+     * Dipanggil sesudah baris products dikunci, jadi dua mutasi barang yang
+     * sama tidak bisa menyusun baris ini bersamaan.
+     *
+     * @return \Illuminate\Support\Collection<int, WarehouseStock> warehouse_id => baris
      */
-    protected function guardAgainstNegativeStock($items): void
+    protected function lockedWarehouseRows(Product $product): \Illuminate\Support\Collection
+    {
+        $rows = WarehouseStock::query()->lockForUpdate()->where('product_id', $product->id)->get()->keyBy('warehouse_id');
+
+        $driftGood = (int) $product->stock - (int) $rows->sum('stock');
+        $driftDamaged = (int) $product->damaged_stock - (int) $rows->sum('damaged_stock');
+
+        if ($driftGood !== 0 || $driftDamaged !== 0) {
+            $defaultId = Warehouse::defaultId();
+            $default = $rows->get($defaultId) ?? new WarehouseStock([
+                'warehouse_id' => $defaultId,
+                'product_id' => $product->id,
+                'stock' => 0,
+                'damaged_stock' => 0,
+            ]);
+            $default->forceFill([
+                'stock' => (int) $default->stock + $driftGood,
+                'damaged_stock' => (int) $default->damaged_stock + $driftDamaged,
+            ])->save();
+            $rows->put($defaultId, $default);
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Cek ketersediaan stok di gudang sumber sebelum transaksi dimulai
+     * supaya pesan error bisa menyebut semua barang yang bermasalah sekaligus.
+     *
+     * @param  \Illuminate\Support\Collection<int, \App\Models\OutboundItem|\App\Models\StockTransferItem>  $items
+     */
+    protected function guardAgainstNegativeStock($items, int $warehouseId): void
     {
         $errors = [];
+        $groups = $items->groupBy('product_id');
+        $available = WarehouseStock::goodIn($warehouseId, $groups->keys());
+        $where = Warehouse::isMulti() ? ' di '.Warehouse::query()->whereKey($warehouseId)->value('name') : '';
 
-        foreach ($items->groupBy('product_id') as $productId => $group) {
+        foreach ($groups as $productId => $group) {
             $product = $group->first()->product ?? Product::find($productId);
             $needed = $group->sum('quantity');
+            $have = $available[$productId] ?? 0;
 
-            if ($product && $needed > $product->stock) {
-                $errors[] = "Stok {$product->name} tidak mencukupi: butuh {$needed}, tersedia {$product->stock} {$product->unit}.";
+            if ($product && $needed > $have) {
+                $errors[] = "Stok {$product->name}{$where} tidak mencukupi: butuh {$needed}, tersedia {$have} {$product->unit}.";
             }
         }
 

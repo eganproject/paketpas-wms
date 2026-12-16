@@ -52,6 +52,7 @@ class StoreReturnReceiptRequest extends FormRequest
 
         return [
             'date' => ['required', 'date'],
+            'warehouse_id' => \App\Models\Warehouse::rule(),
             'type' => ['required', Rule::in([ReturnReceipt::TYPE_REGULAR, ReturnReceipt::TYPE_MARKETPLACE])],
             'sender' => ['required', 'string', 'max:255'],
 
@@ -149,6 +150,7 @@ class StoreReturnReceiptRequest extends FormRequest
     {
         return [
             'date' => 'tanggal',
+            'warehouse_id' => 'gudang',
             'type' => 'jenis retur',
             'sender' => 'pengirim',
             'marketplace' => 'marketplace',
