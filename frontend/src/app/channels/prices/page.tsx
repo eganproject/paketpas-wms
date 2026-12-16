@@ -30,7 +30,7 @@ interface Quote {
   message: string | null;
   sendable: boolean;
   pending: boolean;
-  /** Hanya untuk izin prices.view_cost. */
+  /** Hanya untuk izin fields.cost + fields.profit. */
   cost?: number | null;
   floor?: number | null;
 }

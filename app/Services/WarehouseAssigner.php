@@ -44,6 +44,12 @@ class WarehouseAssigner
             return (int) $account->stock_warehouse_id;
         }
 
+        // Klien bisa mematikan pilihan otomatis (Pengaturan Modul): semua
+        // pesanan ke gudang default, dipindah manual bila perlu.
+        if (! module_setting('warehouses.auto_assign')) {
+            return $defaultId;
+        }
+
         $candidates = Warehouse::query()->active()->ordered()->pluck('id');
 
         if ($candidates->count() < 2) {

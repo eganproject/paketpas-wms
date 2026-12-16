@@ -379,7 +379,7 @@ class ProductImportService
         $entries = collect();
 
         // HPP hanya ditulis oleh yang boleh membuka Ringkasan Bisnis.
-        $canSetCost = (bool) auth()->user()?->can('owner-reports.view');
+        $canSetCost = (bool) auth()->user()?->can('fields.cost');
 
         foreach ($rows as $row) {
             $sku = $this->value($row, $header, 'sku');

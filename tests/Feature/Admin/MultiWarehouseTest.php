@@ -213,6 +213,19 @@ class MultiWarehouseTest extends TestCase
         $this->assertSame($this->branch->id, $small->refresh()->warehouse_id);
     }
 
+    public function test_client_can_turn_off_automatic_warehouse_choice(): void
+    {
+        $this->receive($this->main, 1);
+        $this->receive($this->branch, 5);
+
+        app(\App\Modules\ModuleSettings::class)->put(new \App\Modules\Definitions\Warehouses, ['warehouses.auto_assign' => false], $this->admin);
+
+        $order = ShipmentOrder::create(['tracking_number' => 'SPX-9', 'marketplace' => 'Shopee']);
+        $order->items()->create(['sku' => 'KAOS-01', 'product_name' => 'Kaos', 'quantity' => 3, 'product_id' => $this->item->id]);
+
+        $this->assertSame($this->main->id, app(WarehouseAssigner::class)->pick($order));
+    }
+
     public function test_a_shipped_order_cannot_change_warehouse(): void
     {
         $this->receive($this->main, 3);

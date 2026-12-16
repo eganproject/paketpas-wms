@@ -106,22 +106,22 @@ const aging = {
     range: { from: "2026-12-01", to: "2026-12-15" },
     data: {
       buckets: {
-        "0-30": { key: "0-30", label: "Laku ≤ 30 hari", products: 0, units: 0, value: 0 },
-        "31-60": { key: "31-60", label: "31–60 hari", products: 0, units: 0, value: 0 },
-        "61-90": { key: "61-90", label: "61–90 hari", products: 0, units: 0, value: 0 },
-        "90+": { key: "90+", label: "Lebih dari 90 hari", products: 0, units: 0, value: 0 },
-        never: { key: "never", label: "Belum pernah terjual", products: 1, units: 120, value: 1980000 },
+        "0-30": { key: "0-30", label: "Laku ≤ 30 hari", products: 0, units: 0, stock_value: 0 },
+        "31-60": { key: "31-60", label: "31–60 hari", products: 0, units: 0, stock_value: 0 },
+        "61-90": { key: "61-90", label: "61–90 hari", products: 0, units: 0, stock_value: 0 },
+        "90+": { key: "90+", label: "Lebih dari 90 hari", products: 0, units: 0, stock_value: 0 },
+        never: { key: "never", label: "Belum pernah terjual", products: 1, units: 120, stock_value: 1980000 },
       },
       rows: {
         data: [
           {
             product: { id: 3, sku: "SKU-003", name: "Barang Lama", stock: 120, is_bundle: false, is_variant: false, variant_label: "", image_url: null, available_stock: 120, stock_status: "aman" },
-            stock: 120, cost: 16500, value: 1980000, last_out: null, age: null, bucket: "never",
+            stock: 120, cost: 16500, stock_value: 1980000, last_out: null, age: null, bucket: "never",
           },
         ],
         meta,
       },
-      totals: { products: 1, units: 120, damaged: 0, idle_units: 120, value: 1980000, idle_value: 1980000, missing_cost: 0 },
+      totals: { products: 1, units: 120, damaged: 0, idle_units: 120, stock_value: 1980000, idle_stock_value: 1980000, missing_cost: 0 },
     },
   },
 };

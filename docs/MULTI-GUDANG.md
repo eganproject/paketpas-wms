@@ -42,6 +42,8 @@ barang jadi saldo Gudang Utama, semua dokumen dan mutasi lama diberi
   3. gudang aktif pertama (default dulu, lalu urut nama) yang stok bebasnya
      cukup untuk seluruh pesanan (isi paket dipecah);
   4. tidak ada yang cukup → gudang default.
+  Langkah 3 bisa dimatikan klien di Pengaturan Modul (`warehouses.auto_assign`,
+  `app/Modules/Definitions/Warehouses.php`); pesanan lalu masuk ke gudang default.
   Admin bisa memindah gudang pengirim manual di Pesanan selama barang keluar
   belum diproses.
 - **Stok ke toko.** Toko bersumber "total" mendapat stok bebas semua gudang;

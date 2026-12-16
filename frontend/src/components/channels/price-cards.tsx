@@ -21,7 +21,7 @@ export interface PriceRule {
   markup_amount: string | number;
   rounding_step: number;
   rounding_mode: "up" | "nearest" | "down";
-  /** Tidak dikirim tanpa izin prices.view_cost. */
+  /** Tidak dikirim tanpa izin fields.cost + fields.profit. */
   min_margin_percent?: string | number | null;
 }
 
