@@ -227,6 +227,12 @@ class FrontendAdapterTest extends TestCase
 
         $hrefs = collect($response->json('navigation'))->flatMap(fn ($s) => collect($s['items'])->pluck('href'));
         $this->assertContains('/admin/products', $hrefs->all());
+
+        // Ctrl K mencari per tab dengan kata kunci tab itu sendiri.
+        $tabs = collect($response->json('navigation'))->flatMap(fn ($s) => collect($s['items'])->flatMap(fn ($i) => $i['tabs']));
+        $handover = $tabs->firstWhere('href', '/admin/outbounds/handover');
+        $this->assertStringContainsString('kurir', $handover['keywords']);
+        $this->assertStringNotContainsString('shopee', $handover['keywords']);
     }
 
     public function test_session_menu_follows_permissions(): void

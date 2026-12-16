@@ -41,7 +41,10 @@ function entries(sections: NavSection[]): Entry[] {
   for (const section of sections) {
     const group = section.label ?? "Umum";
     for (const item of section.items) {
-      const pages = item.tabs.length ? item.tabs.map((t) => ({ ...t, keywords: item.keywords })) : [item];
+      // Tab memakai kata kuncinya sendiri (mis. "lembur" hanya di tab Lembur).
+      // Kata kunci menu induk adalah gabungan semua tab, jadi hanya dipakai
+      // bila server lama belum mengirim kata kunci per tab.
+      const pages = item.tabs.length ? item.tabs.map((t) => ({ ...t, keywords: t.keywords ?? item.keywords })) : [item];
       for (const page of pages) {
         out.push({ id: `p:${page.href}`, label: page.label, group, href: page.href, icon: page.icon, keywords: `${page.keywords ?? ""} ${item.label}` });
         if (page.create) {
@@ -51,6 +54,33 @@ function entries(sections: NavSection[]): Entry[] {
     }
   }
   return out;
+}
+
+function normalize(text: string): string {
+  return ` ${text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
+}
+
+/**
+ * Penyaring Ctrl K. Bawaan cmdk mencocokkan huruf berurutan di mana saja
+ * ("lembur" → "Daftar Pesanan Penjualan" karena kata kuncinya panjang),
+ * sehingga halaman yang tidak terkait naik ke atas. Di sini setiap kata yang
+ * diketik harus muncul utuh di nama atau kata kunci; awal kata dan nama
+ * halaman diberi nilai lebih tinggi. keywords[0] = nama halaman.
+ */
+export function paletteFilter(value: string, search: string, keywords: string[] = []): number {
+  const words = normalize(search).trim().split(" ").filter(Boolean);
+  if (!words.length) return 1;
+  const label = normalize(keywords[0] ?? value);
+  const rest = normalize(`${keywords.slice(1).join(" ")} ${value}`);
+  let total = 0;
+  for (const word of words) {
+    if (label.includes(` ${word}`)) total += 4;
+    else if (label.includes(word)) total += 3;
+    else if (rest.includes(` ${word}`)) total += 2;
+    else if (rest.includes(word)) total += 1;
+    else return 0;
+  }
+  return total / (words.length * 4);
 }
 
 const groupClass =
@@ -127,7 +157,7 @@ export function CommandPalette({
         <Dialog.Overlay className="fixed inset-0 z-50 bg-stone-900/30 animate-fade-in" />
         <Dialog.Content aria-describedby={undefined} className="fixed inset-x-3 top-[10dvh] z-50 mx-auto max-w-xl overflow-hidden rounded-2xl border border-line bg-white shadow-2xl animate-fade-in">
           <Dialog.Title className="sr-only">Cari halaman</Dialog.Title>
-          <Command label="Cari halaman" loop>
+          <Command label="Cari halaman" loop filter={paletteFilter}>
             <div className="flex items-center gap-2 border-b border-line px-4">
               <Icons.search className="size-4 text-stone-400" aria-hidden="true" />
               <Command.Input
@@ -158,7 +188,7 @@ export function CommandPalette({
                   {group.items.map((item) => (
                     // Hasil server sudah tersaring; kata kunci pencarian ikut
                     // sebagai keywords supaya cmdk tidak menyembunyikannya.
-                    <Command.Item key={item.id} value={`data ${item.id} ${item.title}`} keywords={[search]} onSelect={() => go(item.href)} className={itemClass}>
+                    <Command.Item key={item.id} value={`data ${item.id}`} keywords={[item.title, search]} onSelect={() => go(item.href)} className={itemClass}>
                       <NavIcon name={item.icon} className="size-4 text-stone-500" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium">{item.title}</span>
@@ -173,7 +203,8 @@ export function CommandPalette({
                   {items.map((entry) => (
                     <Command.Item
                       key={entry.id}
-                      value={`${entry.label} ${entry.group} ${entry.keywords}`}
+                      value={entry.id}
+                      keywords={[entry.label, entry.group, entry.keywords]}
                       onSelect={() => go(entry.href)}
                       className={itemClass}
                     >

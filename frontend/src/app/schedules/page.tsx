@@ -27,7 +27,8 @@ interface Cell {
   shift_id: number | null;
   label: string | null;
   time: string | null;
-  source: "schedule" | "pattern" | "employee" | string;
+  /** ScheduleResolver::SOURCE_* di Laravel (null: belum ada jam kerja). */
+  source: "jadwal" | "pola" | "jam_kerja" | null;
   scheduled: boolean;
   note: string | null;
 }
@@ -67,7 +68,7 @@ const WEEKDAYS = [
   { value: 7, label: "Min" },
 ];
 
-const SOURCE_LABEL: Record<string, string> = { schedule: "diatur per tanggal", pattern: "dari pola shift", employee: "dari jam kerja karyawan" };
+const SOURCE_LABEL: Record<string, string> = { jadwal: "diatur per tanggal", pola: "dari pola shift", jam_kerja: "dari jam kerja karyawan" };
 
 interface Editor {
   employeeIds: number[];
@@ -256,7 +257,7 @@ export default function SchedulesPage() {
                           {cell?.scheduled ? <span className="absolute top-1 right-1 size-1.5 rounded-full bg-ink" aria-hidden="true" /> : null}
                         </span>
                       );
-                      const title = `${row.employee.name}, ${d.label}: ${label}${cell?.time ? ` ${cell.time}` : ""} (${SOURCE_LABEL[cell?.source ?? ""] ?? cell?.source ?? ""})${cell?.note ? `, ${cell.note}` : ""}`;
+                      const title = `${row.employee.name}, ${d.label}: ${label}${cell?.time ? ` ${cell.time}` : ""}${cell?.source ? ` (${SOURCE_LABEL[cell.source] ?? cell.source})` : " (belum ada jam kerja)"}${cell?.note ? `, ${cell.note}` : ""}`;
                       return (
                         <td key={d.date} className="border-b border-line p-1">
                           {canEdit ? (

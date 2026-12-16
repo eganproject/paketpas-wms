@@ -35,6 +35,8 @@ export interface NavTab {
   icon: string;
   href: string;
   badge: number | null;
+  /** Kata kunci tab ini saja (Ctrl K); kata kunci menu induk ada di NavItem. */
+  keywords?: string;
   create: string | null;
 }
 
