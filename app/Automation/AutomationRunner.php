@@ -5,7 +5,6 @@ namespace App\Automation;
 use App\Billing\ModuleAccess;
 use App\Models\AppSetting;
 use App\Tenancy\TenantContext;
-use Illuminate\Support\Facades\Cache;
 use InvalidArgumentException;
 
 /**
@@ -28,7 +27,7 @@ class AutomationRunner
 
         // Saklar dibaca langsung (bukan dari cache) supaya mematikan
         // otomatisasi berlaku untuk pekerjaan yang sudah terlanjur antre.
-        Cache::forget(TenantContext::current()->cacheKey('app-setting.'.$enabledKey));
+        AppSetting::forgetCache();
 
         if (module_setting($enabledKey) !== true) {
             return null;
