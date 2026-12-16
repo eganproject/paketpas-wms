@@ -343,7 +343,7 @@ class ReturnReceiptController extends Controller implements HasMiddleware
     {
         $return->load('items.product');
 
-        $selfApprove = $request->user()->can('returns.approve');
+        $selfApprove = $this->approvals->maySelfApprove($return, $request->user(), 'returns.approve');
 
         try {
             $selfApprove

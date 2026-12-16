@@ -76,6 +76,8 @@ export interface SessionData {
   } | null;
   /** Modul per paket (mis. Absensi & Karyawan) dan statusnya untuk klien ini. */
   modules?: SessionModule[];
+  /** Pengaturan Modul yang berlaku: kunci lengkap => nilai. */
+  settings?: Record<string, boolean | number | string | null>;
   module_override_labels?: Record<ModuleOverride, string>;
   navigation: NavSection[];
   csrf_token: string;

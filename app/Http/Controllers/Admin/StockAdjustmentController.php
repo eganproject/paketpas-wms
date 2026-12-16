@@ -286,7 +286,7 @@ class StockAdjustmentController extends Controller implements HasMiddleware
     {
         $adjustment->load('items.product');
 
-        $selfApprove = $request->user()->can('adjustments.approve');
+        $selfApprove = $this->approvals->maySelfApprove($adjustment, $request->user(), 'adjustments.approve');
 
         try {
             $selfApprove

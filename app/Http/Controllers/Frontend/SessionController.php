@@ -53,6 +53,10 @@ class SessionController extends Controller
                 'enabled' => $modules->enabled($user->tenant_id, $module['code']),
             ])->values(),
             'module_override_labels' => ModuleAccess::OVERRIDE_LABELS,
+            // Nilai Pengaturan Modul yang berlaku (hanya modul yang terbuka),
+            // supaya form bisa menandai kolom wajib, menyembunyikan tombol, dsb.
+            // Penjaga sebenarnya tetap di Laravel.
+            'settings' => $this->settings($user->tenant_id),
             'navigation' => collect(Navigation::sections())->map(fn (array $section) => [
                 'key' => $section['key'],
                 'label' => $section['label'],
@@ -75,6 +79,25 @@ class SessionController extends Controller
             ])->values(),
             'csrf_token' => csrf_token(),
         ]);
+    }
+
+    /** @return array<string, mixed>|object */
+    protected function settings(?int $tenantId): array
+    {
+        $settings = app(\App\Modules\ModuleSettings::class);
+        $values = [];
+
+        foreach (app(\App\Modules\ModuleRegistry::class)->all() as $definition) {
+            if (! $settings->available($definition, $tenantId)) {
+                continue;
+            }
+            foreach ($definition->settings() as $setting) {
+                $values[$setting->key] = $settings->get($setting->key);
+            }
+        }
+
+        // Objek JSON, juga bila kosong.
+        return $values === [] ? (object) [] : $values;
     }
 
     protected function path(string $url): string

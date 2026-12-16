@@ -4,6 +4,7 @@ namespace App\Modules\Definitions;
 
 use App\Access\FieldGroup;
 use App\Modules\ModuleDefinition;
+use App\Modules\Setting;
 
 /** Penjualan & harga (modul inti): pemilik data sensitif harga jual dan laba. */
 class Sales extends ModuleDefinition
@@ -21,6 +22,20 @@ class Sales extends ModuleDefinition
     public function order(): int
     {
         return 15;
+    }
+
+    public function description(): string
+    {
+        return 'Aturan penjualan manual (di luar marketplace).';
+    }
+
+    public function settings(): array
+    {
+        return [
+            Setting::boolean('sales.require_sale_amount', 'Penjualan manual wajib isi total harga jual')
+                ->default(false)
+                ->help('Berlaku untuk pengguna yang boleh melihat harga jual; omzet di Ringkasan Bisnis jadi lengkap.'),
+        ];
     }
 
     public function sensitiveFields(): array

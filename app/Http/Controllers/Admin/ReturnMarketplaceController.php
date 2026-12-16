@@ -501,7 +501,8 @@ class ReturnMarketplaceController extends Controller implements HasMiddleware
         $return->load('items.product');
 
         $data = $request->validate([
-            'reason' => ['nullable', Rule::in(ReturnReceipt::reasons())],
+            // Pengaturan Modul › Retur: alasan retur bisa diwajibkan.
+            'reason' => [module_setting('returns.require_reason') ? 'required' : 'nullable', Rule::in(ReturnReceipt::reasons())],
             'note' => ['nullable', 'string', 'max:1000'],
             'items' => ['array'],
             'items.*.good' => ['required_with:items.*', 'integer', 'min:0'],
@@ -559,7 +560,7 @@ class ReturnMarketplaceController extends Controller implements HasMiddleware
 
         $return->load('items.product');
 
-        $selfApprove = $request->user()->can('returns.approve');
+        $selfApprove = $this->approvals->maySelfApprove($return, $request->user(), 'returns.approve');
 
         try {
             $selfApprove

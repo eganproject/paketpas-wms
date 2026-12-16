@@ -718,7 +718,7 @@ class DamagedStockController extends Controller implements HasMiddleware
     {
         $disposal->load('items.product', 'outputs.product');
 
-        $selfApprove = $request->user()->can('disposals.approve');
+        $selfApprove = $this->approvals->maySelfApprove($disposal, $request->user(), 'disposals.approve');
 
         try {
             $selfApprove

@@ -58,7 +58,9 @@ class Payroll extends ModuleDefinition
 
 - Nilai disimpan di tabel `app_settings` (per tenant), kunci = nama lengkap setelan. Riwayat perubahan otomatis (`module_setting_changes`).
 - Baca: `module_setting('payroll.bpjs_kesehatan')` -> sudah bertipe (bool/int/float/string), default bila belum diisi.
-- Tulis dari kode (jarang): `app(App\Modules\ModuleSettings::class)->put(['payroll.x' => true], $user)`.
+- Tulis dari kode (jarang): `app(App\Modules\ModuleSettings::class)->put(app(App\Modules\ModuleRegistry::class)->find('payroll'), ['payroll.x' => true], $user)`
+  (tanda tangan: `put(ModuleDefinition $definition, array $input, ?User $actor = null): array`, mengembalikan kunci yang berubah).
+- Di React: `const { setting } = useSession(); setting("payroll.x")` (nilai dari sesi, hanya modul yang terbuka).
 - UI: halaman generik `/app/settings` (menu Pengaturan > Pengaturan Modul) merender semua modul yang aktif untuk klien.
   Tidak perlu halaman pengaturan sendiri. Modul yang dimatikan pemilik SaaS tidak tampil dan tidak bisa diubah.
 - `requires('kunci.lain')`: setelan hanya tampil/berlaku bila setelan boolean itu menyala.
@@ -88,3 +90,17 @@ bila prasyaratnya tidak ada (Super Admin selalu lolos). Modul baru boleh menamba
 ## 6. Tes
 - `tests/Feature/Admin/ModuleSettingsTest.php`, `tests/Feature/Admin/FieldAccessTest.php`, `tests/Feature/Admin/UserPermissionOverrideTest.php`.
 - Tes modul baru: daftarkan definisi palsu lewat `app(ModuleRegistry::class)->register(new class extends ModuleDefinition {...})`.
+
+## 7. Setelan modul inti yang sudah ada
+| Kunci | Arti | Bawaan |
+|---|---|---|
+| `orders.normal_ship_days` | Batas kirim pesanan (hari) | 2 |
+| `orders.scan_allow_quantity` | QC Kemas boleh isi jumlah sekaligus | ya |
+| `sales.require_sale_amount` | Penjualan manual wajib harga jual (bagi yang boleh melihat harga) | tidak |
+| `inbounds.require_supplier` | Barang masuk wajib pemasok | tidak |
+| `approvals.self_approve_<jenis>` | Pengaju berwenang langsung menyetujui (inbounds, outbounds manual, returns, adjustments, opnames, disposals); mati = wajib orang kedua | ya |
+| `adjustments.require_note` | Penyesuaian stok wajib catatan | tidak |
+| `opnames.require_all_counted` | Opname wajib semua barang dihitung | tidak |
+| `returns.require_reason` | Retur wajib alasan (dokumen & stasiun) | tidak |
+| `disposals.supplier_return_alert_days` | Retur pemasok dianggap terlambat (hari) | 14 |
+| `attendance.*` | Selfie, luar radius, metode absen bawaan | — |

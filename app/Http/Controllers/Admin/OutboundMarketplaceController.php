@@ -61,6 +61,8 @@ class OutboundMarketplaceController extends Controller implements HasMiddleware
             // antrean serah terima, bukan pekerjaan stasiun ini lagi.
             'pending' => Outbound::stillScanning()->latest('id')->take(5)->get(),
             'handoverCount' => Outbound::awaitingHandover()->count(),
+            // Pengaturan Modul › Pesanan: isi jumlah sekaligus boleh/tidak.
+            'allowQuantity' => (bool) module_setting('orders.scan_allow_quantity'),
         ]);
     }
 
