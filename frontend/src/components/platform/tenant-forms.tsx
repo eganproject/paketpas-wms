@@ -85,6 +85,13 @@ export function CreateTenantForm() {
   );
 }
 
+/** " Butuh modul X." bila modul ini hanya terbuka kalau modul lain terbuka. */
+function requiresText(requires: string[] | undefined, catalog: { code: string; label: string }[]): string {
+  if (!requires?.length) return "";
+  const labels = requires.map((code) => catalog.find((m) => m.code === code)?.label ?? code);
+  return ` Butuh modul ${labels.join(", ")} juga terbuka.`;
+}
+
 export function EditTenantForm({ tenant, modules = {} }: { tenant: TenantData; modules?: TenantModuleState }) {
   const { session } = useSession();
   const catalog = session?.modules ?? [];
@@ -140,7 +147,7 @@ export function EditTenantForm({ tenant, modules = {} }: { tenant: TenantData; m
           <Field
             key={module.code}
             label={`Modul ${module.label}`}
-            hint={`Sekarang ${state?.enabled ? "terbuka" : "tertutup"}. "Ikut paket" memakai isi paket langganannya; klien tanpa langganan tetap terbuka.`}
+            hint={`Sekarang ${state?.enabled ? "terbuka" : "tertutup"}. "Ikut paket" memakai isi paket langganannya; klien tanpa langganan tetap terbuka.${requiresText(module.requires, catalog)}`}
             error={form.error("modules")}
           >
             <Select

@@ -225,6 +225,9 @@ function SummaryTab({ data }: { data: TenantShow }) {
                       <div className="min-w-0">
                         <p className="text-sm font-medium text-ink">{m.label}</p>
                         <p className="text-xs text-stone-500">{m.description}</p>
+                        {m.requires?.length ? (
+                          <p className="text-xs text-stone-400">Butuh: {m.requires.map((code) => catalog.find((c) => c.code === code)?.label ?? code).join(", ")}</p>
+                        ) : null}
                       </div>
                       <span className="flex shrink-0 flex-col items-end gap-1">
                         <Badge tone={state?.enabled ? "success" : "neutral"}>{state?.enabled ? "Terbuka" : "Tertutup"}</Badge>
