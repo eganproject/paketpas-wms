@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin\Channels;
 
+use App\Channels\ChannelOrderFulfillment;
 use App\Channels\ChannelReturnLinker;
 use App\Channels\ListingSynchronizer;
 use App\Http\Controllers\Controller;
@@ -32,6 +33,7 @@ class ChannelListingController extends Controller implements HasMiddleware
     public function __construct(
         private readonly ListingSynchronizer $listings,
         private readonly ChannelReturnLinker $returns,
+        private readonly ChannelOrderFulfillment $fulfillment,
     ) {}
 
     public static function middleware(): array
@@ -105,6 +107,7 @@ class ChannelListingController extends Controller implements HasMiddleware
 
         $this->listings->mapManually($listing, $product);
         $this->returns->retryPending($listing->account);
+        $this->fulfillment->retryWaiting($listing->channel_account_id);
 
         return back()->with('success', "Listing \"{$listing->title}\" dipasangkan manual ke {$product->sku}.");
     }
@@ -114,6 +117,7 @@ class ChannelListingController extends Controller implements HasMiddleware
     {
         $this->listings->resetToAuto($listing);
         $this->returns->retryPending($listing->account);
+        $this->fulfillment->retryWaiting($listing->channel_account_id);
 
         $message = $listing->product_id
             ? "Listing \"{$listing->title}\" kembali dicocokkan otomatis."
@@ -132,6 +136,7 @@ class ChannelListingController extends Controller implements HasMiddleware
         $account = $request->filled('account') ? ChannelAccount::query()->findOrFail($request->integer('account')) : null;
         $changed = $this->listings->autoMatch($account);
         $linked = $this->returns->retryPending($account);
+        $this->fulfillment->retryWaiting($account?->id);
 
         $message = "Cocokkan otomatis selesai: {$changed} listing berubah pasangan.";
 

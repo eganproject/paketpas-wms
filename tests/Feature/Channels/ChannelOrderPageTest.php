@@ -34,13 +34,16 @@ class ChannelOrderPageTest extends TestCase
 
     public function test_the_orders_menu_lists_orders_from_the_shops(): void
     {
+        config(['channels.import_enabled' => false]);
         $account = $this->account('SHOP-A');
-        $this->ingest($account, 'ORDER-DI-GUDANG', 'SPXID111');
-        $this->ingest($account, 'ORDER-BELUM', 'SPXID222');
+        $this->listing($account, 'P-1', $this->product('SKU-A', 10));
 
-        // Resi pertama sudah diunggah lewat Import Resi.
+        // Resi pertama sudah ada dari Import Resi lama: pesanan toko disambung, tidak digandakan.
         $import = ShipmentImport::create(['filename' => 'resi.csv', 'source' => 'ginee', 'row_count' => 1, 'detected_columns' => ['tracking_number']]);
-        $order = $import->orders()->create(['tracking_number' => 'SPXID111', 'marketplace' => 'Shopee', 'order_date' => now()]);
+        $import->orders()->create(['tracking_number' => 'SPXID111', 'marketplace' => 'Shopee', 'order_date' => now()]);
+
+        $this->ingest($account, 'ORDER-DI-GUDANG', 'SPXID111');
+        $this->ingest($account, 'ORDER-BELUM', 'SPXID222', 'P-BARU');
 
         $html = $this->actingAs($this->admin)->get(route('admin.channels.orders.index'))
             ->assertOk()
@@ -51,8 +54,10 @@ class ChannelOrderPageTest extends TestCase
             ->getContent();
 
         $this->assertStringContainsString(route('admin.orders.index', ['search' => 'SPXID111']), html_entity_decode($html));
-        $this->assertSame(1, substr_count($html, "Ada di data resi</a>"));
-        $this->assertSame(2, substr_count($html, "Belum ada di data resi"), "Satu di catatan, satu di pesanan yang belum diunggah.");
+        $this->assertSame(1, substr_count($html, 'Gudang: '));
+        $this->assertSame(1, substr_count($html, 'Petakan SKU dulu'));
+        $this->assertSame(1, \App\Models\ShipmentOrder::where('tracking_number', 'SPXID111')->count());
+        $this->assertStringNotContainsString('Import Resi', $html);
 
         // Nominal uang tidak ditampilkan di halaman ini.
         $this->assertStringNotContainsString('12.345', $html);
@@ -90,12 +95,12 @@ class ChannelOrderPageTest extends TestCase
         $this->actingAs($staff)->get(route('admin.channels.orders.index'))->assertForbidden();
     }
 
-    protected function ingest($account, string $id, string $tracking): void
+    protected function ingest($account, string $id, string $tracking, string $productId = 'P-1'): void
     {
         app(ChannelOrderIngestor::class)->ingest($account, new ChannelOrderData(
             externalOrderId: $id,
             status: 'to_ship',
-            items: [new ChannelOrderItemData(1, 'P-1', '', 'SKU-A', 'Barang A', '12345')],
+            items: [new ChannelOrderItemData(1, $productId, '', $productId === 'P-1' ? 'SKU-A' : 'SKU-LAIN', 'Barang A', '12345')],
             buyerName: 'Pembeli',
             totalAmount: '12345',
             trackingNumber: $tracking,

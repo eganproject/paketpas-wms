@@ -4,6 +4,7 @@ namespace App\Jobs\Channels;
 
 use App\Channels\ChannelOrderIngestor;
 use App\Channels\ChannelRegistry;
+use App\Channels\ChannelStockNotifier;
 use App\Channels\ChannelReturnLinker;
 use App\Channels\ChannelThrottle;
 use App\Channels\Contracts\SupportsReturns;
@@ -47,7 +48,7 @@ class ProcessChannelWebhook implements ShouldQueue
         return [30, 120, 600, 1800];
     }
 
-    public function process(ChannelRegistry $registry, ChannelOrderIngestor $ingestor, ChannelThrottle $throttle, ChannelReturnLinker $linker): void
+    public function process(ChannelRegistry $registry, ChannelOrderIngestor $ingestor, ChannelThrottle $throttle, ChannelReturnLinker $linker, ChannelStockNotifier $notifier): void
     {
         $event = ChannelWebhookEvent::query()->find($this->eventId);
 
@@ -101,6 +102,7 @@ class ProcessChannelWebhook implements ShouldQueue
 
                 if ($found !== null) {
                     $ingestor->ingest($account, $found);
+                    $notifier->productsChanged($ingestor->takeTouchedProducts());
                 }
             } else {
                 $found = $driver->fetchReturn($account, $returnId);

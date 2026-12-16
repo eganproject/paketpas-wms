@@ -34,17 +34,17 @@ class OutboundScanController extends Controller implements HasMiddleware
 
     public function show(Outbound $outbound): View|RedirectResponse
     {
-        if (! $outbound->isMarketplace()) {
+        if (! $outbound->usesPackingFlow()) {
             return redirect()
                 ->route('admin.outbounds.show', $outbound)
-                ->with('error', 'Verifikasi scan hanya berlaku untuk pengiriman marketplace.');
+                ->with('error', "Scan nomor dokumen {$outbound->code} di QC Kemas untuk mengemas penjualan manual ini.");
         }
 
         // Satu layar untuk QC: dokumen yang berasal dari data import dibuka
         // di QC Kemas pada resinya. Halaman verifikasi per dokumen tinggal
         // dipakai untuk dokumen marketplace yang dibuat manual (tanpa data
         // import), yang tidak bisa dicari stasiun lewat resinya.
-        if ($outbound->shipment_order_id && filled($outbound->tracking_number)
+        if (($outbound->shipment_order_id && filled($outbound->tracking_number) || ! $outbound->isMarketplace())
             && request()->user()->can('outbounds.create')
             && Outbound::stillScanning()->whereKey($outbound->getKey())->exists()) {
             return redirect()->route('admin.outbounds.marketplace', ['outbound' => $outbound->id]);

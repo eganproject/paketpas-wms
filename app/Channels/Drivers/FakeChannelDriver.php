@@ -5,6 +5,7 @@ namespace App\Channels\Drivers;
 use App\Channels\Contracts\ChannelDriver;
 use App\Channels\Contracts\SupportsOrderFinance;
 use App\Channels\Contracts\SupportsPricePush;
+use App\Channels\Contracts\SupportsShipping;
 use App\Channels\Data\ChannelOrderData;
 use App\Channels\Data\CredentialSet;
 use App\Channels\Data\ListingData;
@@ -24,7 +25,7 @@ use Throwable;
  * Marketplace tiruan di memori untuk tes. Tidak pernah memanggil jaringan.
  * Juga jadi contoh bentuk driver untuk Shopee/TikTok di tahap 3.
  */
-class FakeChannelDriver implements ChannelDriver, SupportsOrderFinance, SupportsPricePush
+class FakeChannelDriver implements ChannelDriver, SupportsOrderFinance, SupportsPricePush, SupportsShipping
 {
     public const WEBHOOK_SECRET = 'fake-webhook-secret';
 
@@ -51,6 +52,15 @@ class FakeChannelDriver implements ChannelDriver, SupportsOrderFinance, Supports
 
     /** @var array<string, OrderFinanceData> "shopId|orderId" => rincian dana */
     public array $finance = [];
+
+    /** @var list<array{account: int, order: string, method: string}> */
+    public array $shipments = [];
+
+    /** @var array<string, string|null> "shopId|orderId" => resi yang terbit saat atur kirim */
+    public array $issueTracking = [];
+
+    /** @var array<string, string> "shopId|orderId" => PDF label */
+    public array $labels = [];
 
     public int $pageSize = 50;
 
@@ -222,6 +232,22 @@ class FakeChannelDriver implements ChannelDriver, SupportsOrderFinance, Supports
             externalOrderId: isset($data['order_id']) ? (string) $data['order_id'] : null,
             environment: (string) ($data['environment'] ?? 'live'),
         );
+    }
+
+    public function arrangeShipment(ChannelAccount $account, string $externalOrderId, string $method): ?string
+    {
+        $this->call('arrangeShipment', $account);
+        $this->shipments[] = ['account' => $account->id, 'order' => $externalOrderId, 'method' => $method];
+        $key = $account->external_shop_id.'|'.$externalOrderId;
+
+        return array_key_exists($key, $this->issueTracking) ? $this->issueTracking[$key] : 'FAKE-'.$externalOrderId;
+    }
+
+    public function shippingLabel(ChannelAccount $account, string $externalOrderId): ?string
+    {
+        $this->call('shippingLabel', $account);
+
+        return $this->labels[$account->external_shop_id.'|'.$externalOrderId] ?? null;
     }
 
     /** @return int jumlah panggilan untuk metode tertentu */

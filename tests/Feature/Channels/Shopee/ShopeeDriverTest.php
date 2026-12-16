@@ -30,6 +30,33 @@ class ShopeeDriverTest extends TestCase
         $this->driver = app(ShopeeDriver::class);
     }
 
+    // ------------------------------------------------------------ atur kirim
+
+    public function test_arranging_shipment_drops_off_and_returns_the_new_waybill(): void
+    {
+        $account = $this->shopeeAccount();
+        $this->shopee('/api/v2/order/get_order_detail', ['response' => ['order_list' => [$this->orderDetail('A1')]]]);
+        $this->shopee('/api/v2/logistics/get_shipping_parameter', ['response' => [
+            'info_needed' => ['pickup' => ['address_id', 'pickup_time_id'], 'dropoff' => []],
+            'pickup' => ['address_list' => []],
+        ]]);
+        $this->shopee('/api/v2/logistics/ship_order', ['response' => []]);
+        $this->shopee('/api/v2/logistics/get_tracking_number', ['response' => ['tracking_number' => 'SPXID777']]);
+
+        $this->assertSame('SPXID777', $this->driver->arrangeShipment($account, 'A1', 'dropoff'));
+        $this->assertArrayHasKey('dropoff', $this->shopeeCalls('/api/v2/logistics/ship_order')[0]->data());
+    }
+
+    public function test_a_non_integrated_courier_is_left_to_seller_center(): void
+    {
+        $account = $this->shopeeAccount();
+        $this->shopee('/api/v2/order/get_order_detail', ['response' => ['order_list' => [$this->orderDetail('A1')]]]);
+        $this->shopee('/api/v2/logistics/get_shipping_parameter', ['response' => ['info_needed' => ['non_integrated' => ['tracking_number']]]]);
+
+        $this->expectException(\App\Channels\Exceptions\ChannelPermanentError::class);
+        $this->driver->arrangeShipment($account, 'A1', 'dropoff');
+    }
+
     // ---------------------------------------------------------------- pesanan
 
     public function test_orders_are_pulled_in_24_hour_windows_with_one_detail_call_per_page_and_no_tracking_calls(): void

@@ -96,6 +96,26 @@ return [
         'max_age_days' => 60,
     ],
 
+    // Packing langsung dari pesanan toko (docs/FULFILLMENT.md).
+    'fulfillment' => [
+        // Atur kirim & label resi lewat API marketplace. Endpoint ini belum
+        // diuji di sandbox, jadi bawaan mati: atur kirim tetap di Seller
+        // Center, resinya ikut tertarik saat sinkron pesanan berikutnya.
+        // Juga butuh CHANNEL_SYNC_ENABLED=true.
+        'shipping_enabled' => (bool) env('CHANNEL_SHIPPING_ENABLED', false),
+        // Cara serah terima bawaan bila toko belum mengatur: dropoff / pickup.
+        'default_ship_method' => env('CHANNEL_SHIP_METHOD', 'dropoff'),
+        // Label disimpan di disk ini, di bawah tenants/{id}/channel-labels.
+        'label_disk' => env('CHANNEL_LABEL_DISK', 'local'),
+        // Paling banyak sekian pesanan per klik "Atur kirim" massal.
+        'max_batch' => 50,
+    ],
+
+    // Import Resi (berkas Ginee/TikTok/Shopee) sudah diganti pesanan toko.
+    // Hanya untuk keadaan darurat, mis. toko belum terhubung: nyalakan
+    // SHIPMENT_IMPORT_ENABLED=true untuk memunculkan menunya lagi.
+    'import_enabled' => (bool) env('SHIPMENT_IMPORT_ENABLED', false),
+
     'backoff' => [
         'base_seconds' => 60,
         'max_seconds' => 3600,

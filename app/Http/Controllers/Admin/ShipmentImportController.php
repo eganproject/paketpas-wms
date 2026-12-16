@@ -37,6 +37,16 @@ class ShipmentImportController extends Controller implements HasMiddleware
             new Middleware('can:imports.view', only: ['index', 'show', 'batches', 'lookup', 'failures']),
             new Middleware('can:imports.create', only: ['create', 'store']),
             new Middleware('can:imports.delete', only: ['destroy']),
+            // Unggah berkas resi mati bila pesanan sudah masuk langsung dari
+            // toko. Resi lama (detail batch, daftar gagal) tetap terbaca.
+            new Middleware(static function (Request $request, \Closure $next) {
+                if (! config('channels.import_enabled')) {
+                    return redirect()->route('admin.orders.index')
+                        ->with('status', 'Import Resi sudah tidak dipakai: pesanan Shopee/TikTok masuk langsung dari toko terhubung, dan pesanan lain dibuat lewat Penjualan Manual.');
+                }
+
+                return $next($request);
+            }, only: ['create', 'store', 'batches']),
         ];
     }
 
@@ -182,7 +192,7 @@ class ShipmentImportController extends Controller implements HasMiddleware
         ShipmentOrder::forgetFilterOptions();
 
         return redirect()
-            ->route('admin.imports.batches')
+            ->route(config('channels.import_enabled') ? 'admin.imports.batches' : 'admin.orders.index')
             ->with('success', 'Data import beserta resinya berhasil dihapus.');
     }
 

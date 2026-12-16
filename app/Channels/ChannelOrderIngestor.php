@@ -19,7 +19,28 @@ use Illuminate\Support\Facades\DB;
  */
 class ChannelOrderIngestor
 {
-    public function __construct(private readonly ChannelPriceCalculator $costs) {}
+    /** @var array<int, true> barang yang stok tersedianya mungkin berubah */
+    private array $touched = [];
+
+    public function __construct(
+        private readonly ChannelPriceCalculator $costs,
+        private readonly ChannelOrderFulfillment $fulfillment,
+    ) {}
+
+    /**
+     * Barang yang tersentuh sejak panggilan terakhir. Pemanggil (tarik
+     * pesanan, webhook) meneruskannya sekali ke ChannelStockNotifier supaya
+     * toko lain yang menjual barang yang sama ikut diperbarui.
+     *
+     * @return list<int>
+     */
+    public function takeTouchedProducts(): array
+    {
+        $ids = array_keys($this->touched);
+        $this->touched = [];
+
+        return $ids;
+    }
 
     public function ingest(ChannelAccount $account, ChannelOrderData $data): ChannelOrder
     {
@@ -60,8 +81,20 @@ class ChannelOrderIngestor
                 'synced_at' => now(),
             ])->save();
 
+            $before = $order->wasRecentlyCreated ? [] : $order->items()->pluck('product_id')->filter()->all();
+
             if ($data->items !== []) {
                 $this->replaceItems($account, $order, $data->items);
+                $order->unsetRelation('items');
+            }
+
+            // Pesanan gudang (QC Kemas -> Serah Terima) dibuat/diperbarui di
+            // transaksi yang sama, jadi pesanan toko dan pesanan gudang tidak
+            // pernah berbeda status di tengah jalan.
+            $order->setRelation('account', $account);
+
+            foreach ([...$before, ...$this->fulfillment->sync($order)] as $id) {
+                $this->touched[(int) $id] = true;
             }
 
             return $order;

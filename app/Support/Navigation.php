@@ -67,9 +67,13 @@ class Navigation
                         ['label' => 'Packing List', 'icon' => 'list', 'route' => 'admin.orders.packing',
                             'match' => 'admin.orders.packing', 'can' => 'imports.view',
                             'keywords' => 'packing list picking daftar barang dikemas sisa remaining resi import'],
+                        // Pesanan kini masuk langsung dari toko. Import Resi hanya
+                        // tampil bila dinyalakan (SHIPMENT_IMPORT_ENABLED), mis. saat
+                        // toko belum terhubung atau sebagai jalur darurat.
                         ['label' => 'Import Resi', 'icon' => 'import', 'route' => 'admin.imports.batches',
                             'match' => ['admin.imports.show', 'admin.imports.create', 'admin.imports.batches', 'admin.imports.failures'],
                             'can' => 'imports.view',
+                            'when' => fn () => (bool) config('channels.import_enabled'),
                             'create' => ['route' => 'admin.imports.create', 'can' => 'imports.create'],
                             'keywords' => 'import tiktok shopee excel data resi unggah'],
                     ]],
@@ -319,6 +323,7 @@ class Navigation
                         ->map(function (array $item) use ($user) {
                             // Menu tanpa tab diperlakukan sebagai satu tab.
                             $tabs = collect($item['tabs'] ?? [$item])
+                                ->filter(fn (array $tab) => ! isset($tab['when']) || ($tab['when'])())
                                 ->filter(fn (array $tab) => $tab['can'] === null || $user?->can($tab['can']))
                                 ->map(fn (array $tab) => static::resolvePage($tab, $user))
                                 ->values();

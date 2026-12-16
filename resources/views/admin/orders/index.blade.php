@@ -27,7 +27,7 @@
 
 <x-app-layout title="Pesanan">
     <x-ui.page-header title="Pesanan"
-                      subtitle="Semua resi hasil import dan posisinya di gudang: belum QC, sudah QC (menunggu serah terima), dikirim, atau dibatalkan.">
+                      subtitle="Semua pesanan (dari toko Shopee/TikTok, Penjualan Manual, dan resi import lama) dan posisinya di gudang: belum QC, sudah QC (menunggu serah terima), dikirim, atau dibatalkan.">
         <x-slot name="actions">
             {{-- Ikut tab, saringan, dan urutan yang aktif. data-no-ajax: unduhan berkas tidak boleh lewat navigasi AJAX. --}}
             <x-ui.button :href="route('admin.orders.export', request()->query())"
@@ -37,9 +37,11 @@
             </x-ui.button>
             <x-ui.button :href="route('admin.orders.priority')" variant="secondary" icon="clock"
                          title="Unggah pesanan yang di TikTok harus dikirim hari ini">Harus Dikirim TikTok</x-ui.button>
-            @can('imports.create')
-                <x-ui.button :href="route('admin.imports.create')" variant="secondary" icon="import">Import Resi</x-ui.button>
-            @endcan
+            @if (config('channels.import_enabled'))
+                @can('imports.create')
+                    <x-ui.button :href="route('admin.imports.create')" variant="secondary" icon="import">Import Resi</x-ui.button>
+                @endcan
+            @endif
             @can('outbounds.scan')
                 <x-ui.button :href="route('admin.outbounds.marketplace')" icon="packing">QC Kemas</x-ui.button>
             @endcan
@@ -232,7 +234,7 @@
             @if ($stores->isNotEmpty())
                 @php $storeLimit = 12; @endphp
                 <div class="flex flex-col gap-1.5 sm:flex-row sm:items-start" x-data="{ more: false }">
-                    <span class="w-20 shrink-0 pt-1 text-xs text-ink-500">Toko <x-ui.hint text="Nama toko dari data import. Pilih satu untuk menyaring pesanannya." /></span>
+                    <span class="w-20 shrink-0 pt-1 text-xs text-ink-500">Toko <x-ui.hint text="Nama toko asal pesanan. Pilih satu untuk menyaring pesanannya." /></span>
                     <div class="flex flex-wrap gap-1.5">
                         <a href="{{ route('admin.orders.index', $keep(['store'])) }}"
                            @class([$pill, $pillOn => ! request()->filled('store'), $pillOff => request()->filled('store')])>Semua</a>
@@ -347,7 +349,7 @@
                 <thead class="bg-ink-50 text-left text-[13px] text-ink-500">
                     <tr>
                         <th class="h-8 px-4 py-0 font-normal"><span class="inline-flex items-center gap-1">Barang Dipesan <x-ui.hint text="SKU dan jumlah per pesanan. SKU berwarna kuning belum terdaftar di master barang." /></span></th>
-                        <th class="h-8 px-3 py-0 font-normal"><span class="inline-flex items-center gap-1">Pengiriman <x-ui.hint text="Ekspedisi, metode kirim, nama pembeli, dan catatan pembeli dari berkas import." /></span></th>
+                        <th class="h-8 px-3 py-0 font-normal"><span class="inline-flex items-center gap-1">Pengiriman <x-ui.hint text="Ekspedisi, metode kirim, nama pembeli, dan catatan pembeli dari marketplace." /></span></th>
                         <th class="h-8 px-3 py-0 font-normal"><span class="inline-flex items-center gap-1">Status Gudang <x-ui.hint text="Posisi pesanan di proses gudang, dihitung dari dokumen gudangnya. Status marketplace hanya ditampilkan sebagai keterangan." /></span></th>
                         <th class="h-8 px-4 py-0 text-right font-normal">Aksi</th>
                     </tr>
@@ -398,7 +400,7 @@
                                         @if ($order->ship_by && $orderStage !== ShipmentOrder::STAGE_SHIPPED && $orderStage !== ShipmentOrder::STAGE_CANCELLED)
                                             @php [$dlText, $dlTone] = $order->deadlineState(); @endphp
                                             <span class="inline-flex items-center gap-1" data-deadline
-                                                  title="{{ $order->isShipByLocked() ? ($order->ship_by_source === 'tiktok' ? 'Dikunci menurut TikTok' : ($order->ship_by_source === 'shopee' ? 'Batas kirim dari Shopee' : 'Diubah manual')) : 'Waktu bayar + '.(OrderController::orderKind($order) ?: 'aturan') }}">
+                                                  title="{{ $order->isShipByLocked() ? ($order->ship_by_source === 'tiktok' ? 'Dikunci menurut TikTok' : ($order->ship_by_source === 'shopee' ? 'Batas kirim dari Shopee' : ($order->ship_by_source === 'marketplace' ? 'Batas kirim dari marketplace' : 'Diubah manual'))) : 'Waktu bayar + '.(OrderController::orderKind($order) ?: 'aturan') }}">
                                                 Kirim sebelum <span class="font-medium text-ink-800">{{ $order->ship_by->format('d/m/Y H:i') }}</span>
                                                 <x-ui.badge :variant="$dlTone">{{ $dlText }}</x-ui.badge>
                                             </span>
@@ -406,7 +408,7 @@
                                         @if ($order->order_date)
                                             <span title="Tanggal pesanan di marketplace">Dipesan <span class="text-ink-700">{{ $order->order_date->format('d/m/Y') }}</span></span>
                                         @endif
-                                        <span title="Waktu resi diimport">Diunggah <span class="text-ink-700">{{ $order->created_at->format('d/m/Y H:i') }}</span></span>
+                                        <span title="Waktu pesanan masuk ke Paketpas">Masuk <span class="text-ink-700">{{ $order->created_at->format('d/m/Y H:i') }}</span></span>
                                     </span>
                                 </div>
                             </td>
@@ -481,7 +483,7 @@
                                     </div>
                                 @endif
                                 @if ($order->order_status)
-                                    <p class="mt-1 text-[11px] text-ink-400" title="Status di marketplace saat diimport (hanya keterangan)">Marketplace: {{ $order->order_status }}</p>
+                                    <p class="mt-1 text-[11px] text-ink-400" title="Status terakhir di marketplace (hanya keterangan)">Marketplace: {{ $order->order_status }}</p>
                                 @endif
                             </td>
                             <td class="px-4 py-3">
@@ -546,7 +548,7 @@
                         <tr>
                             <td colspan="4">
                                 <x-ui.empty-state icon="shopping-cart" title="Belum ada pesanan"
-                                                  description="Pesanan muncul di sini setelah berkas resi dari TikTok Shop atau Shopee diimport. Coba ubah tanggal atau filter bila sudah pernah import." />
+                                                  description="Pesanan Shopee/TikTok muncul di sini setelah resinya terbit dan semua SKU-nya terpetakan. Coba ubah tanggal atau filter." />
                             </td>
                         </tr>
                     </tbody>
