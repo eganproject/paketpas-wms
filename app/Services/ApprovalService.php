@@ -25,6 +25,42 @@ class ApprovalService
     }
 
     /**
+     * Kunci Pengaturan Modul "pengaju boleh langsung menyetujui sendiri" per
+     * jenis dokumen (lihat App\Modules\Definitions\Approvals).
+     */
+    public static function selfApprovalSetting(Model $document): ?string
+    {
+        return match (true) {
+            $document instanceof Inbound => 'approvals.self_approve_inbounds',
+            // Pengiriman pesanan marketplace lewat Serah Terima tidak ikut:
+            // paket harus tetap bisa keluar saat kurir datang.
+            $document instanceof Outbound => $document->type === Outbound::TYPE_MARKETPLACE ? null : 'approvals.self_approve_outbounds',
+            $document instanceof ReturnReceipt => 'approvals.self_approve_returns',
+            $document instanceof StockAdjustment => 'approvals.self_approve_adjustments',
+            $document instanceof StockOpname => 'approvals.self_approve_opnames',
+            $document instanceof DamagedDisposal => 'approvals.self_approve_disposals',
+            default => null,
+        };
+    }
+
+    /** Klien mengizinkan pengaju menyetujui dokumen jenis ini sendiri. */
+    public function allowsSelfApproval(Model $document): bool
+    {
+        $key = self::selfApprovalSetting($document);
+
+        return $key === null || module_setting($key) === true;
+    }
+
+    /**
+     * Pengguna ini langsung menyetujui saat mengajukan: ia berwenang
+     * menyetujui dan klien tidak mewajibkan orang kedua.
+     */
+    public function maySelfApprove(Model $document, \App\Models\User $user, string $ability): bool
+    {
+        return $user->can($ability) && $this->allowsSelfApproval($document);
+    }
+
+    /**
      * Ajukan dokumen untuk disetujui.
      */
     public function submit(Model $document): void
@@ -84,6 +120,16 @@ class ApprovalService
         }
 
         $this->guardReady($document);
+
+        // Pemisahan tugas: bila klien mewajibkan orang kedua, pengaju tidak
+        // bisa menyetujui dokumennya sendiri lewat jalur mana pun.
+        if (! $this->allowsSelfApproval($document)
+            && $document->submitted_by !== null
+            && (int) $document->submitted_by === (int) auth()->id()) {
+            throw ValidationException::withMessages([
+                'status' => 'Dokumen ini harus disetujui orang lain selain pengajunya (Pengaturan Modul › Persetujuan Dokumen).',
+            ]);
+        }
 
         DB::transaction(function () use ($document) {
             $document->forceFill([

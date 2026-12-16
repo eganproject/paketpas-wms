@@ -279,6 +279,10 @@ class StockOpname extends Model
             $blockers[] = 'Sesi ini belum memiliki baris barang.';
         } elseif ($summary['counted'] === 0) {
             $blockers[] = 'Belum ada satu pun barang yang dihitung.';
+        } elseif ($summary['counted'] < $summary['total'] && module_setting('opnames.require_all_counted')) {
+            // Pengaturan Modul › Stok Opname: semua baris wajib dihitung.
+            $blockers[] = 'Masih ada '.($summary['total'] - $summary['counted']).' barang yang belum dihitung. '
+                .'Semua barang wajib dihitung sebelum diajukan (Pengaturan Modul).';
         }
 
         /*

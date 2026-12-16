@@ -72,7 +72,8 @@ class StoreReturnReceiptRequest extends FormRequest
             ],
 
             'reference' => ['nullable', 'string', 'max:100'],
-            'reason' => ['nullable', Rule::in(ReturnReceipt::reasons())],
+            // Pengaturan Modul › Retur: alasan retur bisa diwajibkan.
+            'reason' => [module_setting('returns.require_reason') ? 'required' : 'nullable', Rule::in(ReturnReceipt::reasons())],
             'note' => ['nullable', 'string', 'max:1000'],
 
             // Baris barang boleh dikosongkan bila resinya ada di data import —

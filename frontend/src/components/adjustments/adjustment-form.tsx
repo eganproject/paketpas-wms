@@ -35,7 +35,7 @@ export const ADJUSTMENT_BUCKETS = [
 ];
 
 export function AdjustmentForm({ data }: { data: AdjustmentFormData }) {
-  const { can } = useSession();
+  const { can, setting } = useSession();
   const confirm = useConfirm();
   const go = useAdminRedirect();
   const adjustment = data.adjustment;
@@ -112,7 +112,7 @@ export function AdjustmentForm({ data }: { data: AdjustmentFormData }) {
             <Field label="Alasan Penyesuaian" hint="Penyebab stok perlu dikoreksi, mis. salah hitung atau barang hilang." error={form.error("reason")} required className="sm:col-span-2">
               <Select value={form.values.reason} onChange={(e) => form.set("reason", e.target.value)} placeholder="Pilih alasan…" options={data.reasons.map((r) => ({ value: r, label: r }))} />
             </Field>
-            <Field label="Catatan" error={form.error("note")} className="sm:col-span-2">
+            <Field label="Catatan" error={form.error("note")} className="sm:col-span-2" required={setting("adjustments.require_note") === true}>
               <Textarea rows={2} value={form.values.note} placeholder="Siapa yang menghitung, lokasi rak, dsb. (opsional)" onChange={(e) => form.set("note", e.target.value)} />
             </Field>
           </CardBody>

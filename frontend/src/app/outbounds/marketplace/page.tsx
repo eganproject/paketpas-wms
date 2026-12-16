@@ -27,6 +27,8 @@ interface StationData {
   resume?: string | null;
   /** Dibuka dari dokumen yang resinya belum discan: operator harus scan label ini. */
   expected?: string | null;
+  /** Pengaturan Modul: false = setiap barang wajib discan satu per satu. */
+  allowQuantity?: boolean;
 }
 
 interface PackageItem {
@@ -221,7 +223,7 @@ function Station({ data }: { data: StationData }) {
     const scanned = (value ?? code).trim();
     if (!scanned || stageRef.current === "done") return;
     // Pengali dibaca saat scan terjadi, bukan saat dikirim.
-    const entry = { code: scanned, quantity: Math.max(1, Number(bulk) || 1) };
+    const entry = { code: scanned, quantity: data.allowQuantity === false ? 1 : Math.max(1, Number(bulk) || 1) };
     setCode("");
     if (busyRef.current) {
       queue.current.push(entry);
@@ -391,7 +393,7 @@ function Station({ data }: { data: StationData }) {
                   feedback={feedback}
                 />
 
-                {stage === "item" ? (
+                {stage === "item" && data.allowQuantity !== false ? (
                   <label
                     className="flex shrink-0 items-center gap-1 self-stretch rounded-lg bg-stone-100 px-2"
                     title="Jumlah yang ditambahkan sekali scan. Berguna untuk barang yang dikirim banyak sekaligus. Kembali ke 1 setelah scan."
@@ -597,7 +599,7 @@ function Station({ data }: { data: StationData }) {
                             <span className="text-stone-300">/{line.quantity}</span>
                           </p>
                           <p className={cn("text-[11px]", line.completed ? "text-emerald-700" : "text-stone-500")}>{line.completed ? "selesai" : `sisa ${line.quantity - line.scanned}`}</p>
-                          {!line.completed && !line.short ? (
+                          {!line.completed && !line.short && data.allowQuantity !== false ? (
                             <Button size="sm" variant="secondary" className="h-7 px-2 text-xs" disabled={busy} onClick={() => fillLine(line)}>
                               Tandai {line.quantity - line.scanned}
                             </Button>

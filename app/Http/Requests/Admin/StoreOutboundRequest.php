@@ -40,7 +40,14 @@ class StoreOutboundRequest extends FormRequest
             ],
 
             'note' => ['nullable', 'string', 'max:1000'],
-            'sale_amount' => ['nullable', 'numeric', 'min:0', 'max:9999999999'],
+            // Pengaturan Modul › Penjualan & Harga: harga jual bisa diwajibkan
+            // untuk penjualan manual, hanya bagi yang boleh melihat harga jual.
+            'sale_amount' => [
+                Rule::requiredIf(fn () => $this->input('type') !== Outbound::TYPE_MARKETPLACE
+                    && module_setting('sales.require_sale_amount')
+                    && \App\Access\FieldAccess::allows($this->user(), 'selling_price')),
+                'nullable', 'numeric', 'min:0', 'max:9999999999',
+            ],
 
             // Baris barang boleh dikosongkan bila resinya sudah ada di pesanan
             // gudang — isinya diambil otomatis saat scan resi — atau bila

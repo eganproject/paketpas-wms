@@ -239,7 +239,7 @@ class InboundController extends Controller implements HasMiddleware
     {
         $inbound->load('items.product');
 
-        $selfApprove = $request->user()->can('inbounds.approve');
+        $selfApprove = $this->approvals->maySelfApprove($inbound, $request->user(), 'inbounds.approve');
 
         try {
             $selfApprove

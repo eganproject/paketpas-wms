@@ -18,6 +18,7 @@ import { Icons } from "@/components/icons";
 import { CameraScanButton, announce, cameraState, timestamp, unlockAudio, type FeedbackKind } from "@/components/adjustments/scan-tools";
 import { StatusBadge, type ApprovalDoc } from "@/components/adjustments/shared";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { ApiError, send } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
@@ -129,7 +130,8 @@ function messageOf(error: unknown): string {
 }
 
 export function ReturnStation({ reasons, pending }: { reasons: string[]; pending: PendingReturn[] }) {
-  const { can } = useSession();
+  const { can, setting } = useSession();
+  const reasonRequired = setting("returns.require_reason") === true;
   const canFinish = can("returns.post");
   const input = useRef<HTMLInputElement>(null);
   const description = useRef<HTMLInputElement>(null);
@@ -882,19 +884,14 @@ export function ReturnStation({ reasons, pending }: { reasons: string[]; pending
                     {missingUnits > 0 ? <span className="font-medium text-orange-600">{formatNumber(missingUnits)} hilang</span> : null}
                     {foreignUnits > 0 ? <span className="font-medium text-amber-700">{formatNumber(foreignUnits)} bukan milik kita</span> : null}
                   </div>
-                  <select
+                  <Select
                     value={reason}
                     onChange={(e) => setReason(e.target.value)}
                     aria-label="Alasan retur"
-                    className="h-8 rounded-lg border border-line bg-white py-0 pl-2 pr-7 text-xs text-stone-700"
-                  >
-                    <option value="">Alasan retur (opsional)</option>
-                    {reasons.map((r) => (
-                      <option key={r} value={r}>
-                        {r}
-                      </option>
-                    ))}
-                  </select>
+                    className="h-8 w-auto min-w-44 text-xs"
+                    placeholder={reasonRequired ? "Alasan retur (wajib)" : "Alasan retur (opsional)"}
+                    options={reasons.map((r) => ({ value: r, label: r }))}
+                  />
                 </div>
               ) : null}
               <Button

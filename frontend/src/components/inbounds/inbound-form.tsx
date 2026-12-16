@@ -22,7 +22,7 @@ import { asRecord, inputDate, type InboundFormData } from "./types";
  * maupun ubah.
  */
 export function InboundForm({ data }: { data: InboundFormData }) {
-  const { can } = useSession();
+  const { can, setting } = useSession();
   const confirm = useConfirm();
   const inbound = data.inbound;
   const isEdit = !!inbound;
@@ -84,10 +84,11 @@ export function InboundForm({ data }: { data: InboundFormData }) {
             <div className="space-y-2">
               <Field
                 label="Pemasok"
+                required={setting("inbounds.require_supplier") === true}
                 error={form.error("supplier_id")}
                 hint={
                   <>
-                    Boleh dikosongkan untuk penerimaan non-pembelian.
+                    {setting("inbounds.require_supplier") === true ? "Wajib diisi (Pengaturan Modul)." : "Boleh dikosongkan untuk penerimaan non-pembelian."}
                     <Can ability="suppliers.create">
                       {" "}
                       Pemasok belum terdaftar?{" "}
