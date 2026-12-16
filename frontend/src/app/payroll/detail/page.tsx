@@ -157,14 +157,16 @@ export default function PayrollRunPage() {
         }
         actions={
           <div className="flex flex-wrap gap-2">
-            <DropdownMenu
-              trigger={
-                <Button variant="secondary">
-                  <Icons.download /> Unduh
-                </Button>
-              }
-              items={downloads.map((d) => ({ label: d.label, href: buildUrl(d.href) }))}
-            />
+            <Can ability="fields.salary">
+              <DropdownMenu
+                trigger={
+                  <Button variant="secondary">
+                    <Icons.download /> Unduh
+                  </Button>
+                }
+                items={downloads.map((d) => ({ label: d.label, href: buildUrl(d.href) }))}
+              />
+            </Can>
             {draft ? (
               <>
                 <Can ability="payroll.manage">

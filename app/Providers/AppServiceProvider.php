@@ -34,6 +34,8 @@ class AppServiceProvider extends ServiceProvider
         // Satu konteks tenant per aplikasi (per request / per perintah konsol).
         $this->app->singleton(TenantContext::class);
         $this->app->singleton(ChannelRegistry::class);
+        // Definisi Pengaturan Modul & Data Sensitif ditemukan sekali per proses.
+        $this->app->singleton(\App\Modules\ModuleRegistry::class);
         // Kunci marketplace dibaca sekali per permintaan / per pekerjaan antrean.
         $this->app->scoped(MarketplaceCredentials::class);
 
@@ -156,6 +158,14 @@ class AppServiceProvider extends ServiceProvider
 
             if ($user->isSuperAdmin()) {
                 return true;
+            }
+
+            // Izin yang butuh izin lain (mis. halaman harga butuh izin
+            // melihat harga jual): ditolak bila prasyaratnya tidak ada.
+            foreach (\App\Access\PermissionDependencies::for($ability) as $required) {
+                if (! $user->hasPermission($required)) {
+                    return false;
+                }
             }
 
             if (! str_contains($ability, '.')) {

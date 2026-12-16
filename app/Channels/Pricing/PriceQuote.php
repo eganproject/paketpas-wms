@@ -6,7 +6,7 @@ namespace App\Channels\Pricing;
  * Harga satu SKU di satu toko menurut aturan, beserta batas bawahnya.
  *
  * $cost dan $floor memperlihatkan HPP: tampilkan hanya kepada pengguna
- * dengan izin prices.view_cost. $message aman untuk semua orang.
+ * dengan izin fields.cost + fields.profit. $message aman untuk semua orang.
  */
 final class PriceQuote
 {

@@ -4,7 +4,8 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Hak akses modul Penggajian. Diberikan ke peran Super Admin dan Admin.
+ * Hak akses modul Penggajian dan izin data sensitif fields.salary.
+ * Diberikan ke peran Super Admin dan Admin.
  */
 return new class extends Migration
 {
@@ -14,6 +15,7 @@ return new class extends Migration
         'payroll.manage' => ['Membuat dan menghitung gaji (draft), mengubah profil gaji karyawan', 'Penggajian'],
         'payroll.approve' => ['Menyetujui, membuka kembali, dan menandai gaji dibayar', 'Penggajian'],
         'payroll.settings' => ['Mengatur komponen gaji, BPJS, PPh 21, dan tabel pajak', 'Penggajian'],
+        'fields.salary' => ['Melihat gaji pokok, tunjangan, potongan, iuran BPJS, PPh 21 & gaji bersih', 'Data Sensitif'],
     ];
 
     public function up(): void

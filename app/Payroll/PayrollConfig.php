@@ -2,7 +2,6 @@
 
 namespace App\Payroll;
 
-use App\Models\AppSetting;
 
 /**
  * Setelan penggajian satu klien: saklar & tarif BPJS, PPh 21, potongan
@@ -149,13 +148,8 @@ class PayrollConfig
             return $this->cast($key, $this->overrides[$key]);
         }
 
-        if (function_exists('module_setting')) {
-            return $this->cast($key, module_setting($key));
-        }
-
-        $stored = AppSetting::get($key);
-
-        return $this->cast($key, $stored ?? (self::DEFAULTS[$key] ?? null));
+        // Dibaca lewat kerangka Pengaturan Modul (App\Modules\Definitions\Payroll).
+        return $this->cast($key, module_setting($key));
     }
 
     public function bool(string $key): bool

@@ -32,6 +32,9 @@ class ModuleAccess
      * 'abilities': awalan hak akses (permission) milik modul. Bila modul
      * tertutup, semua hak akses berawalan ini ditolak untuk siapa pun,
      * termasuk Super Admin, jadi menu, tombol, dan halaman ikut hilang.
+     *
+     * 'requires' (opsional): kode modul lain yang harus terbuka juga, mis.
+     * penggajian butuh absensi. Modul tertutup bila salah satunya tertutup.
      */
     public const MODULES = [
         self::ATTENDANCE => [
@@ -78,7 +81,7 @@ class ModuleAccess
     /**
      * Daftar modul untuk tampilan (tanpa awalan hak akses).
      *
-     * @return list<array{code: string, label: string, description: string}>
+     * @return list<array{code: string, label: string, description: string, requires: list<string>}>
      */
     public static function catalog(): array
     {
@@ -87,6 +90,7 @@ class ModuleAccess
                 'code' => $code,
                 'label' => $module['label'],
                 'description' => $module['description'],
+                'requires' => array_values($module['requires'] ?? []),
             ])
             ->values()
             ->all();
@@ -94,13 +98,18 @@ class ModuleAccess
 
     public function enabled(?int $tenantId, string $module): bool
     {
-        if ($tenantId === null || ! isset(self::MODULES[$module])) {
+        return $this->enabledVia($tenantId, $module, []);
+    }
+
+    /** @param  array<string, true>  $seen  penjaga siklus 'requires' */
+    private function enabledVia(?int $tenantId, string $module, array $seen): bool
+    {
+        if ($tenantId === null || ! isset(self::MODULES[$module]) || isset($seen[$module])) {
             return false;
         }
 
-        // Modul turunan (mis. Penggajian) hanya terbuka bila modul induknya terbuka.
         foreach (self::MODULES[$module]['requires'] ?? [] as $required) {
-            if (! $this->enabled($tenantId, $required)) {
+            if (! $this->enabledVia($tenantId, $required, $seen + [$module => true])) {
                 return false;
             }
         }

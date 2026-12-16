@@ -35,6 +35,11 @@ class Payroll extends ModuleDefinition
         return 80;
     }
 
+    public function viewAbility(): string
+    {
+        return 'payroll.view';
+    }
+
     public function billingModule(): ?string
     {
         return ModuleAccess::PAYROLL;

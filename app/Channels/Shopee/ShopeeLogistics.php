@@ -89,12 +89,15 @@ class ShopeeLogistics
      * Label resi untuk banyak pesanan sekaligus.
      *
      * @param  list<array{order_sn: string, package_number?: ?string}>  $orders
-     * @return array{pdfs: list<string>, ready: list<string>, pending: list<string>, failed: array<string, string>}
+     * files = PDF per kelompok beserta pesanan di dalamnya (urutan halaman
+     * mengikuti urutan pesanan yang diminta).
+     *
+     * @return array{pdfs: list<string>, files: list<array{orders: list<string>, pdf: string}>, ready: list<string>, pending: list<string>, failed: array<string, string>}
      */
     public function labels(ChannelAccount $account, array $orders, ?string $documentType = null): array
     {
         $type = $documentType ?? (string) config('shopee.label_type', 'THERMAL_AIR_WAYBILL');
-        $result = ['pdfs' => [], 'ready' => [], 'pending' => [], 'failed' => []];
+        $result = ['pdfs' => [], 'files' => [], 'ready' => [], 'pending' => [], 'failed' => []];
 
         foreach (array_chunk($this->orderList($orders), self::BATCH) as $chunk) {
             $part = $this->labelChunk($account, $chunk, $type);
@@ -105,6 +108,7 @@ class ShopeeLogistics
             if ($part['pdf'] !== null) {
                 // Satu PDF per kelompok 50 pesanan; biasanya hanya satu.
                 $result['pdfs'][] = $part['pdf'];
+                $result['files'][] = ['orders' => $part['ready'], 'pdf' => $part['pdf']];
             }
         }
 

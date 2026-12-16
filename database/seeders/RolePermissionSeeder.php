@@ -126,7 +126,18 @@ class RolePermissionSeeder extends Seeder
         'Harga Marketplace' => [
             'prices.view' => 'Melihat harga jual per toko marketplace & pratinjau kirim harga',
             'prices.update' => 'Mengubah harga dasar, harga tetap toko, aturan harga & saklar kirim harga',
-            'prices.view_cost' => 'Melihat HPP, batas bawah & margin di halaman harga',
+        ],
+        'Pengaturan Modul' => [
+            'settings.view' => 'Melihat Pengaturan Modul',
+            'settings.update' => 'Mengubah Pengaturan Modul',
+        ],
+        // Izin per data sensitif: kolomnya disembunyikan di tampilan, JSON,
+        // Excel, dan PDF bagi yang tidak berizin (App\Access\FieldAccess).
+        'Data Sensitif' => [
+            'fields.cost' => 'Melihat HPP / harga modal barang',
+            'fields.profit' => 'Melihat laba, margin, potongan & dana cair marketplace',
+            'fields.selling_price' => 'Melihat harga jual & nilai penjualan',
+            'fields.salary' => 'Melihat gaji pokok, tunjangan, potongan, iuran BPJS, PPh 21 & gaji bersih',
         ],
         'Langganan' => [
             'billing.view' => 'Melihat paket, pemakaian & invoice langganan Paketpas',

@@ -128,26 +128,27 @@ class FrontendAdapterTest extends TestCase
         $this->assertArrayHasKey('cost', $row);
     }
 
-    public function test_profit_follows_the_page_rules_of_blade(): void
+    public function test_profit_and_cost_follow_the_field_permissions(): void
     {
         $role = Role::create(['name' => 'Pemilik Laporan', 'slug' => 'pemilik-laporan']);
-        $role->permissions()->sync(Permission::whereIn('slug', ['owner-reports.view', 'prices.update'])->pluck('id'));
+        $role->permissions()->sync(Permission::whereIn('slug', ['owner-reports.view', 'prices.view', 'prices.update', 'fields.selling_price'])->pluck('id'));
         $owner = User::factory()->create(['role_id' => $role->id]);
         $data = ['rows' => [['profit' => 100, 'margin' => 10, 'min_margin_percent' => 5, 'cost' => 50]]];
 
-        // Ringkasan Bisnis: Blade menampilkan laba ke owner-reports.view.
+        // Tanpa fields.profit/fields.cost: laba dan HPP tersembunyi di halaman mana pun,
+        // termasuk Ringkasan Bisnis.
         $row = (new \App\Support\Frontend\ViewDataSerializer($owner, 'admin.reports.owner'))->viewData($data)['rows'][0];
-        $this->assertSame(100, $row['profit']);
-        $this->assertSame(50, $row['cost']);
+        $this->assertSame([], $row);
 
         // Halaman harga: batas margin terlihat oleh prices.update, laba tidak.
         $row = (new \App\Support\Frontend\ViewDataSerializer($owner, 'admin.channels.prices.index'))->viewData($data)['rows'][0];
-        $this->assertSame(5, $row['min_margin_percent']);
-        $this->assertArrayNotHasKey('profit', $row);
+        $this->assertSame(['min_margin_percent' => 5], $row);
 
-        // Halaman lain: laba, margin, dan HPP tetap tersembunyi.
+        // Dengan izin data sensitif: semuanya terlihat.
+        $role->permissions()->syncWithoutDetaching(Permission::whereIn('slug', ['fields.profit', 'fields.cost'])->pluck('id'));
+        $owner = $owner->fresh();
         $row = (new \App\Support\Frontend\ViewDataSerializer($owner, 'admin.channels.profit.index'))->viewData($data)['rows'][0];
-        $this->assertSame([], $row);
+        $this->assertSame($data['rows'][0], $row);
     }
 
     public function test_dates_are_written_in_jakarta_time(): void

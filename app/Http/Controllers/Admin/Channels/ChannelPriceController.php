@@ -29,7 +29,7 @@ use Illuminate\View\View;
  * Harga jual per toko marketplace: harga dasar per SKU, harga tetap per
  * toko, aturan markup per tingkat, saklar kirim harga, pratinjau apa yang
  * akan dikirim, dan riwayat perubahan. HPP dan batas bawah hanya tampil
- * bagi izin prices.view_cost.
+ * bagi izin fields.cost + fields.profit.
  */
 class ChannelPriceController extends Controller implements HasMiddleware
 {
@@ -71,7 +71,7 @@ class ChannelPriceController extends Controller implements HasMiddleware
             'defaultRule' => $rules[ChannelPriceRule::SCOPE_DEFAULT] ?? null,
             'channelRule' => $account ? ($rules[ChannelPriceRule::channelKey($account->channel)] ?? null) : null,
             'accountRule' => $account ? ($rules[ChannelPriceRule::accountKey($account)] ?? null) : null,
-            'canViewCost' => (bool) $request->user()?->can('prices.view_cost'),
+            'canViewCost' => \App\Access\FieldAccess::allowsCostAndProfit($request->user()),
             'canUpdate' => (bool) $request->user()?->can('prices.update'),
             'syncEnabled' => (bool) config('channels.sync_enabled'),
             'products' => null,
@@ -126,7 +126,7 @@ class ChannelPriceController extends Controller implements HasMiddleware
         return view('admin.channels.prices', array_merge($data, [
             'products' => $products,
             // PriceQuote membawa HPP dan batas bawah, jadi dikirim versi yang
-            // sudah disaring menurut prices.view_cost.
+            // sudah disaring menurut fields.cost + fields.profit.
             'quotes' => $this->visibleQuotes($quotes, $listingsByProduct, $data['canViewCost']),
             'overrides' => ChannelPriceOverride::query()
                 ->where('channel_account_id', $account->id)
@@ -252,7 +252,7 @@ class ChannelPriceController extends Controller implements HasMiddleware
 
     /**
      * Harga per SKU untuk tampilan Next.js: status, sumber harga, dan apakah
-     * akan dikirim. HPP dan batas bawah hanya untuk prices.view_cost.
+     * akan dikirim. HPP dan batas bawah hanya untuk fields.cost + fields.profit.
      *
      * @param  array<int, PriceQuote>  $quotes
      * @return array<int, array<string, mixed>>

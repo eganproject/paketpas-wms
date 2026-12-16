@@ -112,7 +112,7 @@ class OutboundController extends Controller implements HasMiddleware
                 ['Jumlah Baris', 'number'],
                 ['Total Qty', 'sum'],
                 ['Sudah Discan', 'sum'],
-                ['Total Harga Jual (Rp)', 'sum'],
+                ['Total Harga Jual (Rp)', 'sum', 'selling_price'],
                 ['Dikirim', 'datetime'],
                 ['Dibuat Oleh', 'text'],
                 ['Disetujui Oleh', 'text'],
@@ -206,7 +206,8 @@ class OutboundController extends Controller implements HasMiddleware
                 'recipient' => $data['recipient'],
                 'tracking_number' => $data['tracking_number'] ?? null,
                 'note' => $data['note'] ?? null,
-                'sale_amount' => $data['sale_amount'] ?? null,
+                'sale_amount' => \App\Access\FieldAccess::allows(auth()->user(), 'selling_price')
+                    ? ($data['sale_amount'] ?? null) : null,
                 'status' => Outbound::STATUS_DRAFT,
                 'user_id' => auth()->id(),
             ]);
@@ -298,7 +299,10 @@ class OutboundController extends Controller implements HasMiddleware
                 'recipient' => $data['recipient'],
                 'tracking_number' => $data['tracking_number'] ?? null,
                 'note' => $data['note'] ?? null,
-                'sale_amount' => $data['sale_amount'] ?? null,
+                // Tanpa izin melihat harga jual, form tidak menerima nilainya;
+                // nilai lama dipertahankan, jangan dikosongkan.
+                ...(\App\Access\FieldAccess::allows(auth()->user(), 'selling_price')
+                    ? ['sale_amount' => $data['sale_amount'] ?? null] : []),
             ]);
 
             // Baris barang selalu ditulis ulang seluruhnya, jadi hasil scan yang

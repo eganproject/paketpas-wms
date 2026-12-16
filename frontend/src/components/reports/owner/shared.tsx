@@ -27,7 +27,8 @@ export interface TabProps<T> {
 export type { Paginated };
 
 export const n = (value: unknown) => formatNumber(value);
-export const rp = (value: unknown) => formatRupiah(Number(value ?? 0));
+/** Kunci yang tidak terkirim (data sensitif tanpa izin) tampil "—", bukan Rp 0. */
+export const rp = (value: unknown) => (value === undefined ? "—" : formatRupiah(Number(value ?? 0)));
 export const pct = (value: number | null | undefined) => (value === null || value === undefined ? "—" : `${formatDecimal(value, 1)}%`);
 
 /** "2 hari 3 jam" / "5 jam" — sama dengan $hours di Blade. */

@@ -30,11 +30,12 @@ final class TenantTables
         'channel_price_rules', 'channel_price_overrides', 'channel_price_changes', 'channel_price_pushes',
         'channel_stock_allocations',
         'subscriptions', 'subscription_events', 'invoices', 'invoice_items', 'payments',
+        'module_setting_changes',
     ];
 
     /** Tabel global yang sengaja TIDAK dipisah per tenant. */
     public const GLOBAL = [
-        'tenants', 'permissions', 'permission_role', 'mobile_tokens', 'mobile_app_releases',
+        'tenants', 'permissions', 'permission_role', 'permission_user', 'mobile_tokens', 'mobile_app_releases',
         'migrations', 'sessions', 'password_reset_tokens', 'cache', 'cache_locks',
         'jobs', 'job_batches', 'failed_jobs',
         'plans', 'billing_sequences',

@@ -16,7 +16,7 @@ use Illuminate\View\View;
 
 /**
  * Laba per pesanan marketplace dan ringkasannya per toko. HPP dan laba
- * hanya tampil untuk peran yang punya izin prices.view_cost.
+ * hanya tampil untuk peran yang punya izin fields.cost + fields.profit.
  */
 class ChannelProfitController extends Controller implements HasMiddleware
 {
@@ -29,6 +29,9 @@ class ChannelProfitController extends Controller implements HasMiddleware
         return [
             new Middleware('can:channels.view', only: ['index', 'show']),
             new Middleware('can:channels.update', only: ['update']),
+            // Halaman ini berisi omzet per pesanan; biaya manual = data laba.
+            new Middleware('can:fields.selling_price'),
+            new Middleware('can:fields.profit', only: ['update']),
         ];
     }
 
@@ -51,7 +54,7 @@ class ChannelProfitController extends Controller implements HasMiddleware
             ->whereBetween('ordered_at', [$from, $to])
             ->when($filters['account'] ?? null, fn (Builder $q, $id) => $q->where('channel_account_id', $id));
 
-        $canViewCost = (bool) $request->user()?->can('prices.view_cost');
+        $canViewCost = \App\Access\FieldAccess::allowsCostAndProfit($request->user());
         $total = $this->emptyTotals();
         $byAccount = [];
 
@@ -71,7 +74,7 @@ class ChannelProfitController extends Controller implements HasMiddleware
         $rows = $orders->getCollection()->mapWithKeys(fn (ChannelOrder $o) => [$o->id => $this->profits->forOrder($o)]);
         $byAccount = collect($byAccount)->sortBy('name');
 
-        // JSON memuat semua kunci; HPP/laba hanya untuk prices.view_cost,
+        // JSON memuat semua kunci; HPP/laba hanya untuk fields.cost + fields.profit,
         // Daftar per toko dikirim
         // sebagai list agar urutan nama tetap.
         $orders->getCollection()->each->makeHidden(['buyer_name', 'finance_breakdown']);
@@ -97,7 +100,7 @@ class ChannelProfitController extends Controller implements HasMiddleware
     {
         $order->load(['items.product:id,sku,name', 'account:id,name,channel']);
 
-        $canViewCost = (bool) $request->user()?->can('prices.view_cost');
+        $canViewCost = \App\Access\FieldAccess::allowsCostAndProfit($request->user());
         $row = $this->profits->forOrder($order);
         $next = [];
 
@@ -144,7 +147,7 @@ class ChannelProfitController extends Controller implements HasMiddleware
     }
 
     /**
-     * Buang HPP, laba, dan margin bagi yang tidak berizin prices.view_cost.
+     * Buang HPP, laba, dan margin bagi yang tidak berizin fields.cost + fields.profit.
      *
      * @param  array<string, mixed>  $row
      * @return array<string, mixed>

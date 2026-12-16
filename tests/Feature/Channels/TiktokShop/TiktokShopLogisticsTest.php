@@ -109,6 +109,39 @@ class TiktokShopLogisticsTest extends TestCase
         $this->assertSame('A6', $this->query($this->tiktokCalls('/fulfillment/packages/PKG-1/shipping_documents')[0])['document_size']);
     }
 
+    public function test_bulk_labels_find_packages_in_one_call_and_fetch_documents_in_parallel(): void
+    {
+        $account = $this->tiktokAccount();
+        $this->tiktok('/order/orders', ['orders' => [$this->tiktokOrder('A1'), $this->tiktokOrder('A2'), $this->tiktokOrder('A3')]]);
+        $this->tiktok('/fulfillment/packages/PKG-A1/shipping_documents', ['doc_url' => 'https://sf16.tiktokcdn.com/a1.pdf']);
+        $this->tiktok('/fulfillment/packages/PKG-A2/shipping_documents', ['code' => 21011001, 'message' => 'Package status not allowed']);
+        $this->tiktok('/fulfillment/packages/PKG-A3/shipping_documents', ['doc_url' => '']);
+        $this->tiktok('sf16.tiktokcdn.com/a1.pdf', Http::response('%PDF-1.4 a1', 200));
+
+        $batch = app(TiktokShopDriver::class)->shippingLabels($account, ['A1', 'A2', 'A3', 'A-HILANG']);
+
+        $this->assertSame([['orders' => ['A1'], 'pdf' => '%PDF-1.4 a1']], $batch->files);
+        $this->assertSame(['A3'], $batch->pending);
+        $this->assertSame(['A-HILANG', 'A2'], collect($batch->failed)->keys()->sort()->values()->all());
+        $this->assertCount(1, $this->tiktokCalls('/order/orders'), 'nomor paket dicari sekali untuk semua pesanan');
+    }
+
+    public function test_bulk_labels_stop_calling_when_the_shop_call_cap_runs_out(): void
+    {
+        config(['tiktok_shop.calls_per_minute' => 2]);
+        $account = $this->tiktokAccount();
+        $this->tiktok('/fulfillment/packages/PKG-1/shipping_documents', ['doc_url' => 'https://sf16.tiktokcdn.com/1.pdf']);
+        $this->tiktok('/fulfillment/packages/PKG-2/shipping_documents', ['doc_url' => 'https://sf16.tiktokcdn.com/2.pdf']);
+        $this->tiktok('sf16.tiktokcdn.com/1.pdf', Http::response('%PDF-1', 200));
+        $this->tiktok('sf16.tiktokcdn.com/2.pdf', Http::response('%PDF-2', 200));
+
+        $result = $this->logistics->labels($account, ['PKG-1', 'PKG-2', 'PKG-3', 'PKG-4']);
+
+        $this->assertSame(['PKG-1', 'PKG-2'], $result['ready']);
+        $this->assertSame(['PKG-3', 'PKG-4'], $result['pending']);
+        $this->assertSame([], $this->tiktokCalls('/fulfillment/packages/PKG-3/shipping_documents'));
+    }
+
     public function test_a_download_that_is_not_a_pdf_fails_that_package(): void
     {
         $account = $this->tiktokAccount();

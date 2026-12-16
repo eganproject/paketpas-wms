@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Access\FieldAccess;
 use App\Http\Controllers\Controller;
 use App\Models\EmployeePayroll;
 use App\Models\PayrollRun;
@@ -45,6 +46,8 @@ class PayrollRunController extends Controller implements HasMiddleware
             new Middleware('can:payroll.view', only: ['index', 'show', 'export', 'bank', 'bpjs', 'tax', 'slips', 'slip']),
             new Middleware('can:payroll.manage', only: ['store', 'recalculate', 'updatePayslip', 'update', 'destroy']),
             new Middleware('can:payroll.approve', only: ['approve', 'reopen', 'pay']),
+            // Semua unduhan berisi nominal gaji: wajib izin data sensitif gaji.
+            new Middleware('can:fields.salary', only: ['export', 'bank', 'bpjs', 'tax', 'slips', 'slip']),
         ];
     }
 
@@ -132,7 +135,7 @@ class PayrollRunController extends Controller implements HasMiddleware
             ],
             'journal' => [
                 'available' => $this->journal->available(),
-                'accrual' => $this->journal->accrualLines($payroll),
+                'accrual' => FieldAccess::allows($request->user(), 'salary') ? $this->journal->accrualLines($payroll) : [],
             ],
             'periodOpen' => $payroll->period_end->isFuture(),
         ]);

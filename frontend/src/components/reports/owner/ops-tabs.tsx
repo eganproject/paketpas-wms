@@ -292,9 +292,9 @@ export function ReturnsTab({ data, get, update, openProduct }: TabProps<ReturnsD
 type BucketKey = "0-30" | "31-60" | "61-90" | "90+" | "never";
 
 export interface AgingData {
-  buckets: Record<BucketKey, { key: BucketKey; label: string; products: number; units: number; value: number }>;
-  rows: Paginated<{ product: OwnerProduct; stock: number; cost: number | null; value: number | null; last_out: string | null; age: number | null; bucket: BucketKey }>;
-  totals: { products: number; units: number; damaged: number; idle_units: number; value: number; idle_value: number; missing_cost: number };
+  buckets: Record<BucketKey, { key: BucketKey; label: string; products: number; units: number; stock_value?: number }>;
+  rows: Paginated<{ product: OwnerProduct; stock: number; cost?: number | null; stock_value?: number | null; last_out: string | null; age: number | null; bucket: BucketKey }>;
+  totals: { products: number; units: number; damaged: number; idle_units: number; stock_value?: number; idle_stock_value?: number; missing_cost: number };
 }
 
 const AGE_TONE: Record<BucketKey, string> = { "0-30": "text-emerald-700", "31-60": "text-ink", "61-90": "text-amber-700", "90+": "text-red-600", never: "text-red-600" };
@@ -309,7 +309,7 @@ export function AgingTab({ data, get, update, openProduct }: TabProps<AgingData>
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <StatCard label="Nilai Stok" tone="brand" value={rp(t.value)} hint={`${n(t.units)} unit di ${n(t.products)} barang`} icon={<Icons.package />} />
+        <StatCard label="Nilai Stok" tone="brand" value={rp(t.stock_value)} hint={`${n(t.units)} unit di ${n(t.products)} barang`} icon={<Icons.package />} />
         <StatCard
           label="Barang Tanpa HPP"
           tone={t.missing_cost ? "warning" : "neutral"}
@@ -320,8 +320,8 @@ export function AgingTab({ data, get, update, openProduct }: TabProps<AgingData>
         />
         <StatCard
           label="Stok Diam > 60 Hari"
-          tone={t.idle_value ? "warning" : "neutral"}
-          value={rp(t.idle_value)}
+          tone={t.idle_stock_value ? "warning" : "neutral"}
+          value={rp(t.idle_stock_value)}
           hint={`${n(t.idle_units)} unit${t.units > 0 ? ` · ${pct((t.idle_units / t.units) * 100)} dari total unit` : ""}`}
           icon={<Icons.warning />}
         />
@@ -352,7 +352,7 @@ export function AgingTab({ data, get, update, openProduct }: TabProps<AgingData>
               {n(b.units)} <span className="text-xs font-normal text-stone-400">unit</span>
             </span>
             <span className="block text-xs text-stone-500">
-              {n(b.products)} barang · {rp(b.value)}
+              {n(b.products)} barang · {rp(b.stock_value)}
             </span>
           </button>
         ))}
@@ -368,7 +368,7 @@ export function AgingTab({ data, get, update, openProduct }: TabProps<AgingData>
           columns={[
             { key: "product", header: "Barang", primary: true, cell: (r) => <ProductCell product={r.product} onOpen={openProduct} /> },
             { key: "stock", header: "Stok", align: "right", cell: (r) => <span className="font-semibold tabular">{n(r.stock)}</span> },
-            { key: "value", header: "Nilai", align: "right", cell: (r) => <span className="whitespace-nowrap text-stone-600 tabular">{r.value !== null && r.value !== undefined ? rp(r.value) : "—"}</span> },
+            { key: "stock_value", header: "Nilai", align: "right", cell: (r) => <span className="whitespace-nowrap text-stone-600 tabular">{r.stock_value !== null && r.stock_value !== undefined ? rp(r.stock_value) : "—"}</span> },
             { key: "last_out", header: "Terakhir Terjual", cell: (r) => <span className="whitespace-nowrap text-stone-600">{r.last_out ? formatDate(r.last_out) : "Belum pernah"}</span> },
             { key: "age", header: "Diam", align: "right", cell: (r) => <span className={cn("font-semibold whitespace-nowrap tabular", AGE_TONE[r.bucket])}>{r.age !== null ? `${n(r.age)} hari` : "—"}</span> },
           ]}

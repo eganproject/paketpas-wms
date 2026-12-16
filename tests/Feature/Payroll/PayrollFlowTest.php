@@ -247,10 +247,28 @@ class PayrollFlowTest extends AttendanceTestCase
         $this->actingAs($hr)->post(route('admin.payroll-components.store'), ['name' => 'X'])->assertForbidden();
         $this->actingAs($hr)->put(route('admin.payroll-tax.update', 'ter_a'), ['rows' => []])->assertForbidden();
 
+        // Kelola gaji tanpa izin melihat gaji: ditolak (PermissionDependencies).
         $role->permissions()->sync(Permission::whereIn('slug', ['payroll.view', 'payroll.manage'])->pluck('id'));
         $this->profile($rina);
+        $this->actingAs($hr->fresh())->post(route('admin.payroll.store'), ['period' => '2026-10'])->assertForbidden();
+
+        $role->permissions()->sync(Permission::whereIn('slug', ['payroll.view', 'payroll.manage', 'fields.salary'])->pluck('id'));
         $this->actingAs($hr->fresh())->post(route('admin.payroll.store'), ['period' => '2026-10'])->assertSessionHasNoErrors();
-        $this->actingAs($hr->fresh())->post(route('admin.payroll.approve', PayrollRun::firstOrFail()))->assertForbidden();
+        $run = PayrollRun::firstOrFail();
+        $this->actingAs($hr->fresh())->post(route('admin.payroll.approve', $run))->assertForbidden();
+        $this->actingAs($hr->fresh())->get(route('admin.payroll.bank', $run))->assertOk();
+
+        // Hanya lihat: status & daftar tampil, nominal gaji dan unduhan tidak.
+        $viewer = User::factory()->create(['role_id' => Role::create(['name' => 'Lihat', 'slug' => 'lihat'])->id]);
+        $viewer->role->permissions()->sync(Permission::whereIn('slug', ['payroll.view'])->pluck('id'));
+        $json = $this->actingAs($viewer)->withHeaders(self::NEXT)->get(route('admin.payroll.show', $run))->assertOk()->json('data');
+        $this->assertSame($run->code, $json['run']['code']);
+        $this->assertArrayNotHasKey('total_net_pay', $json['run']);
+        $this->assertArrayNotHasKey('net_pay', $json['payslips'][0]);
+        $this->assertArrayNotHasKey('line_amount', $json['payslips'][0]['lines'][0]);
+        $this->assertSame([], $json['journal']['accrual']);
+        $this->actingAs($viewer)->get(route('admin.payroll.bank', $run))->assertForbidden();
+        $this->actingAs($viewer)->get(route('admin.payroll.slips', $run))->assertForbidden();
 
         $nobody = User::factory()->create(['role_id' => Role::create(['name' => 'Kosong', 'slug' => 'kosong'])->id]);
         $this->actingAs($nobody)->get(route('admin.payroll.index'))->assertForbidden();
@@ -314,5 +332,30 @@ class PayrollFlowTest extends AttendanceTestCase
 
         $this->actingAs($this->admin)->withHeaders(self::NEXT)->get(route('admin.payroll-components.index'))->assertOk()
             ->assertJsonStructure(['data' => ['components', 'kinds', 'calculations', 'settings', 'labels']]);
+    }
+
+    public function test_settings_page_switches_bpjs_and_tax_off(): void
+    {
+        $rina = $this->employee();
+        $this->profile($rina);
+
+        $page = $this->actingAs($this->admin)->withHeaders(self::NEXT)->get(route('admin.settings.index'))->assertOk()->json('data');
+        $this->assertContains('payroll', collect($page['modules'])->pluck('key')->all());
+
+        $this->actingAs($this->admin)->put(route('admin.settings.update', 'payroll'), ['settings' => [
+            'payroll.bpjs_kesehatan' => false,
+            'payroll.bpjs_ketenagakerjaan' => false,
+            'payroll.pph21' => false,
+        ]])->assertSessionHasNoErrors();
+
+        $config = app(\App\Payroll\PayrollConfig::class);
+        $this->assertFalse($config->bool('payroll.bpjs_kesehatan'));
+        $this->assertFalse($config->bool('payroll.pph21'));
+
+        $this->actingAs($this->admin)->post(route('admin.payroll.store'), ['period' => '2026-10'])->assertSessionHasNoErrors();
+        $slip = PayrollRun::firstOrFail()->payslips()->firstOrFail();
+        $this->assertEquals(0, $slip->employee_bpjs);
+        $this->assertEquals(0, $slip->employer_bpjs);
+        $this->assertEquals(0, $slip->pph21_amount);
     }
 }
