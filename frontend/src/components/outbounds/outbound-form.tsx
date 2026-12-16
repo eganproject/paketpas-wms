@@ -73,7 +73,11 @@ export function OutboundForm({ data }: { data: OutboundFormData }) {
           date: values.date,
           recipient: values.recipient,
           note: values.note,
-          ...(marketplace ? { tracking_number: values.tracking_number } : { sale_amount: values.sale_amount === "" ? null : values.sale_amount }),
+          ...(marketplace
+            ? { tracking_number: values.tracking_number }
+            : can("fields.selling_price")
+              ? { sale_amount: values.sale_amount === "" ? null : values.sale_amount }
+              : {}),
           bundles: bundles.map((row) => ({ bundle_id: row.bundle_id, quantity: row.quantity })),
           items: rowsPayload(rows, "outbound"),
           ...(submit ? { submit: 1 } : {}),
@@ -121,11 +125,11 @@ export function OutboundForm({ data }: { data: OutboundFormData }) {
                 </Field>
                 <ResiLookup tracking={form.values.tracking_number} onApply={(found) => setRows(found.length ? found.map((row) => lineRow(row)) : [lineRow()])} />
               </div>
-            ) : (
+            ) : can("fields.selling_price") ? (
               <Field label="Total Harga Jual" error={form.error("sale_amount")} hint="Rupiah. Boleh dikosongkan bila harganya belum diketahui." className="sm:col-span-2">
                 <Input type="number" inputMode="numeric" min={0} step={1} value={form.values.sale_amount} onChange={(e) => form.set("sale_amount", e.target.value)} placeholder="mis. 450000" />
               </Field>
-            )}
+            ) : null}
             <Field label="Catatan" error={form.error("note")} className="sm:col-span-2">
               <Textarea rows={2} value={form.values.note} onChange={(e) => form.set("note", e.target.value)} placeholder="Catatan tambahan (opsional)" />
             </Field>

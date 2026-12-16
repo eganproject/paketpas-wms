@@ -271,7 +271,7 @@ function AttachForm({ group, candidates }: { group: ProductGroupData; candidates
 
 function AddVariantsForm({ group }: { group: ProductGroupData }) {
   const { can } = useSession();
-  const showCost = can("owner-reports.view");
+  const showCost = can("fields.cost");
   const [rows, setRows] = useState<VariantRow[]>(() => [variantRow()]);
   const [errors, setErrors] = useState<ValidationErrors>({});
   const action = useAdminAction({ followRedirect: false });

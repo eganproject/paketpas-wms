@@ -44,10 +44,11 @@ tesnya di `src/app/products/__tests__/`).
 - Tanggal dikirim dalam zona Asia/Jakarta: kolom cast `date` → `"2026-12-16"`,
   kolom waktu → `"2026-12-16T06:30:00+07:00"` (bukan UTC seperti `toArray()`
   bawaan). Untuk `DateInput` pakai `dateInputValue()` dari `@/lib/format`.
-- Laba/HPP: kunci laba hanya untuk `prices.view_cost`, kecuali di Ringkasan
-  Bisnis (`owner-reports.view`). `min_margin_percent`
-  terlihat di halaman harga untuk `prices.update`. HPP (`cost`) untuk
-  `prices.view_cost` atau `products.update`.
+- Data sensitif (HPP, laba, harga jual, gaji, …) hanya terkirim ke pemegang
+  izin `fields.<grup>` (`fields.cost`, `fields.profit`, `fields.selling_price`, …).
+  Daftar kuncinya ada di `app/Modules/Definitions/*` (`sensitiveFields()`),
+  lihat `docs/MODULE-SETTINGS.md`. `min_margin_percent` juga terlihat di halaman
+  harga untuk `prices.update`. Cek di React dengan `can("fields.cost")`.
 - Kunci yang berakhiran `_token`, `_secret`, `_password` selalu dibuang,
   juga untuk nilai boolean; pakai nama lain (mis. `stock_api_token_exists`).
 - Nilai turunan dari method model (`$product->isBundle()`,
@@ -57,8 +58,7 @@ tesnya di `src/app/products/__tests__/`).
   `Model::preventLazyLoading()`; pakai `relationLoaded()` dan kembalikan `null`
   bila relasi tidak dimuat.
 - Kolom rahasia (password, token, secret, api_key, …) selalu dibuang. Kolom
-  biaya/laba (`cost`, `hpp`, `unit_cost`, `profit`, `margin`, …) dibuang untuk
-  pengguna tanpa izin `prices.view_cost`/`products.update`. Jadi di React
+  data sensitif dibuang untuk pengguna tanpa izin `fields.<grup>`. Jadi di React
   selalu anggap kolom itu **bisa tidak ada**.
 - Paginator → `{data: [...], meta: {current_page, last_page, per_page, total, from, to}}`.
 - Array kosong PHP terkirim sebagai `[]` walaupun maksudnya objek

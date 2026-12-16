@@ -86,7 +86,7 @@ export function ProductForm({
   const { can } = useSession();
   const isEdit = Boolean(product);
   const variantGroup = product?.is_variant ? product.group : null;
-  const showCost = can("owner-reports.view");
+  const showCost = can("fields.cost");
 
   const [type, setType] = useState<"single" | "bundle">(product?.type ?? "single");
   const [hasVariants, setHasVariants] = useState(!isEdit && Boolean(initial.hasVariants));

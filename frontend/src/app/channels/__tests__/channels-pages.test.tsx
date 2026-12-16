@@ -107,6 +107,26 @@ describe("halaman Pemetaan Listing", () => {
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
 
+  it("tab SKU Paketpas → toko menampilkan SKU yang belum ada di toko", async () => {
+    const missing = {
+      view: "admin.channels.listings-missing",
+      flash: [],
+      data: {
+        products: { data: [{ id: 3, sku: "KAOS-HIJAU-L", name: "Kaos Hijau", type: "single", stock: 4, missing_accounts: [{ id: 1, name: "Toko Alfa", channel: "shopee" }] }], meta: meta(1) },
+        accounts: [account],
+        checked_accounts: 1,
+        unread_accounts: [{ id: 2, name: "Toko Beta", channel: "tiktok" }],
+        stats: { active_products: 10, missing: 1 },
+      },
+    };
+    const { calls } = mockApi({ "/admin/channels/listings/missing": missing });
+    renderPage(<ListingsPage />, { url: "/channels/listings?tab=belum-di-toko&account=1" });
+    expect((await screen.findAllByText("KAOS-HIJAU-L")).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Toko Beta belum pernah ditarik/)).toBeInTheDocument();
+    expect(calls.find((c) => c.path === "/admin/channels/listings/missing")?.search.get("account")).toBe("1");
+    expect(calls.some((c) => c.path === "/admin/channels/listings")).toBe(false);
+  });
+
   it("memasangkan SKU mengirim PUT", async () => {
     const { calls } = mockApi({ "/admin/channels/listings": index, "PUT /admin/channels/listings/7": ok });
     const user = userEvent.setup();

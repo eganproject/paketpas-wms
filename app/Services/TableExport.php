@@ -58,14 +58,43 @@ class TableExport
     }
 
     /**
-     * @param  array<int, array{0: string, 1: string}>  $columns  label, jenis kolom
+     * @param  array<int, array{0: string, 1: string, 2?: string}>  $columns  label, jenis kolom, grup data sensitif
      * @param  iterable<int, array<int, mixed>>  $rows
      */
     public function sheet(string $name, array $columns, iterable $rows): self
     {
+        // Elemen ke-3 kolom = kode grup data sensitif (App\Access\FieldAccess),
+        // mis. ['HPP (Rp)', 'number', 'cost']. Kolom itu dibuang seluruhnya
+        // bagi pengunduh yang tidak berizin fields.<kode>.
+        $hidden = [];
+        foreach ($columns as $index => $column) {
+            if (isset($column[2]) && ! \App\Access\FieldAccess::allows(auth()->user(), $column[2])) {
+                $hidden[$index] = true;
+            }
+        }
+
+        if ($hidden !== []) {
+            $columns = array_values(array_diff_key($columns, $hidden));
+            $rows = (function () use ($rows, $hidden) {
+                foreach ($rows as $values) {
+                    yield array_values(array_diff_key(array_values($values), $hidden));
+                }
+            })();
+        }
+
         $this->sheets[] = ['name' => $name, 'columns' => $columns, 'rows' => $rows];
 
         return $this;
+    }
+
+    /**
+     * Kolom yang sedang dipakai lembar ke-n (setelah kolom sensitif dibuang).
+     *
+     * @return array<int, array{0: string, 1: string}>
+     */
+    public function columns(int $sheet = 0): array
+    {
+        return $this->sheets[$sheet]['columns'] ?? [];
     }
 
     public function download(string $filename): StreamedResponse

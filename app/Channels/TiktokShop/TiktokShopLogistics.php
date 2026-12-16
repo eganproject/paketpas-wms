@@ -2,15 +2,16 @@
 
 namespace App\Channels\TiktokShop;
 
-use App\Channels\Exceptions\ChannelBudgetExhausted;
+use App\Channels\Exceptions\ChannelRateLimited;
 use App\Channels\TiktokShop\Exceptions\TiktokShopRequestRejected;
+use App\Channels\TiktokShop\Exceptions\TiktokShopTemporaryError;
 use App\Models\ChannelAccount;
 
 /**
  * Pengiriman TikTok Shop per paket (package): pilihan serah terima, atur
  * kirim (pickup / drop off), resi dan label. Diporting dari Optima, tanpa
- * percobaan ulang otomatis dan tanpa unduh paralel: satu label = satu
- * panggilan dokumen + satu unduhan PDF dari CDN TikTok.
+ * percobaan ulang otomatis. Satu label = satu panggilan dokumen + satu
+ * unduhan PDF dari CDN TikTok; untuk banyak label keduanya paralel.
  */
 class TiktokShopLogistics
 {
@@ -92,9 +93,12 @@ class TiktokShopLogistics
     }
 
     /**
-     * Label resi (PDF) per paket. Paket yang ditolak TikTok masuk failed;
-     * bila jatah panggilan toko habis di tengah jalan, sisanya dikembalikan
-     * sebagai pending untuk dicoba lagi nanti.
+     * Label resi (PDF) per paket. Panggilan dokumen ke TikTok dan unduhan
+     * PDF dari CDN-nya dijalankan paralel (tiktok_shop.label_concurrency
+     * sekaligus), jadi 50 label tidak lagi menunggu 50 × 2 panggilan
+     * berurutan. Tetap tanpa percobaan ulang otomatis: paket yang ditolak
+     * masuk failed; paket yang tidak kebagian jatah panggilan toko, kena
+     * batas laju, atau gagal tersambung dikembalikan sebagai pending.
      *
      * @param  list<string>  $packageIds
      * @return array{pdfs: array<string, string>, ready: list<string>, pending: list<string>, failed: array<string, string>}
@@ -102,36 +106,76 @@ class TiktokShopLogistics
     public function labels(ChannelAccount $account, array $packageIds, ?string $size = null): array
     {
         $size ??= (string) config('tiktok_shop.label_size', 'A6');
+        $concurrency = max(1, (int) config('tiktok_shop.label_concurrency', 8));
         $result = ['pdfs' => [], 'ready' => [], 'pending' => [], 'failed' => []];
         $packageIds = array_values(array_unique(array_filter(array_map('strval', $packageIds))));
 
-        foreach ($packageIds as $index => $packageId) {
-            try {
-                $document = $this->driver->get($account, '/fulfillment/packages/'.rawurlencode($packageId).'/shipping_documents', [
-                    'document_type' => self::DOCUMENT_TYPE,
-                    'document_size' => $size,
-                ]);
-
-                $url = (string) ($document['doc_url'] ?? '');
-
-                if ($url === '') {
-                    // Label belum dibuat TikTok (paket belum diatur kirim).
-                    $result['pending'][] = $packageId;
-
-                    continue;
-                }
-
-                $result['pdfs'][$packageId] = $this->driver->client()->downloadDocument($url);
-                $result['ready'][] = $packageId;
-            } catch (TiktokShopRequestRejected $e) {
-                $result['failed'][$packageId] = mb_substr($e->getMessage(), 0, 200);
-            } catch (ChannelBudgetExhausted) {
-                $result['pending'] = [...$result['pending'], ...array_slice($packageIds, $index)];
-
-                break;
-            }
+        if ($packageIds === []) {
+            return $result;
         }
 
+        $calls = [];
+
+        foreach ($packageIds as $packageId) {
+            $calls[$packageId] = [
+                'path' => '/fulfillment/packages/'.rawurlencode($packageId).'/shipping_documents',
+                'query' => ['document_type' => self::DOCUMENT_TYPE, 'document_size' => $size],
+            ];
+        }
+
+        $documents = $this->driver->getMany($account, $calls, $concurrency);
+        $urls = [];
+
+        foreach ($packageIds as $packageId) {
+            $document = $documents[$packageId] ?? null;
+
+            if ($document instanceof \Throwable) {
+                $this->sort($result, $packageId, $document);
+
+                continue;
+            }
+
+            $url = (string) ($document['doc_url'] ?? '');
+
+            if ($url === '') {
+                // Label belum dibuat TikTok (paket belum diatur kirim).
+                $result['pending'][] = $packageId;
+
+                continue;
+            }
+
+            $urls[$packageId] = $url;
+        }
+
+        foreach ($this->driver->client()->downloadDocuments($urls, $concurrency) as $packageId => $pdf) {
+            if ($pdf instanceof \Throwable) {
+                $this->sort($result, (string) $packageId, $pdf);
+
+                continue;
+            }
+
+            $result['pdfs'][(string) $packageId] = $pdf;
+        }
+
+        // Urutan paket seperti yang diminta.
+        $result['ready'] = array_values(array_filter($packageIds, fn ($id) => isset($result['pdfs'][$id])));
+        $result['pending'] = array_values(array_filter($packageIds, fn ($id) => in_array($id, $result['pending'], true)));
+
         return $result;
+    }
+
+    /**
+     * Galat satu paket: ditolak = failed, sementara = pending. Token yang
+     * tidak berlaku lagi menghentikan semuanya (toko perlu dihubungkan ulang).
+     *
+     * @param  array{pdfs: array<string, string>, ready: list<string>, pending: list<string>, failed: array<string, string>}  $result
+     */
+    private function sort(array &$result, string $packageId, \Throwable $error): void
+    {
+        match (true) {
+            $error instanceof TiktokShopRequestRejected => $result['failed'][$packageId] = mb_substr($error->getMessage(), 0, 200),
+            $error instanceof ChannelRateLimited, $error instanceof TiktokShopTemporaryError => $result['pending'][] = $packageId,
+            default => throw $error,
+        };
     }
 }

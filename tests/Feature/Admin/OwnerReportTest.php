@@ -163,7 +163,7 @@ class OwnerReportTest extends TestCase
 
         $report = app(OwnerReportService::class)->stockAging();
 
-        $this->assertEquals(100000, $report['totals']['value']);
+        $this->assertEquals(100000, $report['totals']['stock_value']);
     }
 
     public function test_cost_is_saved_from_the_product_form_only_by_owner_report_users(): void

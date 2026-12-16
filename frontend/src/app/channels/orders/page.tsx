@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { usePrintLabels } from "@/components/channels/print-labels";
 import { AccountSelect, type ChannelAccountRow } from "@/components/channels/shared";
 import { Sku } from "@/components/domain/product";
 import { Icons } from "@/components/icons";
@@ -82,6 +83,7 @@ export default function ChannelOrdersPage() {
   const { query, get, update } = useQueryState();
   const { data, isLoading, error, refetch } = useAdminPage<ChannelOrdersIndex>("/admin/channels/orders", query);
   const ship = useAdminAction({ followRedirect: false });
+  const labels = usePrintLabels();
   const confirm = useConfirm();
   const [selected, setSelected] = useState<Array<string | number>>([]);
 
@@ -102,7 +104,12 @@ export default function ChannelOrdersPage() {
   const filtered = Boolean(get("search") || get("account") || get("status"));
   const rows = data.orders.data;
   const arrangeable = new Set(rows.filter((o) => o.can_arrange).map((o) => o.id));
-  const chosen = selected.filter((id) => arrangeable.has(Number(id)));
+  const printable = new Set(rows.filter((o) => o.can_fetch_label).map((o) => o.id));
+  const selectableIds = new Set([...arrangeable, ...printable]);
+  const chosen = selected.filter((id) => selectableIds.has(Number(id)));
+  const chosenArrange = chosen.filter((id) => arrangeable.has(Number(id)));
+  // Urutan cetak mengikuti urutan baris di tabel.
+  const chosenPrint = rows.filter((o) => printable.has(o.id) && chosen.some((id) => Number(id) === o.id)).map((o) => o.id);
 
   const arrange = async (ids: number[], label: string) => {
     const ok = await confirm({
@@ -212,15 +219,30 @@ export default function ChannelOrdersPage() {
       {data.shippingOn && chosen.length > 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-ink px-4 py-2.5 text-sm text-white">
           <span>{chosen.length} pesanan dipilih</span>
-          <Button
-            size="sm"
-            variant="secondary"
-            loading={ship.isPending}
-            disabled={chosen.length > data.maxBatch}
-            onClick={() => void arrange(chosen.map(Number), `Atur kirim ${chosen.length} pesanan?`)}
-          >
-            <Icons.truck /> Atur kirim yang dipilih
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {chosenPrint.length > 0 ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                loading={labels.pending}
+                disabled={chosenPrint.length > data.maxBatch}
+                onClick={() => void labels.print(chosenPrint)}
+              >
+                <Icons.printer /> Cetak {chosenPrint.length} label
+              </Button>
+            ) : null}
+            {chosenArrange.length > 0 ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                loading={ship.isPending}
+                disabled={chosenArrange.length > data.maxBatch}
+                onClick={() => void arrange(chosenArrange.map(Number), `Atur kirim ${chosenArrange.length} pesanan?`)}
+              >
+                <Icons.truck /> Atur kirim yang dipilih
+              </Button>
+            ) : null}
+          </div>
         </div>
       ) : null}
 
@@ -245,9 +267,9 @@ export default function ChannelOrdersPage() {
               columns={columns}
               rowKey={(o) => o.id}
               caption="Pesanan dari toko"
-              selectable={data.shippingOn && arrangeable.size > 0}
+              selectable={data.shippingOn && selectableIds.size > 0}
               selected={chosen}
-              onSelectedChange={(keys) => setSelected(keys.filter((key) => arrangeable.has(Number(key))))}
+              onSelectedChange={(keys) => setSelected(keys.filter((key) => selectableIds.has(Number(key))))}
             />
             <Pagination meta={data.orders.meta} onPageChange={(page) => update({ page }, { resetPage: false })} label="pesanan" />
           </>
