@@ -34,7 +34,7 @@ export default function MaterialsPage() {
       stats={(data) => (
         <StatGrid className="lg:grid-cols-3">
           <StatCard label="Jenis bahan" value={formatNumber(data.summary.count)} />
-          {data.summary.value !== undefined ? <StatCard label="Nilai stok bahan" value={formatRupiah(data.summary.value)} hint="Saldo × harga rata-rata" /> : null}
+          {data.summary.stock_value !== undefined ? <StatCard label="Nilai stok bahan" value={formatRupiah(data.summary.stock_value)} hint="Saldo × harga rata-rata" /> : null}
           <StatCard label="Menipis" value={formatNumber(data.summary.low)} tone={data.summary.low ? "warning" : "neutral"} hint="Saldo ≤ stok minimum" />
         </StatGrid>
       )}

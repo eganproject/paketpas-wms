@@ -39,7 +39,7 @@ export interface MaterialMovementRow {
 
 export interface MaterialsIndex {
   materials: Paginated<MaterialRow>;
-  summary: { count: number; value?: number; low: number };
+  summary: { count: number; stock_value?: number; low: number };
   categories: string[];
 }
 

@@ -35,7 +35,7 @@ class MaterialController extends Controller implements HasMiddleware
 
         $summary = [
             'count' => (clone $base)->count(),
-            'value' => round((float) (clone $base)->sum(\DB::raw('stock * cost')), 2),
+            'stock_value' => round((float) (clone $base)->sum(\DB::raw('stock * cost')), 2),
             'low' => (clone $base)->where('min_stock', '>', 0)->whereColumn('stock', '<=', 'min_stock')->count(),
         ];
 
