@@ -79,7 +79,7 @@ class GlobalSearchController extends Controller
                 'label' => 'Pesanan',
                 'can' => 'imports.view',
                 'query' => fn (string $term) => ShipmentOrder::query()
-                    ->select(['id', 'tracking_number', 'order_number', 'buyer_name', 'store_name', 'marketplace', 'status'])
+                    ->select(['id', 'tracking_number', 'order_number', 'buyer_name', 'store_name', 'marketplace'])
                     ->where(fn (Builder $q) => $this->prefix($q, 'tracking_number', $term)
                         ->orWhere(fn (Builder $q) => $this->prefix($q, 'order_number', $term)))
                     ->latest('id'),

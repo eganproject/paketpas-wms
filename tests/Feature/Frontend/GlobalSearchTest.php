@@ -3,6 +3,7 @@
 namespace Tests\Feature\Frontend;
 
 use App\Models\Employee;
+use App\Models\Inbound;
 use App\Models\Permission;
 use App\Models\Product;
 use App\Models\Role;
@@ -76,6 +77,16 @@ class GlobalSearchTest extends TestCase
 
         $this->assertSame('Konveksi Jaya', collect($this->search('jaya')->json('groups'))->keyBy('key')['suppliers']['items'][0]['title']);
         $this->assertSame('Budi Santoso', collect($this->search('santoso')->json('groups'))->keyBy('key')['employees']['items'][0]['title']);
+    }
+
+    public function test_finds_documents_by_code_prefix(): void
+    {
+        $inbound = Inbound::create(['code' => 'IN-202612-0042', 'date' => '2026-12-15', 'status' => Inbound::STATUS_DRAFT]);
+
+        $groups = collect($this->search('in-202612')->assertOk()->json('groups'))->keyBy('key');
+        $item = $groups['inbounds']['items'][0];
+        $this->assertSame('IN-202612-0042', $item['title']);
+        $this->assertStringEndsWith('/admin/inbounds/'.$inbound->id, $item['href']);
     }
 
     public function test_short_query_returns_nothing(): void
