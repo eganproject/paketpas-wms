@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\NextFrontendResponses;
 use App\Support\DateRange;
 use App\Http\Requests\Admin\StoreInboundRequest;
 use App\Http\Requests\Admin\UpdateInboundRequest;
@@ -62,6 +63,25 @@ class InboundController extends Controller implements HasMiddleware
             ], ['date', 'desc']))
             ->paginate(Listing::perPage($request))
             ->withQueryString();
+
+        if (NextFrontendResponses::wantsNext($request)) {
+            // Angka untuk chip status di tampilan Next.js: saringan cari dan
+            // tanggal ikut berlaku, saringan status tidak.
+            $statusCounts = Inbound::query()
+                ->search($request->string('search')->trim()->value())
+                ->dateBetween(DateRange::fromRequest($request))
+                ->toBase()
+                ->selectRaw('status, count(*) as aggregate')
+                ->groupBy('status')
+                ->orderBy('status')
+                ->pluck('aggregate', 'status')
+                ->map(fn ($count) => (int) $count);
+
+            return view('admin.inbounds.index', [
+                'inbounds' => $inbounds,
+                'status_counts' => $statusCounts,
+            ]);
+        }
 
         return view('admin.inbounds.index', compact('inbounds'));
     }
@@ -139,6 +159,11 @@ class InboundController extends Controller implements HasMiddleware
     public function show(Inbound $inbound): View
     {
         $inbound->load(['items.product', 'user']);
+
+        if (NextFrontendResponses::wantsNext(request())) {
+            // Blade membaca relasi ini satu per satu saat dirender.
+            $inbound->load(['supplier', 'submitter', 'approver', 'rejecter']);
+        }
 
         return view('admin.inbounds.show', compact('inbound'));
     }

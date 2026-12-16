@@ -118,6 +118,35 @@ class StockAdjustment extends Model
         ];
     }
 
+    /**
+     * Nilai turunan yang dibaca tampilan Next.js (lihat ViewDataSerializer).
+     *
+     * Tidak pernah memuat relasi: angka per baris hanya dihitung bila
+     * barisnya memang sudah dimuat.
+     *
+     * @return array<string, mixed>
+     */
+    public function frontendAttributes(): array
+    {
+        $loaded = $this->relationLoaded('items');
+
+        return [
+            'status_label' => $this->statusLabel(),
+            'status_variant' => $this->statusVariant(),
+            'is_editable' => $this->isEditable(),
+            'is_draft' => $this->isDraft(),
+            'is_pending' => $this->isPending(),
+            'is_rejected' => $this->isRejected(),
+            'is_posted' => $this->isPosted(),
+            'bucket_label' => $this->bucketLabel(),
+            'is_for_damaged' => $this->isForDamaged(),
+            'increase_quantity' => $loaded ? $this->increaseQuantity() : null,
+            'decrease_quantity' => $loaded ? $this->decreaseQuantity() : null,
+            'changed_count' => $loaded ? $this->changedItems()->count() : null,
+            'posting_blockers' => $loaded ? $this->postingBlockers() : null,
+        ];
+    }
+
     /** Baris yang menambah stok. */
     public function increaseQuantity(): int
     {

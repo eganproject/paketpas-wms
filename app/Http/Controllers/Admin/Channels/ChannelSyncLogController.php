@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Admin\Channels;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\NextFrontendResponses;
 use App\Models\ChannelAccount;
 use App\Models\ChannelSyncRun;
 use App\Models\ChannelWebhookEvent;
+use App\Support\ChannelLabels;
 use App\Support\Listing;
 use App\Tenancy\TenantRule;
 use Illuminate\Http\Request;
@@ -55,7 +57,11 @@ class ChannelSyncLogController extends Controller implements HasMiddleware
             ->limit(20)
             ->get(['id', 'channel_account_id', 'event_type', 'external_order_id', 'status', 'attempts', 'error', 'created_at']);
 
-        return view('admin.channels.logs', [
+        $next = NextFrontendResponses::wantsNext($request)
+            ? ['labels' => ['operations' => ChannelLabels::OPERATIONS, 'statuses' => ChannelLabels::STATUSES]]
+            : [];
+
+        return view('admin.channels.logs', $next + [
             'runs' => $runs,
             'failedWebhooks' => $failedWebhooks,
             'accounts' => ChannelAccount::query()->orderBy('name')->get(['id', 'name', 'channel', 'last_error', 'status']),

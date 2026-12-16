@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\NextFrontendResponses;
 use App\Support\DateRange;
 use App\Http\Requests\Admin\StoreOutboundRequest;
 use App\Http\Requests\Admin\UpdateOutboundRequest;
@@ -169,7 +170,17 @@ class OutboundController extends Controller implements HasMiddleware
 
         return view('admin.outbounds.index', [
             'outbounds' => $outbounds,
-        ]);
+        ] + (NextFrontendResponses::wantsNext($request) ? [
+            // Pilihan dan angka chip tahap untuk tampilan Next.js. Saringan
+            // cari dan tanggal ikut berlaku, saringan tahap tidak.
+            'stages' => Outbound::manualStages(),
+            'stage_counts' => collect(Outbound::manualStages())->map(fn ($stage, $key) => Outbound::query()
+                ->where('type', Outbound::TYPE_REGULAR)
+                ->search($request->string('search')->trim()->value())
+                ->atStage($key)
+                ->dateBetween(DateRange::fromRequest($request))
+                ->count()),
+        ] : []));
     }
 
     public function create(): View
@@ -230,6 +241,11 @@ class OutboundController extends Controller implements HasMiddleware
     {
         $outbound->load(['items.product', 'bundles.bundle', 'user', 'shipmentOrder']);
 
+        if (NextFrontendResponses::wantsNext(request())) {
+            // Blade membaca relasi ini satu per satu saat dirender.
+            $outbound->load(['submitter', 'approver', 'rejecter']);
+        }
+
         return view('admin.outbounds.show', compact('outbound'));
     }
 
@@ -250,7 +266,15 @@ class OutboundController extends Controller implements HasMiddleware
             'code' => $outbound->code,
             'products' => $this->products($outbound),
             'defaultType' => $outbound->type,
-        ]);
+        ] + (NextFrontendResponses::wantsNext(request()) ? [
+            // Baris barang lepas (di luar paket), seperti yang diisikan Blade
+            // ke editor baris.
+            'loose_items' => $outbound->looseItems()->map(fn ($item) => [
+                'product_id' => $item->product_id,
+                'quantity' => (int) $item->quantity,
+                'note' => $item->note,
+            ])->values(),
+        ] : []));
     }
 
     public function update(UpdateOutboundRequest $request, Outbound $outbound): RedirectResponse

@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Admin\Platform;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\NextFrontendResponses;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Tenancy\TenantProvisioner;
 use App\Tenancy\TenantScope;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -82,9 +84,20 @@ class TenantController extends Controller implements HasMiddleware
             : "Klien {$tenant->name} dinonaktifkan. Penggunanya tidak bisa login dan token API-nya ditolak.");
     }
 
-    public function rotateStockApiToken(Tenant $tenant, TenantProvisioner $provisioner): RedirectResponse
+    public function rotateStockApiToken(Request $request, Tenant $tenant, TenantProvisioner $provisioner): RedirectResponse|JsonResponse
     {
         $token = $provisioner->rotateStockApiToken($tenant);
+
+        if (NextFrontendResponses::wantsNext($request)) {
+            // Flash berisi token disaring dari JSON (nama kuncinya rahasia), jadi
+            // tampilan Next.js menerima token sekali di jawaban ini saja, sama
+            // seperti Blade yang menampilkannya sekali setelah redirect.
+            return response()->json([
+                'redirect' => '/admin/platform/tenants',
+                'flash' => ['success' => "Token API stok baru untuk {$tenant->name} dibuat. Token lama tidak berlaku lagi."],
+                'new_stock_api_key' => ['tenant' => $tenant->name, 'value' => $token],
+            ])->header('Cache-Control', 'no-store, private');
+        }
 
         return back()
             ->with('success', "Token API stok baru untuk {$tenant->name} dibuat. Token lama tidak berlaku lagi.")

@@ -103,4 +103,22 @@ class Subscription extends Model
     {
         return $this->status === self::TRIALING ? $this->trial_ends_at : $this->current_period_end;
     }
+
+    /**
+     * Nilai turunan untuk tampilan Next.js (lihat ViewDataSerializer).
+     *
+     * @return array<string, mixed>
+     */
+    public function frontendAttributes(): array
+    {
+        $attributes = $this->getAttributes();
+        $hasStatus = array_key_exists('status', $attributes);
+
+        return [
+            'status_label' => $hasStatus ? $this->statusLabel() : null,
+            'cycle_label' => self::CYCLES[$attributes['billing_cycle'] ?? ''] ?? null,
+            'is_read_only' => $hasStatus ? $this->isReadOnly() : null,
+            'paid_through' => $hasStatus ? $this->paidThrough() : null,
+        ];
+    }
 }

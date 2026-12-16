@@ -37,6 +37,12 @@ class DamagedDisposalItem extends Model
         return max(0, $this->quantity - $this->replaced_quantity - $this->rejected_quantity - $this->cancelled_quantity);
     }
 
+    /** @return array<string, mixed> Nilai turunan untuk tampilan Next.js. */
+    public function frontendAttributes(): array
+    {
+        return ['outstanding_quantity' => $this->outstandingQuantity()];
+    }
+
     public function disposal(): BelongsTo
     {
         return $this->belongsTo(DamagedDisposal::class, 'damaged_disposal_id');

@@ -129,4 +129,17 @@ class User extends Authenticatable
             ->map(fn (string $part) => Str::upper(Str::substr($part, 0, 1)))
             ->implode('');
     }
+
+    /**
+     * Nilai turunan untuk tampilan Next.js (lihat ViewDataSerializer).
+     * Kata sandi dan remember token tetap tersembunyi ($hidden).
+     *
+     * @return array<string, mixed>
+     */
+    public function frontendAttributes(): array
+    {
+        return [
+            'initials' => array_key_exists('name', $this->getAttributes()) ? $this->initials() : null,
+        ];
+    }
 }

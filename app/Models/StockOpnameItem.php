@@ -48,6 +48,24 @@ class StockOpnameItem extends Model
         return $this->damaged_quantity > 0;
     }
 
+    /**
+     * Nilai turunan untuk tampilan Next.js. Selisih hanya ikut bila saldo
+     * tercatatnya memang boleh dibaca (controller menyembunyikannya selama
+     * sesi masih dihitung oleh yang tidak berwenang menyetujui).
+     *
+     * @return array<string, mixed>
+     */
+    public function frontendAttributes(): array
+    {
+        $reveal = ! in_array('system_quantity', $this->getHidden(), true);
+
+        return [
+            'is_counted' => $this->isCounted(),
+            'difference' => $reveal && $this->isCounted() ? $this->difference() : null,
+            'applied_differently' => $reveal ? $this->wasAppliedDifferently() : null,
+        ];
+    }
+
     public function opname(): BelongsTo
     {
         return $this->belongsTo(StockOpname::class, 'stock_opname_id');

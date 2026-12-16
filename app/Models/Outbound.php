@@ -191,6 +191,62 @@ class Outbound extends Model
             ->values();
     }
 
+    /**
+     * Nilai turunan yang dibaca tampilan Next.js (lihat ViewDataSerializer).
+     *
+     * Tidak pernah memuat relasi: nilai yang membutuhkan baris barang atau
+     * pesanan marketplace hanya dihitung bila relasinya (atau hasil withSum)
+     * sudah dimuat, selain itu dikirim null.
+     *
+     * @return array<string, mixed>
+     */
+    public function frontendAttributes(): array
+    {
+        $itemsLoaded = $this->relationLoaded('items');
+        $orderLoaded = $this->relationLoaded('shipmentOrder');
+        $order = $orderLoaded ? $this->getRelation('shipmentOrder') : null;
+        $countsKnown = $itemsLoaded || (array_key_exists('items_sum_quantity', $this->attributes)
+            && array_key_exists('items_sum_scanned_quantity', $this->attributes));
+
+        // stage() hanya menyentuh pesanan untuk dokumen draft yang pernah
+        // dibalik, dan hanya menghitung unit untuk draft marketplace yang
+        // resinya sudah diverifikasi.
+        $stageKnown = ! $this->isDraft() || (
+            (! $this->wasReversed() || $orderLoaded)
+            && (! $this->isMarketplace() || ! $this->isResiVerified() || $countsKnown)
+        );
+        $stage = $stageKnown ? $this->stage() : null;
+
+        $blockers = $itemsLoaded && (! $this->isMarketplace() || $orderLoaded)
+            ? $this->postingBlockers()
+            : null;
+
+        return [
+            'status_label' => $this->statusLabel(),
+            'status_variant' => $this->statusVariant(),
+            'is_editable' => $this->isEditable(),
+            'is_draft' => $this->isDraft(),
+            'is_pending' => $this->isPending(),
+            'is_rejected' => $this->isRejected(),
+            'is_posted' => $this->isPosted(),
+            'is_marketplace' => $this->isMarketplace(),
+            'is_resi_verified' => $this->isResiVerified(),
+            'was_reversed' => $this->wasReversed(),
+            'document_label' => $this->documentLabel(),
+            'marketplace' => $this->isMarketplace() && $order ? $order->marketplace : null,
+            'is_order_cancelled' => $orderLoaded ? (bool) $order?->isCancelled() : null,
+            'stage' => $stage,
+            'stage_label' => $stage ? self::stages()[$stage]['label'] : null,
+            'stage_variant' => $stage ? self::stages()[$stage]['variant'] : null,
+            'total_quantity' => $countsKnown ? $this->totalQuantity() : null,
+            'total_scanned' => $countsKnown ? $this->totalScanned() : null,
+            'scan_percentage' => $countsKnown ? $this->scanPercentage() : null,
+            'is_fully_scanned' => $itemsLoaded ? $this->isFullyScanned() : null,
+            'posting_blockers' => $blockers,
+            'is_ready_to_post' => $blockers === null ? null : $blockers === [],
+        ];
+    }
+
     public function isDraft(): bool
     {
         return $this->status === self::STATUS_DRAFT;

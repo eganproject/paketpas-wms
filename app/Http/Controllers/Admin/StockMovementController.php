@@ -60,7 +60,49 @@ class StockMovementController extends Controller implements HasMiddleware
                 ->whereHas('movements')
                 ->orderBy('name')
                 ->get(['id', 'sku', 'name']),
-        ]);
+        ] + (\App\Http\Middleware\NextFrontendResponses::wantsNext($request) ? $this->nextExtras($request) : []));
+    }
+
+    /**
+     * Data tambahan khusus tampilan Next.js: rentang yang benar-benar
+     * berlaku (bawaannya hari ini) dan grafik masuk/keluar per hari.
+     *
+     * @return array<string, mixed>
+     */
+    protected function nextExtras(Request $request): array
+    {
+        $range = DateRange::fromRequest($request);
+        $daily = [];
+
+        if (! $range->isAll() && $range->from && $range->to) {
+            $from = \Illuminate\Support\Carbon::parse($range->from);
+            $to = \Illuminate\Support\Carbon::parse($range->to);
+
+            // Grafik hanya untuk rentang yang masih terbaca per hari.
+            if ($from->lte($to) && $from->diffInDays($to) < 92) {
+                $rows = $this->filtered($request)->toBase()
+                    ->selectRaw('DATE(created_at) as day')
+                    ->selectRaw("COALESCE(SUM(CASE WHEN type = 'in' THEN quantity ELSE 0 END), 0) as incoming")
+                    ->selectRaw("COALESCE(SUM(CASE WHEN type = 'out' THEN quantity ELSE 0 END), 0) as outgoing")
+                    ->groupBy('day')
+                    ->get()
+                    ->keyBy('day');
+
+                for ($day = $from->copy(); $day->lte($to); $day->addDay()) {
+                    $key = $day->toDateString();
+                    $daily[] = [
+                        'day' => $key,
+                        'incoming' => (int) ($rows[$key]->incoming ?? 0),
+                        'outgoing' => (int) ($rows[$key]->outgoing ?? 0),
+                    ];
+                }
+            }
+        }
+
+        return [
+            'range' => ['from' => $range->from, 'to' => $range->to, 'all' => $range->isAll(), 'label' => $range->label()],
+            'daily' => $daily,
+        ];
     }
 
     /**
