@@ -28,7 +28,8 @@ use Illuminate\Support\Facades\DB;
  * menyelesaikan produksi cukup memanggil sync() lagi.
  *
  * Peta akun (system_key, lihat AccountChart):
- *  - Barang masuk tanpa PO   : Persediaan Barang Jadi / Barang Diterima Belum Ditagih
+ *  - Barang masuk tanpa PO   : Persediaan Barang Jadi / Ekuitas Saldo Awal Persediaan
+ *                              atau Utang Usaha Lain-lain (Pengaturan Modul Akuntansi)
  *  - Penjualan (keluar)      : HPP / Persediaan; Piutang (Marketplace) / Penjualan
  *  - Retur penjualan         : Persediaan / HPP; retur pesanan marketplace
  *                              juga Retur Penjualan / Piutang Marketplace
@@ -183,7 +184,7 @@ class AutoJournal
 
         $date = $this->documentDate($document);
         [$counter, $label] = match (true) {
-            $document instanceof Inbound => ['grni', "Barang masuk {$document->code}"],
+            $document instanceof Inbound => [$this->inboundCounter(), "Barang masuk {$document->code}"],
             $document instanceof Outbound => ['cogs', "HPP penjualan {$document->code}"],
             $document instanceof ReturnReceipt => ['cogs', "Retur {$document->code}"],
             $document instanceof ProductImport => ['opening_balance', 'Stok dari import barang #'.$document->getKey()],
@@ -244,6 +245,18 @@ class AutoJournal
             ['account' => 'sales_returns', 'debit' => $amount],
             ['account' => 'marketplace_receivable', 'credit' => $amount],
         ], 'sales_return');
+    }
+
+    /**
+     * Akun lawan barang masuk tanpa PO (Pengaturan Modul > Akuntansi).
+     * Bukan lagi Barang Diterima Belum Ditagih: barang ini tidak pernah
+     * punya tagihan pemasok, jadi saldonya akan menggantung selamanya.
+     */
+    protected function inboundCounter(): string
+    {
+        $key = (string) module_setting(\App\Modules\Definitions\Accounting::INBOUND_COUNTER);
+
+        return array_key_exists($key, \App\Modules\Definitions\Accounting::INBOUND_COUNTER_OPTIONS) ? $key : 'opening_inventory_equity';
     }
 
     protected function sales(Outbound $outbound, string $date): void
@@ -364,10 +377,16 @@ class AutoJournal
 
         if ($order->status === ProductionOrder::STATUS_COMPLETED) {
             $consumed = round($issued - $returned, 2);
-            $goods = round((float) $order->outputs()->sum('total_cost'), 2);
-            $loss = round($consumed + $order->extra_cost - $goods, 2);
+            $outputs = $order->outputs()->get(['reject_quantity', 'unit_cost', 'total_cost']);
+            $goods = round((float) $outputs->sum('total_cost'), 2);
+            // Unit cacat masuk karantina dengan nilai HPP hasilnya, sama
+            // seperti laporan nilai persediaan menilai stok karantina. Nilai
+            // itu mengurangi rugi produksi; bila nanti dibuang, selisihnya
+            // jadi beban selisih persediaan saat itu.
+            $rejects = round((float) $outputs->sum(fn ($output) => $output->reject_quantity * (float) $output->unit_cost), 2);
+            $loss = round($consumed + $order->extra_cost - $goods - $rejects, 2);
 
-            $lines[] = ['account' => 'inventory_goods', 'debit' => $goods];
+            $lines[] = ['account' => 'inventory_goods', 'debit' => $goods + $rejects];
             $lines[] = ['account' => 'production_loss', 'debit' => $loss];
             $lines[] = ['account' => 'inventory_wip', 'credit' => $consumed];
             $lines[] = ['account' => 'production_cost_payable', 'credit' => $order->extra_cost];

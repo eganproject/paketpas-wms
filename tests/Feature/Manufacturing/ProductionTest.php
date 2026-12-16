@@ -146,8 +146,14 @@ class ProductionTest extends ManufacturingTestCase
         $this->assertSame(0.8, $lines[$this->fabric->id]->scrap_quantity);
 
         // WIP tertutup, barang jadi bertambah, ongkos jadi utang biaya produksi.
+        // Unit cacat ikut dinilai HPP (karantina), sama dengan laporan nilai
+        // persediaan: (9 + 1) x 69.555,56; nilainya mengurangi rugi produksi.
         $this->assertSame(0.0, $this->balance('inventory_wip'));
-        $this->assertSame(626000.0, $this->balance('inventory_goods'));
+        $this->assertSame(695555.56, $this->balance('inventory_goods'));
+        $this->assertSame(-69555.56, $this->balance('production_loss'));
+        $this->assertEqualsWithDelta(
+            (float) $this->get(route('admin.reports.inventory-valuation'))->viewData('summary')['goods'],
+            $this->balance('inventory_goods'), 0.05, 'Akun persediaan sama dengan laporan nilai persediaan.');
         $this->assertSame(150000.0, $this->balance('production_cost_payable'));
         $this->assertJournalsBalanced();
 

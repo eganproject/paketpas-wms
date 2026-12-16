@@ -33,9 +33,11 @@ class AccountChart
         'pph21_payable' => ['2-1500', 'Utang PPh 21', 'liability'],
         'payroll_deductions_payable' => ['2-1600', 'Utang Potongan Gaji Lain', 'liability'],
         'production_cost_payable' => ['2-1700', 'Utang Biaya Produksi', 'liability'],
+        'other_payable' => ['2-1800', 'Utang Usaha Lain-lain', 'liability'],
         'owner_equity' => ['3-1000', 'Modal Pemilik', 'equity'],
         'retained_earnings' => ['3-2000', 'Laba Ditahan', 'equity'],
         'opening_balance' => ['3-9000', 'Ekuitas Saldo Awal', 'equity'],
+        'opening_inventory_equity' => ['3-9100', 'Ekuitas Saldo Awal Persediaan', 'equity'],
         'sales' => ['4-1000', 'Penjualan', 'revenue'],
         // Kontra pendapatan: saldonya debit, mengurangi total pendapatan.
         'sales_returns' => ['4-1100', 'Retur Penjualan', 'revenue'],
