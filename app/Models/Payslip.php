@@ -20,6 +20,7 @@ class Payslip extends Model
         'base_salary', 'total_earnings', 'total_deductions', 'net_pay', 'employer_contributions', 'employer_bpjs',
         'employee_bpjs', 'gross_pay', 'pph21_amount', 'pph21_dtp', 'pension_deduction',
         'bank_name', 'bank_account_number', 'bank_account_name', 'tax_number',
+        'thr_amount', 'service_months', 'overtime_pay_hours',
     ];
 
     protected function casts(): array

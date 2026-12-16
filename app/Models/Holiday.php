@@ -11,10 +11,10 @@ class Holiday extends Model
 {
     use \App\Tenancy\BelongsToTenant;
 
-    protected $fillable = ['date', 'name'];
+    protected $fillable = ['date', 'name', 'is_collective_leave'];
 
     protected function casts(): array
     {
-        return ['date' => 'date'];
+        return ['date' => 'date', 'is_collective_leave' => 'boolean'];
     }
 }

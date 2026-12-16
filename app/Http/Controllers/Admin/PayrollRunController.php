@@ -91,15 +91,17 @@ class PayrollRunController extends Controller implements HasMiddleware
         $data = $request->validate([
             'period' => ['required', 'date_format:Y-m'],
             'notes' => ['nullable', 'string', 'max:500'],
+            'thr_date' => ['nullable', 'date'],
         ], [
             'period.date_format' => 'Pilih bulan periode gaji.',
+            'thr_date.date' => 'Tanggal hari raya tidak sah.',
         ]);
 
         if (PayrollRun::query()->where('period', $data['period'])->exists()) {
             throw ValidationException::withMessages(['period' => 'Proses gaji untuk periode ini sudah ada. Buka dan hitung ulang saja.']);
         }
 
-        $run = $this->runner->create($data['period'], $request->user(), $data['notes'] ?? null);
+        $run = $this->runner->create($data['period'], $request->user(), $data['notes'] ?? null, $data['thr_date'] ?? null);
 
         return redirect()->route('admin.payroll.show', $run)
             ->with('success', "Proses gaji {$run->periodLabel()} dibuat untuk {$run->employees_count} karyawan.");
@@ -290,6 +292,7 @@ class PayrollRunController extends Controller implements HasMiddleware
             ]);
 
             $this->journal->postPayment($payroll);
+            app(\App\Hr\PayrollClaims::class)->markPaid($payroll);
         });
 
         return back()->with('success', "Gaji {$payroll->periodLabel()} ditandai sudah dibayar.");

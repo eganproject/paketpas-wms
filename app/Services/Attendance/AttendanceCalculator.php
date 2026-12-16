@@ -57,6 +57,7 @@ class AttendanceCalculator
 
         $leaves = AttendanceLeave::query()
             ->whereIn('employee_id', $ids)
+            ->approved()
             ->overlapping($from, $to)
             ->get()
             ->groupBy('employee_id');
@@ -68,6 +69,7 @@ class AttendanceCalculator
             ->mapWithKeys(fn (Holiday $holiday) => [$holiday->date->format('Y-m-d') => $holiday->name]);
 
         $dates = collect(CarbonPeriod::create($from, $to))->map(fn ($date) => CarbonImmutable::parse($date));
+        $schedule = new ScheduleResolver($employees, $from, $to);
 
         return $employees->mapWithKeys(fn (Employee $employee) => [
             $employee->id => $dates->mapWithKeys(fn (CarbonImmutable $date) => [
@@ -77,6 +79,7 @@ class AttendanceCalculator
                     $punches->get($employee->id, collect()),
                     $leaves->get($employee->id, collect()),
                     $holidays->get($date->format('Y-m-d')),
+                    $schedule->resolve($employee, $date) + ['reference' => $schedule->referenceShift($employee)],
                 ),
             ]),
         ]);
@@ -88,13 +91,23 @@ class AttendanceCalculator
         Collection $punches,
         Collection $leaves,
         ?string $holiday,
+        ?array $resolved = null,
     ): AttendanceDay {
-        $shift = $employee->workShift;
+        if ($resolved === null) {
+            $resolver = new ScheduleResolver(collect([$employee]), $date, $date);
+            $resolved = $resolver->resolve($employee, $date) + ['reference' => $resolver->referenceShift($employee)];
+        }
+
+        // Shift yang berlaku hari ini (null = libur/tanpa jadwal); di hari
+        // libur, shift acuan dipakai untuk jendela tap dan tampilan.
+        $shift = $resolved['shift'] ?? null;
+        $scheduled = (bool) ($resolved['scheduled'] ?? false);
+        $displayShift = $shift ?? ($resolved['reference'] ?? null);
         $leave = $leaves->first(fn (AttendanceLeave $leave) => $leave->covers($date));
         $registered = $this->registeredOn($employee, $date);
-        $isWorkday = $shift !== null && $shift->worksOn($date) && $holiday === null && $registered;
+        $isWorkday = $shift !== null && $holiday === null && $registered;
 
-        [$windowStart, $windowEnd, $start, $end] = $this->window($shift, $date);
+        [$windowStart, $windowEnd, $start, $end] = $this->window($displayShift, $date);
 
         $inWindow = $punches->filter(
             fn (AttendancePunch $punch) => $punch->punched_at->greaterThanOrEqualTo($windowStart)
@@ -106,7 +119,9 @@ class AttendanceCalculator
         $base = [
             'employee' => $employee,
             'date' => $date,
-            'shift' => $shift,
+            'shift' => $displayShift,
+            'hasShift' => $shift !== null,
+            'scheduleSource' => $resolved['source'] ?? null,
             'isWorkday' => $isWorkday,
             'checkIn' => $checkIn,
             'checkOut' => $checkOut,
@@ -123,14 +138,14 @@ class AttendanceCalculator
         if (! $isWorkday) {
             $present = $checkIn || $checkOut;
             $label = match (true) {
-                $present => $shift === null ? 'Hadir' : 'Masuk di hari libur',
+                $present => $scheduled ? 'Masuk di hari libur' : 'Hadir',
                 ! $registered => 'Belum terdaftar',
-                $shift === null => 'Tanpa jadwal',
+                ! $scheduled => 'Tanpa jadwal',
                 default => 'Libur',
             };
 
             return new AttendanceDay(...$base,
-                status: ($shift === null || ! $registered) && ! $present ? AttendanceDay::NO_SCHEDULE : ($present ? AttendanceDay::PRESENT : AttendanceDay::OFF),
+                status: (! $scheduled || ! $registered) && ! $present ? AttendanceDay::NO_SCHEDULE : ($present ? AttendanceDay::PRESENT : AttendanceDay::OFF),
                 label: $label,
                 variant: $present ? 'info' : 'neutral',
                 notes: array_values(array_filter([$holiday, ...$this->punchNotes($checkIn, $checkOut)])),

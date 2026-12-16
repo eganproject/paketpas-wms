@@ -51,6 +51,7 @@ class AppServiceProvider extends ServiceProvider
         $this->registerTenantAgnosticUserProvider();
         $this->registerPermissionGates();
         $this->registerMobileGuard();
+        \App\Hr\ApprovalFlow::registerMorphMap();
 
         RateLimiter::for('stock-api', fn (Request $request) => Limit::perMinute(
             config('stock_api.rate_limit_per_minute')
@@ -183,6 +184,12 @@ class AppServiceProvider extends ServiceProvider
             // dipertimbangkan; tanpa gate lain hasilnya tetap ditolak.
             return $user->hasPermission($ability) ?: null;
         });
+
+        // Pengajuan Saya: akun yang terhubung ke data karyawan, tanpa izin
+        // khusus. Atasan memutus pengajuan bawahan dari halaman yang sama.
+        Gate::define('self-service', fn (User $user) => ModuleAccess::active(ModuleAccess::ATTENDANCE)
+            && (bool) module_setting('hr.self_service')
+            && $user->employee()->exists());
     }
 
     /**

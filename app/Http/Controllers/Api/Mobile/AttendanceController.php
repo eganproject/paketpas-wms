@@ -138,7 +138,8 @@ class AttendanceController extends Controller
     {
         $date = $this->workingDate($employee);
         $day = $this->calculator->range(collect([$employee]), $date, $date)->get($employee->id)->first();
-        $shift = $employee->workShift;
+        // Shift hari ini menurut jadwal/pola; di hari libur tampil shift acuannya.
+        $shift = $day->shift;
 
         $next = match (true) {
             ! $employee->is_active || ! $employee->allowsPhone() => null,
@@ -189,7 +190,7 @@ class AttendanceController extends Controller
     protected function workingDate(Employee $employee): CarbonImmutable
     {
         $today = CarbonImmutable::today();
-        $shift = $employee->workShift;
+        $shift = \App\Services\Attendance\ScheduleResolver::forDay($employee, $today->subDay())['shift'];
 
         if ($shift) {
             [, $windowEnd] = $this->calculator->window($shift, $today->subDay());

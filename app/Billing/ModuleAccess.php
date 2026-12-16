@@ -26,6 +26,8 @@ class ModuleAccess
 
     public const PAYROLL = 'payroll';
 
+    public const HR_CLAIMS = 'hr_claims';
+
     public const MULTI_WAREHOUSE = 'multi_warehouse';
 
     public const MATERIALS = 'materials';
@@ -49,13 +51,20 @@ class ModuleAccess
     public const MODULES = [
         self::ATTENDANCE => [
             'label' => 'Absensi & Karyawan',
-            'description' => 'Kehadiran, izin/cuti, rekap, data karyawan, jabatan, jam kerja, lokasi & mesin absen, absen dari HP.',
-            'abilities' => ['attendance.', 'leaves.', 'attendance-settings.', 'employees.', 'work-shifts.'],
+            'description' => 'Kehadiran, jadwal & pola shift, tukar shift, koreksi absen, cuti & saldo cuti, lembur, persetujuan berjenjang, pengajuan mandiri karyawan, data karyawan, lokasi & mesin absen, absen dari HP.',
+            'abilities' => ['attendance.', 'leaves.', 'attendance-settings.', 'employees.', 'work-shifts.',
+                'schedules.', 'corrections.', 'overtimes.', 'hr-requests.'],
         ],
         self::PAYROLL => [
             'label' => 'Penggajian',
             'description' => 'Proses gaji bulanan dari absensi, tunjangan & potongan, BPJS Kesehatan & Ketenagakerjaan, PPh 21 (TER), slip gaji, rekap transfer bank, BPJS, dan pajak.',
             'abilities' => ['payroll.'],
+            'requires' => [self::ATTENDANCE],
+        ],
+        self::HR_CLAIMS => [
+            'label' => 'Reimbursement & Kasbon',
+            'description' => 'Klaim reimbursement dengan bukti dan batas per jenis, kasbon & pinjaman karyawan dengan cicilan otomatis dipotong dari gaji.',
+            'abilities' => ['reimbursements.', 'loans.'],
             'requires' => [self::ATTENDANCE],
         ],
         self::MULTI_WAREHOUSE => [

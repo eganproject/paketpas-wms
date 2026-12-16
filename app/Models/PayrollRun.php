@@ -30,7 +30,7 @@ class PayrollRun extends Model
     ];
 
     protected $fillable = [
-        'code', 'period', 'period_start', 'period_end', 'pay_date', 'status', 'notes', 'employees_count',
+        'code', 'period', 'period_start', 'period_end', 'thr_date', 'pay_date', 'status', 'notes', 'employees_count',
         'total_earnings', 'total_deductions', 'total_net_pay', 'total_employer_contributions', 'total_pph21',
         'created_by', 'approved_by', 'approved_at', 'paid_by', 'paid_at',
     ];
@@ -40,6 +40,7 @@ class PayrollRun extends Model
         return [
             'period_start' => 'date',
             'period_end' => 'date',
+            'thr_date' => 'date',
             'pay_date' => 'date',
             'approved_at' => 'datetime',
             'paid_at' => 'datetime',

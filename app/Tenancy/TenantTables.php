@@ -25,6 +25,10 @@ final class TenantTables
         'attendance_locations', 'attendance_devices', 'attendance_punches', 'attendance_leaves',
         'employee_payrolls', 'payroll_components', 'employee_payroll_components', 'payroll_tax_brackets',
         'payroll_runs', 'payslips', 'payslip_lines',
+        // HRIS: jadwal, pengajuan & persetujuan, cuti, lembur, reimbursement, kasbon
+        'shift_patterns', 'work_schedules', 'hr_approvals', 'attendance_corrections', 'shift_change_requests',
+        'leave_types', 'leave_balance_adjustments', 'overtime_requests',
+        'reimbursement_types', 'reimbursements', 'employee_loans', 'employee_loan_installments',
         'channel_accounts', 'channel_listings', 'channel_orders', 'channel_order_items',
         'channel_stock_syncs', 'channel_sync_runs', 'channel_webhook_events', 'channel_returns',
         'channel_price_rules', 'channel_price_overrides', 'channel_price_changes', 'channel_price_pushes',
