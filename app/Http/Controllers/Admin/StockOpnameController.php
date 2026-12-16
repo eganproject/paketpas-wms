@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Support\DateRange;
 use App\Models\Product;
 use App\Models\StockOpname;
+use App\Models\Warehouse;
+use App\Models\WarehouseStock;
 use App\Models\StockOpnameItem;
 use App\Services\ApprovalService;
 use App\Services\OpnameExportService;
@@ -52,7 +54,8 @@ class StockOpnameController extends Controller implements HasMiddleware
     public function index(Request $request): View
     {
         $opnames = StockOpname::query()
-            ->with('user')
+            ->with('user', 'warehouse')
+            ->inWarehouse($request->input('warehouse'))
             ->withCount([
                 'items',
                 'items as counted_items_count' => fn ($query) => $query->whereNotNull('counted_quantity'),
@@ -71,13 +74,17 @@ class StockOpnameController extends Controller implements HasMiddleware
             ->paginate(Listing::perPage($request))
             ->withQueryString();
 
-        return view('admin.opnames.index', compact('opnames'));
+        return view('admin.opnames.index', [
+            'opnames' => $opnames,
+            'warehouses' => Warehouse::options(),
+        ]);
     }
 
     public function create(): View
     {
         return view('admin.opnames.create', [
             'code' => StockOpname::nextCode(),
+            'warehouses' => Warehouse::options(),
             'categories' => Product::query()->whereNotNull('category')->distinct()->orderBy('category')->pluck('category'),
             'locations' => Product::query()->whereNotNull('location')->distinct()->orderBy('location')->pluck('location'),
         ]);
@@ -94,9 +101,13 @@ class StockOpnameController extends Controller implements HasMiddleware
             'scope' => ['required', 'in:all,category,location'],
             'scope_value' => ['nullable', 'string', 'max:100', 'required_unless:scope,all'],
             'note' => ['nullable', 'string', 'max:1000'],
+            'warehouse_id' => Warehouse::rule(),
         ], [], [
             'scope_value' => 'cakupan',
+            'warehouse_id' => 'gudang',
         ]);
+
+        $warehouseId = (int) ($data['warehouse_id'] ?? 0) ?: Warehouse::defaultId();
 
         $products = StockOpname::productsInScope($data['scope'], $data['scope_value'] ?? null)
             ->orderBy('name')
@@ -108,9 +119,13 @@ class StockOpnameController extends Controller implements HasMiddleware
                 ->with('error', 'Tidak ada barang aktif pada cakupan itu. Pilih cakupan lain.');
         }
 
-        $opname = DB::transaction(function () use ($data, $products) {
+        // Saldo pembanding adalah saldo gudang yang dihitung, bukan total.
+        $stock = WarehouseStock::goodIn($warehouseId, $products->modelKeys());
+
+        $opname = DB::transaction(function () use ($data, $products, $warehouseId, $stock) {
             $opname = StockOpname::create([
                 'code' => StockOpname::nextCode(),
+                'warehouse_id' => $warehouseId,
                 'date' => $data['date'],
                 'scope' => $data['scope'],
                 'scope_value' => $data['scope'] === StockOpname::SCOPE_ALL ? null : $data['scope_value'],
@@ -122,7 +137,7 @@ class StockOpnameController extends Controller implements HasMiddleware
             $opname->items()->createMany(
                 $products->map(fn (Product $product) => [
                     'product_id' => $product->id,
-                    'system_quantity' => $product->stock,
+                    'system_quantity' => $stock[$product->id] ?? 0,
                 ])->all(),
             );
 
@@ -140,7 +155,7 @@ class StockOpnameController extends Controller implements HasMiddleware
     {
         // Angka ringkasnya diambil lewat agregat, jadi hanya baris yang tampil
         // di halaman ini yang benar-benar dimuat.
-        $opname->load('user');
+        $opname->load('user', 'warehouse');
 
         // Selisih per baris hanya boleh dibaca yang berwenang menyetujui.
         // Saringan "berselisih" adalah cara termudah mengetahui angka sistem
@@ -270,8 +285,9 @@ class StockOpnameController extends Controller implements HasMiddleware
 
         $changed = 0;
         $conflicts = [];
+        $warehouseStock = WarehouseStock::goodIn($opname->warehouseId(), $items->pluck('product_id'));
 
-        DB::transaction(function () use ($counts, $damaged, $baselines, $items, &$changed, &$conflicts) {
+        DB::transaction(function () use ($counts, $damaged, $baselines, $items, $warehouseStock, &$changed, &$conflicts) {
             foreach ($counts as $id => $value) {
                 $item = $items->get((int) $id);
 
@@ -307,7 +323,7 @@ class StockOpnameController extends Controller implements HasMiddleware
                     // Pembandingnya saldo saat rak ini dihitung, bukan saat
                     // sesi dibuka: paket yang terkirim di antaranya bukan
                     // selisih opname.
-                    'system_quantity' => $counted === null ? $item->system_quantity : (int) $item->product->stock,
+                    'system_quantity' => $counted === null ? $item->system_quantity : (int) ($warehouseStock[$item->product_id] ?? 0),
                     'counted_at' => $counted === null ? null : now(),
                     'counted_by' => $counted === null ? null : auth()->id(),
                 ]);

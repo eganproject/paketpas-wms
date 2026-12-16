@@ -27,6 +27,7 @@ final class TenantTables
         'channel_stock_syncs', 'channel_sync_runs', 'channel_webhook_events', 'channel_returns',
         'channel_price_rules', 'channel_price_overrides', 'channel_price_changes', 'channel_price_pushes',
         'channel_stock_allocations',
+        'warehouses', 'warehouse_stocks', 'stock_transfers', 'stock_transfer_items',
         'subscriptions', 'subscription_events', 'invoices', 'invoice_items', 'payments',
     ];
 

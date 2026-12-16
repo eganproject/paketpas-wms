@@ -57,7 +57,7 @@ class OrderController extends Controller implements HasMiddleware
     public const FILTER_KEYS = [
         'stage', 'search', 'search_by', 'marketplace', 'store', 'courier',
         'duplicate', 'unmatched', 'from', 'to', 'range', 'sort', 'per_page',
-        'ready', 'deadline',
+        'ready', 'deadline', 'warehouse',
     ];
 
     /** Saringan kesiapan stok (resi Belum QC). */
@@ -108,6 +108,7 @@ class OrderController extends Controller implements HasMiddleware
         $orders = $this->filtered($request)
             ->with([
                 'items',
+                'warehouse:id,name',
                 'returns:id,shipment_order_id,code,status',
                 'outbound' => fn ($query) => $query
                     ->withSum('items', 'quantity')
@@ -139,6 +140,8 @@ class OrderController extends Controller implements HasMiddleware
             'searchTerms' => count($this->terms($request)),
             'normalShipDays' => AppSetting::normalShipDays(),
             'shopIntake' => $this->shopIntake(),
+            'warehouses' => \App\Models\Warehouse::options(),
+            'multiWarehouse' => \App\Models\Warehouse::isMulti(),
         ]);
     }
 
@@ -366,6 +369,7 @@ class OrderController extends Controller implements HasMiddleware
             ->when($request->filled('marketplace'), fn (Builder $query) => $query->where('marketplace', $request->string('marketplace')))
             ->when($request->filled('store'), fn (Builder $query) => $query->where('store_name', $request->string('store')))
             ->when($request->filled('courier'), fn (Builder $query) => $query->where('courier', $request->string('courier')))
+            ->inWarehouse($request->input('warehouse'))
             ->when($applyDate, fn (Builder $query) => $query->dateBetween(DateRange::fromRequest($request)))
             ->when($withFlags && $request->filled('ready'), fn (Builder $query) => $query->stockStatus((string) $request->input('ready')))
             ->when($withFlags && $request->filled('deadline'), fn (Builder $query) => $query->deadline((string) $request->input('deadline')))

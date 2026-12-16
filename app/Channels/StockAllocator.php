@@ -66,7 +66,12 @@ class StockAllocator
             return [];
         }
 
-        $participants = $this->participants($account);
+        // Jatah hanya dibagi di antara toko yang mengambil dari sumber stok
+        // yang sama (total semua gudang, atau gudang yang sama).
+        $source = $this->sourceOf($account);
+        $participants = $this->participants($account)
+            ->filter(fn (ChannelAccount $a) => $this->sourceOf($a) === $source)
+            ->values();
         $defaults = $participants->filter(fn (ChannelAccount $a) => in_array($a->stock_allocation_mode, ChannelStockAllocation::MODES, true));
         $overrides = ChannelStockAllocation::query()
             ->whereIn('product_id', array_keys($free))
@@ -155,13 +160,24 @@ class StockAllocator
             ->usable()
             ->where('stock_push_enabled', true)
             ->orderBy('id')
-            ->get(['id', 'name', 'channel', 'stock_allocation_mode', 'stock_allocation_value']);
+            ->get(['id', 'name', 'channel', 'stock_allocation_mode', 'stock_allocation_value', 'stock_warehouse_id']);
 
         if ($including !== null && ! $accounts->contains('id', $including->id)) {
             $accounts->push($including);
         }
 
         return $accounts->sortBy('id')->values();
+    }
+
+    /**
+     * Gudang sumber stok toko, atau null = jumlah semua gudang. Selalu null
+     * bila modul Multi Gudang tertutup.
+     */
+    public function sourceOf(ChannelAccount $account): ?int
+    {
+        $id = $account->stock_warehouse_id ? (int) $account->stock_warehouse_id : null;
+
+        return $id !== null && \App\Models\Warehouse::moduleEnabled() ? $id : null;
     }
 
     /** Jatah berubah: semua toko dihitung ulang (yang tidak berubah tidak dikirim). */

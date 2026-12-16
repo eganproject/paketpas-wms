@@ -51,7 +51,8 @@ class ChannelStockCalculator
             ->merge($recipes->flatten(1)->pluck('component_id'))
             ->unique()->values();
 
-        $free = $this->available($singleIds);
+        // Sumber stok toko: jumlah semua gudang, atau satu gudang tertentu.
+        $free = $this->available($singleIds, $this->allocator->sourceOf($account));
 
         // Jatah per toko (bila diatur). Paket dihitung dari jatah komponennya.
         $free = collect($this->allocator->forAccount($account, $free->all()));
@@ -79,18 +80,41 @@ class ChannelStockCalculator
     /**
      * Stok tersedia barang biasa sebelum dibagi ke toko.
      *
+     * Tanpa gudang: dari total semua gudang. Dengan gudang: saldo gudang itu
+     * dikurangi dokumen keluar dan pesanan yang dikirim dari gudang itu
+     * (serta pesanan toko bersumber gudang itu yang belum jadi pesanan
+     * gudang), dan tidak pernah melebihi sisa total — pesanan yang belum
+     * punya gudang tetap menahan stok dari total.
+     *
      * @param  Collection<int, int>  $singleIds
      * @return Collection<int, int> product_id => unit
      */
-    public function available(Collection $singleIds): Collection
+    public function available(Collection $singleIds, ?int $warehouseId = null): Collection
     {
         $singles = Product::query()->whereKey($singleIds)->get()->keyBy('id');
         $committed = Product::committedUnits($singleIds);
         $reserved = $this->reservedUnits($singleIds);
 
-        return $singles->map(fn (Product $p) => $p->is_active
+        $total = $singles->map(fn (Product $p) => $p->is_active
             ? max(0, (int) $p->stock - ($committed[$p->id] ?? 0) - ($reserved[$p->id] ?? 0))
             : 0);
+
+        if ($warehouseId === null) {
+            return $total;
+        }
+
+        $stock = \App\Models\WarehouseStock::goodIn($warehouseId, $singleIds);
+        $committedHere = Outbound::committedLines()
+            ->where('o.warehouse_id', $warehouseId)
+            ->whereIn('oi.product_id', $singleIds->all())
+            ->groupBy('oi.product_id')
+            ->select('oi.product_id')
+            ->selectRaw('SUM(oi.quantity) as committed')
+            ->pluck('committed', 'oi.product_id');
+        $reservedHere = $this->reservedUnits($singleIds, $warehouseId);
+
+        return $total->map(fn (int $free, int $id) => min($free, max(0,
+            (int) ($stock[$id] ?? 0) - (int) ($committedHere[$id] ?? 0) - (int) ($reservedHere[$id] ?? 0))));
     }
 
     /**
@@ -106,10 +130,13 @@ class ChannelStockCalculator
             : collect();
         $ids = $product->isBundle() ? $recipe->pluck('component_id')->unique()->values() : collect([$product->id]);
         $free = $this->available($ids);
+        $pools = [];
         $shares = [];
 
         foreach ($this->allocator->participants() as $account) {
-            $mine = collect($this->allocator->forAccount($account, $free->all()));
+            $source = $this->allocator->sourceOf($account);
+            $pool = $pools[$source ?? 0] ??= $source === null ? $free : $this->available($ids, $source);
+            $mine = collect($this->allocator->forAccount($account, $pool->all()));
             $shares[$account->id] = $product->isBundle()
                 ? $this->bundleSets($product, $recipe, $mine)
                 : (int) ($mine[$product->id] ?? 0);
@@ -149,12 +176,17 @@ class ChannelStockCalculator
      *
      * @return array<int, int>
      */
-    private function reservedUnits(Collection $singleIds): array
+    private function reservedUnits(Collection $singleIds, ?int $warehouseId = null): array
     {
         $tenant = TenantDB::id();
 
         $waiting = TenantDB::table('channel_order_items as coi')
             ->join('channel_orders as co', 'co.id', '=', 'coi.channel_order_id')
+            // Per gudang: pesanan yang belum punya gudang dihitung milik
+            // gudang sumber stok tokonya (bila toko itu memakai satu gudang).
+            ->when($warehouseId !== null, fn ($q) => $q
+                ->join('channel_accounts as ca', 'ca.id', '=', 'co.channel_account_id')
+                ->where('ca.stock_warehouse_id', $warehouseId))
             ->where('co.tenant_id', $tenant)
             ->whereIn('co.status', ChannelOrder::RESERVING_STATUSES)
             ->whereNull('co.shipment_order_id')
@@ -170,6 +202,7 @@ class ChannelStockCalculator
             ->where('so.tenant_id', $tenant)
             ->whereIn('co.status', [ChannelOrder::STATUS_TO_SHIP, ChannelOrder::STATUS_SHIPPED])
             ->whereNull('so.cancelled_at')
+            ->when($warehouseId !== null, fn ($q) => $q->where('so.warehouse_id', $warehouseId))
             ->whereNotNull('soi.product_id')
             ->whereNotExists(fn ($q) => $q->selectRaw('1')
                 ->from('outbounds as o')

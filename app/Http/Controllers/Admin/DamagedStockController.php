@@ -469,6 +469,9 @@ class DamagedStockController extends Controller implements HasMiddleware
             // masuk daftar dengan seluruh saldonya, tinggal disesuaikan.
             'preselected' => $products->firstWhere('id', $request->integer('product')),
             'suppliers' => Supplier::where('is_active', true)->orderBy('name')->get(),
+            'warehouses' => \App\Models\Warehouse::options(),
+            // Saldo per gudang, supaya form bisa menampilkan saldo gudang terpilih.
+            'warehouse_stocks' => \App\Models\WarehouseStock::breakdown($products->modelKeys()),
         ]);
     }
 
@@ -489,6 +492,7 @@ class DamagedStockController extends Controller implements HasMiddleware
             // tanpa itu tidak ada yang bisa ditagih atau ditelusuri.
             'supplier_id' => ['nullable', Rule::requiredIf(fn () => $request->input('action') === DamagedDisposal::ACTION_RETURN), TenantRule::exists('suppliers')],
             'note' => ['nullable', 'string', 'max:1000'],
+            'warehouse_id' => \App\Models\Warehouse::rule(),
             'quantities' => ['array'],
             'quantities.*' => ['nullable', 'integer', 'min:0'],
         ], ['supplier_id.required' => 'Pilih pemasok tujuan untuk barang yang dikembalikan.'], ['quantities.*' => 'jumlah']);
@@ -502,21 +506,25 @@ class DamagedStockController extends Controller implements HasMiddleware
 
         $products = Product::whereIn('id', $lines->keys())->get()->keyBy('id');
         $label = $bucket === StockMovement::BUCKET_GOOD ? 'stok layak jual' : 'stok rusak';
+        $warehouseId = (int) ($data['warehouse_id'] ?? 0) ?: \App\Models\Warehouse::defaultId();
+        $balances = \App\Models\WarehouseStock::breakdown($lines->keys());
 
-        // Tidak boleh mengeluarkan lebih banyak daripada yang tercatat.
+        // Tidak boleh mengeluarkan lebih banyak daripada yang tercatat di gudang itu.
         foreach ($lines as $productId => $quantity) {
             $product = $products->get((int) $productId);
+            $have = (int) ($balances[(int) $productId][$warehouseId][$column] ?? 0);
 
-            if (! $product || (int) $quantity > $product->{$column}) {
+            if (! $product || (int) $quantity > $have) {
                 throw ValidationException::withMessages([
-                    'quantities' => "Jumlah {$product?->name} melebihi {$label} yang tercatat ({$product?->{$column}}).",
+                    'quantities' => "Jumlah {$product?->name} melebihi {$label} yang tercatat ({$have}).",
                 ]);
             }
         }
 
-        $disposal = DB::transaction(function () use ($data, $lines, $bucket) {
+        $disposal = DB::transaction(function () use ($data, $lines, $bucket, $warehouseId) {
             $disposal = DamagedDisposal::create([
                 'code' => DamagedDisposal::nextCode(),
+                'warehouse_id' => $warehouseId,
                 'date' => $data['date'],
                 'bucket' => $bucket,
                 'action' => $data['action'],
@@ -547,7 +555,7 @@ class DamagedStockController extends Controller implements HasMiddleware
 
         // Tampilan Next.js membaca status persetujuan dan tanda terlambat
         // dari JSON.
-        $disposal->load(['submitter', 'approver', 'rejecter']);
+        $disposal->load(['warehouse', 'submitter', 'approver', 'rejecter']);
 
         return view('admin.disposals.show', [
             'disposal' => $disposal,

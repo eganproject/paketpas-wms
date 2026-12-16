@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class ReturnReceipt extends Model
 {
     use \App\Tenancy\BelongsToTenant;
+    use \App\Models\Concerns\BelongsToWarehouse;
 
     use FiltersByDate, GeneratesDocumentCode, HasApprovalWorkflow;
 

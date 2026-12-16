@@ -67,6 +67,13 @@ class AppServiceProvider extends ServiceProvider
                 app(ChannelStockNotifier::class)->productsChanged([$product->id]);
             }
         });
+        // Saldo per gudang berubah tanpa total berubah (pindah stok): toko
+        // yang sumber stoknya satu gudang perlu angka barunya.
+        \App\Models\WarehouseStock::saved(function (\App\Models\WarehouseStock $row) {
+            if ($row->wasChanged('stock') || $row->wasRecentlyCreated) {
+                app(ChannelStockNotifier::class)->productsChanged([(int) $row->product_id]);
+            }
+        });
         // Isi paket berubah: jumlah paket di marketplace ikut berubah.
         ProductBundleItem::saved(fn (ProductBundleItem $item) => app(ChannelStockNotifier::class)->productsChanged([(int) $item->bundle_id]));
         ProductBundleItem::deleted(fn (ProductBundleItem $item) => app(ChannelStockNotifier::class)->productsChanged([(int) $item->bundle_id]));

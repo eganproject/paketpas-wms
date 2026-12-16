@@ -129,6 +129,10 @@ class Navigation
                         'match' => 'admin.inbounds.*', 'can' => 'inbounds.view',
                         'create' => ['route' => 'admin.inbounds.create', 'can' => 'inbounds.create'],
                         'keywords' => 'barang masuk penerimaan barang pemasok inbound purchase receipt'],
+                    ['label' => 'Pindah Stok', 'icon' => 'truck', 'route' => 'admin.transfers.index',
+                        'match' => 'admin.transfers.*', 'can' => 'transfers.view',
+                        'create' => ['route' => 'admin.transfers.create', 'can' => 'transfers.create'],
+                        'keywords' => 'pindah stok transfer antar gudang mutasi gudang'],
                     ['label' => 'Koreksi Stok', 'icon' => 'sliders', 'tabs' => [
                         ['label' => 'Stok Opname', 'icon' => 'opname', 'route' => 'admin.opnames.index',
                             'match' => 'admin.opnames.*', 'can' => 'opnames.view',
@@ -159,6 +163,9 @@ class Navigation
                         'match' => 'admin.suppliers.*', 'can' => 'suppliers.view',
                         'create' => ['route' => 'admin.suppliers.create', 'can' => 'suppliers.create'],
                         'keywords' => 'supplier vendor'],
+                    ['label' => 'Gudang', 'icon' => 'warehouse', 'route' => 'admin.warehouses.index',
+                        'match' => 'admin.warehouses.*', 'can' => 'warehouses.view',
+                        'keywords' => 'gudang warehouse lokasi cabang multi gudang stok per gudang'],
                 ],
             ],
             [

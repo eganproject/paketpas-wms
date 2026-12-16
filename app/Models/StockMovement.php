@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 class StockMovement extends Model
 {
     use \App\Tenancy\BelongsToTenant;
+    use \App\Models\Concerns\BelongsToWarehouse;
 
     /**
      * Dokumen yang bisa menjadi asal mutasi, beserta cara menampilkannya.
@@ -33,6 +34,7 @@ class StockMovement extends Model
         'adjustment' => ['model' => StockAdjustment::class, 'label' => 'Penyesuaian Stok', 'route' => 'admin.adjustments.show'],
         'import' => ['model' => ProductImport::class, 'label' => 'Import Barang', 'route' => null],
         'disposal' => ['model' => DamagedDisposal::class, 'label' => 'Barang Rusak', 'route' => 'admin.disposals.show'],
+        'transfer' => ['model' => StockTransfer::class, 'label' => 'Pindah Stok', 'route' => 'admin.transfers.show'],
     ];
 
     public const BUCKET_GOOD = 'good';
@@ -45,6 +47,7 @@ class StockMovement extends Model
         'bucket',
         'quantity',
         'balance_after',
+        'warehouse_balance_after',
         'reference_type',
         'reference_id',
         'description',
@@ -56,6 +59,7 @@ class StockMovement extends Model
         return [
             'quantity' => 'integer',
             'balance_after' => 'integer',
+            'warehouse_balance_after' => 'integer',
         ];
     }
 

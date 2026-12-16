@@ -29,7 +29,7 @@ class ChannelAccount extends Model
     protected $fillable = [
         'channel', 'environment', 'external_shop_id', 'name', 'region', 'status',
         'settings', 'is_active', 'order_sync_enabled', 'stock_push_enabled',
-        'stock_allocation_mode', 'stock_allocation_value',
+        'stock_allocation_mode', 'stock_allocation_value', 'stock_warehouse_id',
     ];
 
     /** settings berisi pengenal teknis driver (open_id, shop_cipher), tidak untuk tampilan. */
