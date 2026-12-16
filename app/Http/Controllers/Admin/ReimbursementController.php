@@ -92,6 +92,7 @@ class ReimbursementController extends Controller implements HasMiddleware
         }
 
         $reimbursement->forceFill(['paid_at' => now(), 'payout' => 'direct'])->save();
+        app(\App\Hr\HrJournal::class)->reimbursement($reimbursement);
 
         return back()->with('success', "Reimbursement {$reimbursement->code} ditandai sudah dibayar.");
     }

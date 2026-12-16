@@ -96,6 +96,8 @@ class EmployeeLoanController extends Controller implements HasMiddleware
 
         $data = $request->validate(['note' => ['nullable', 'string', 'max:255']]);
         $installment->forceFill(['paid_at' => now(), 'paid_via' => 'manual', 'note' => $data['note'] ?? 'Dibayar tunai'])->save();
+        $installment->setRelation('loan', $employeeLoan);
+        app(\App\Hr\HrJournal::class)->installment($installment);
         $employeeLoan->refreshPaidOff();
 
         return back()->with('success', "Cicilan ke-{$installment->number} {$employeeLoan->code} dicatat lunas.");

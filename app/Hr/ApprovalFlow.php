@@ -93,7 +93,7 @@ class ApprovalFlow
     /** Alias morph pendek untuk kolom hr_approvals.approvable_type. */
     public static function registerMorphMap(): void
     {
-        Relation::morphMap(self::MODELS);
+        Relation::morphMap(self::MODELS + ['loan_installment' => \App\Models\EmployeeLoanInstallment::class]);
     }
 
     public static function flowFor(string $type): string

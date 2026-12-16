@@ -103,12 +103,22 @@ class EmployeeLoan extends Model implements ApprovableRequest
         }
 
         $this->forceFill(['disbursed_at' => $this->disbursed_at ?? now()->toDateString()])->save();
+        app(\App\Hr\HrJournal::class)->loan($this);
     }
 
     /** Dicabut: cicilan yang belum dibayar dihapus; yang sudah tetap tercatat. */
     public function onRevoked(): void
     {
-        $this->schedule()->whereNull('paid_at')->delete();
+        $started = $this->schedule()->where(fn ($q) => $q->whereNotNull('paid_at')->orWhereNotNull('payroll_run_id'))->exists();
+
+        if ($started) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'status' => 'Kasbon yang cicilannya sudah dibayar atau masuk proses gaji tidak bisa dibatalkan.',
+            ]);
+        }
+
+        $this->schedule()->delete();
+        app(\App\Hr\HrJournal::class)->loan($this);
     }
 
     /** Tandai lunas bila semua cicilan sudah dibayar. */
