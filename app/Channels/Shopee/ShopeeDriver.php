@@ -5,6 +5,7 @@ namespace App\Channels\Shopee;
 use App\Channels\ChannelCredentialRefresher;
 use App\Channels\Contracts\ChannelDriver;
 use App\Channels\Contracts\FetchesTrackingSeparately;
+use App\Channels\Contracts\SupportsBulkLabels;
 use App\Channels\Contracts\SupportsOrderFinance;
 use App\Channels\Contracts\SupportsPricePush;
 use App\Channels\Contracts\SupportsReturns;
@@ -13,6 +14,7 @@ use App\Channels\Data\ChannelOrderData;
 use App\Channels\Data\ChannelReturnData;
 use App\Channels\Data\CredentialSet;
 use App\Channels\Data\ListingData;
+use App\Channels\Data\LabelBatch;
 use App\Channels\Data\ListingPage;
 use App\Channels\Data\OrderFinanceData;
 use App\Channels\Data\OrderPage;
@@ -34,7 +36,7 @@ use Carbon\CarbonInterface;
  * Diporting dari Optima (repo wmsxshopee), dengan pola panggilan yang
  * lebih hemat; lihat docs/SHOPEE.md.
  */
-class ShopeeDriver implements ChannelDriver, FetchesTrackingSeparately, SupportsPricePush, SupportsReturns, SupportsOrderFinance, SupportsShipping
+class ShopeeDriver implements ChannelDriver, FetchesTrackingSeparately, SupportsPricePush, SupportsReturns, SupportsOrderFinance, SupportsShipping, SupportsBulkLabels
 {
     /** get_order_detail menerima maks 50 nomor pesanan per panggilan. */
     public const ORDER_PAGE_SIZE = 50;
@@ -633,6 +635,39 @@ class ShopeeDriver implements ChannelDriver, FetchesTrackingSeparately, Supports
         }
 
         return $result['pdfs'][0] ?? null;
+    }
+
+    /**
+     * Label banyak pesanan: satu panggilan detail per 50 pesanan (nomor
+     * paket), lalu satu dokumen per 50 pesanan.
+     */
+    public function shippingLabels(ChannelAccount $account, array $externalOrderIds): LabelBatch
+    {
+        $ids = array_values(array_unique(array_filter(array_map('strval', $externalOrderIds))));
+
+        if ($ids === []) {
+            return new LabelBatch;
+        }
+
+        $details = collect($this->details($account, $ids))->keyBy(fn (array $detail) => (string) $detail['order_sn']);
+        $orders = [];
+        $failed = [];
+
+        foreach ($ids as $id) {
+            $detail = $details->get($id);
+
+            if ($detail === null) {
+                $failed[$id] = 'Pesanan tidak ditemukan di Shopee.';
+
+                continue;
+            }
+
+            $orders[] = ['order_sn' => $id, 'package_number' => ShopeeOrderMapper::packageNumber($detail)];
+        }
+
+        $result = $orders === [] ? ['files' => [], 'pending' => [], 'failed' => []] : (new ShopeeLogistics($this))->labels($account, $orders);
+
+        return new LabelBatch($result['files'], $result['pending'], $failed + $result['failed']);
     }
 
     // ---------------------------------------------------------------- keuangan

@@ -93,6 +93,19 @@ Keduanya hanya jalan saat orang menekan tombol, tidak otomatis.
 - Resi yang terbit langsung menaikkan pesanan ke gudang.
 - Label PDF disimpan sekali di `tenants/{tenant}/channel-labels/{id}.pdf`
   pada disk `CHANNEL_LABEL_DISK`.
+- **Cetak label massal**: centang pesanan yang sudah punya resi lalu
+  tekan **Cetak N label** (maks `channels.fulfillment.max_batch`, 50).
+  `POST /admin/channels/orders/labels` (`ChannelShipping::labels`) memakai
+  label tersimpan bila ada, sisanya diambil per toko sekaligus
+  (`SupportsBulkLabels`): Shopee satu panggilan detail + satu dokumen per
+  50 pesanan; TikTok Shop satu panggilan detail per 50 pesanan lalu
+  dokumen dan unduhan PDF paralel (`TIKTOK_SHOP_LABEL_CONCURRENCY`,
+  bawaan 8; jatah `TIKTOK_SHOP_CALLS_PER_MINUTE` tetap berlaku). Jawaban
+  JSON berisi PDF (base64) urut seperti di tabel; peramban menggabungkannya
+  jadi satu PDF dengan pdf-lib dan membukanya di tab baru. Label yang
+  belum siap dilaporkan sebagai tertunda, yang ditolak sebagai gagal.
+  Label Shopee yang terambil berkelompok (satu PDF berisi beberapa
+  pesanan) tidak disimpan per pesanan, jadi cetak ulangnya mengambil lagi.
 - Endpoint Shopee (`get_shipping_parameter`, `ship_order`,
   `create_shipping_document`) dan TikTok (`packages/.../ship`,
   `shipping_documents`) ditulis dari dokumentasi dan **belum diuji di

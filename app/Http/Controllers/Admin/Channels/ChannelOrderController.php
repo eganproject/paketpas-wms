@@ -9,6 +9,7 @@ use App\Models\ChannelOrder;
 use App\Models\ShipmentOrder;
 use App\Support\Listing;
 use App\Tenancy\TenantRule;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -147,6 +148,45 @@ class ChannelOrderController extends Controller implements HasMiddleware
         return $errors === []
             ? back()->with('success', $message)
             : back()->with('error', $message.' Gagal: '.implode(' ', array_slice(array_unique($errors), 0, 3)));
+    }
+
+    /**
+     * Label resi banyak pesanan untuk dicetak sekaligus. Dijawab JSON: PDF
+     * (base64) dalam urutan pesanan yang dipilih; peramban menggabungkannya
+     * menjadi satu PDF siap cetak.
+     */
+    public function labels(Request $request, ChannelShipping $shipping): JsonResponse
+    {
+        abort_unless(ChannelShipping::enabled(), 404);
+
+        $max = (int) config('channels.fulfillment.max_batch', 50);
+        $ids = $request->validate([
+            'ids' => ['required', 'array', 'max:'.$max],
+            'ids.*' => ['integer', TenantRule::exists('channel_orders')],
+        ])['ids'];
+
+        // Urutan cetak = urutan yang dipilih di layar.
+        $orders = ChannelOrder::query()->whereKey($ids)->get()->sortBy(fn (ChannelOrder $o) => array_search($o->id, $ids))->values();
+        $result = $shipping->labels($orders);
+
+        $count = count($result['printed']);
+        $notes = [];
+
+        if ($result['pending'] !== []) {
+            $notes[] = count($result['pending']).' label belum siap di marketplace, coba lagi sebentar lagi';
+        }
+
+        if ($result['failed'] !== []) {
+            $notes[] = count($result['failed']).' gagal';
+        }
+
+        return response()->json([
+            'files' => array_map(fn (array $file) => ['orders' => $file['orders'], 'pdf' => base64_encode($file['pdf'])], $result['files']),
+            'printed' => $result['printed'],
+            'pending' => $result['pending'],
+            'failed' => $result['failed'],
+            'message' => "{$count} label siap dicetak".($notes === [] ? '.' : ' · '.implode(' · ', $notes).'.'),
+        ]);
     }
 
     /** Label resi PDF dari marketplace, diunduh sekali lalu disimpan. */
