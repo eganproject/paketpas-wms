@@ -29,7 +29,7 @@ class OutboundScanService
     /**
      * Scan resi.
      *
-     * Sistem mencari nomor resi ke data import TikTok lebih dulu. Bila
+     * Sistem mencari nomor resi ke pesanan gudang lebih dulu. Bila
      * ditemukan, daftar barang yang harus discan diambil dari sana sehingga
      * yang diverifikasi adalah isi pesanan sebenarnya, bukan input manual.
      *
@@ -63,8 +63,8 @@ class OutboundScanService
             $synced = $this->syncItemsFromImport($outbound, $order);
 
             $message = $synced
-                ? "Resi cocok dengan data import ({$order->order_number}). {$synced} baris barang diambil dari pesanan."
-                : "Resi terverifikasi dan cocok dengan data import ({$order->order_number}).";
+                ? "Resi cocok dengan pesanan toko ({$order->order_number}). {$synced} baris barang diambil dari pesanan."
+                : "Resi terverifikasi dan cocok dengan pesanan toko ({$order->order_number}).";
         }
 
         $outbound->forceFill(['resi_verified_at' => now()])->save();

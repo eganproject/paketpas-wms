@@ -81,7 +81,11 @@ DB_PASSWORD=sandi_database
 DB_SSLMODE=prefer
 
 SESSION_DRIVER=database
+SESSION_SECURE_COOKIE=true
 ```
+
+`SESSION_SECURE_COOKIE=true` membuat cookie login hanya dikirim lewat
+HTTPS. Isi `true` begitu situsnya memakai SSL (paketpas.tech sudah).
 
 Aplikasi ini memakai **PostgreSQL** (versi 14 ke atas; diuji di 16).
 Paket shared hosting Hostinger umumnya hanya menyediakan MySQL, jadi

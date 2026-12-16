@@ -44,7 +44,7 @@ export function AccountSettingsForm({ account }: { account: ChannelAccountRow })
       />
       <Checkbox
         label="Tarik pesanan & retur"
-        description="Pesanan baru dipakai untuk menahan stok dan menghitung laba; retur dibuatkan dokumen draf. Daftar Pesanan dan packing masih dari Import Resi."
+        description="Pesanan yang sudah beresi dan SKU-nya terpetakan masuk ke Pesanan untuk dikemas di QC Kemas; stoknya ditahan sejak pesanan masuk. Retur dibuatkan dokumen draf."
         checked={form.values.order_sync_enabled}
         onChange={(e) => form.set("order_sync_enabled", e.target.checked)}
       />

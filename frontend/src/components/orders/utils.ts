@@ -64,7 +64,7 @@ export const STAGE_LABELS: Record<OrderStage, string> = {
 };
 
 export const STAGE_HINTS: Record<OrderStage, string> = {
-  "belum-qc": "Resi sudah diimport tapi resi atau barangnya belum tuntas discan di QC Kemas.",
+  "belum-qc": "Pesanan sudah masuk tapi resi atau barangnya belum tuntas discan di QC Kemas.",
   "serah-terima": "QC kemas selesai: resi dan semua barang sudah discan. Paket menunggu discan di Serah Terima Paket saat diserahkan ke kurir.",
   dikirim: "Paket sudah discan di Serah Terima Paket (diserahkan ke kurir). Dokumen pengiriman disetujui dan stok sudah berkurang.",
   batal: "Pesanan batal. Jangan dikirim. Paket yang sudah dikemas atau sudah serah terima hanya bisa dibatalkan pada hari yang sama dengan QC kemasnya; stok paket yang sudah serah terima dikembalikan otomatis.",

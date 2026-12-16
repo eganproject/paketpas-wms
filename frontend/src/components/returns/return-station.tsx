@@ -6,7 +6,7 @@
  * Satu layar dipakai berulang tanpa berpindah halaman:
  *   scan resi, periksa isi paket, terima, lalu menunggu resi berikutnya.
  *
- * Resi yang belum pernah diimport tidak menghentikan alur: dokumennya dibentuk
+ * Resi yang tidak ada di pesanan toko tidak menghentikan alur: dokumennya dibentuk
  * begitu barang pertama discan. Operator hanya mengisi rusak dan hilang,
  * layak jual dihitung dari sisanya.
  */
@@ -213,12 +213,12 @@ export function ReturnStation({ reasons, pending }: { reasons: string[]; pending
   const startPackage = async (scanned: string) => {
     const payload = (await send("POST", "/admin/returns/marketplace", { code: scanned })) as StationPayload;
 
-    // Resi belum diimport: isinya diinput sendiri, mulai dari barang pertama.
+    // Resi tidak ada di pesanan toko: isinya diinput sendiri, mulai dari barang pertama.
     if (!payload.found) {
       setManualEntry(true);
       setPendingTracking(payload.tracking_number ?? scanned);
       setStage("collect");
-      report("error", payload.message ?? "Resi tidak ada di data import.", scanned, "rejected");
+      report("error", payload.message ?? "Resi tidak ada di pesanan toko.", scanned, "rejected");
       return;
     }
 
@@ -417,7 +417,7 @@ export function ReturnStation({ reasons, pending }: { reasons: string[]; pending
   }[stage];
   const hint = {
     resi: "Arahkan scanner ke label resi pada paket yang dikembalikan.",
-    collect: "Resi tidak ada di data import. Scan barang pertama, dokumennya langsung dibuat.",
+    collect: "Resi tidak ada di pesanan toko. Scan barang pertama, dokumennya langsung dibuat.",
     review: manualEntry ? "Scan barang berikutnya, atau tekan Enter pada kolom kosong untuk menerima." : "Isi jumlah rusak dan hilang bila ada. Sisanya dihitung layak jual.",
     finishing: autoContinue ? "Bersiap untuk resi berikutnya…" : "Tekan Lanjut untuk paket berikutnya.",
   }[stage];
@@ -568,7 +568,7 @@ export function ReturnStation({ reasons, pending }: { reasons: string[]; pending
                     <div className="min-w-0">
                       <p className="truncate font-mono text-xs font-semibold text-ink">{doc ? doc.tracking_number || "Tanpa resi" : pendingTracking}</p>
                       <p className="truncate text-[11px] text-stone-400">
-                        {doc ? [doc.marketplace, doc.sender, doc.order_number].filter(Boolean).join(" · ") : "Belum ada di data import"}
+                        {doc ? [doc.marketplace, doc.sender, doc.order_number].filter(Boolean).join(" · ") : "Belum ada di pesanan toko"}
                       </p>
                     </div>
                   </div>
@@ -727,7 +727,7 @@ export function ReturnStation({ reasons, pending }: { reasons: string[]; pending
                   <p className="mt-1 max-w-xs text-xs leading-relaxed text-stone-500">
                     {stage === "collect"
                       ? "Dokumen retur langsung dibuat begitu barang pertama discan. Barcode, SKU, maupun nama barang sama-sama diterima."
-                      : "Scan resi retur pada panel di samping. Bila resinya belum diimport, barangnya bisa discan sendiri."}
+                      : "Scan resi retur pada panel di samping. Bila resinya tidak ada di pesanan toko, barangnya bisa discan sendiri."}
                   </p>
                 </div>
               ) : (

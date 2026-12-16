@@ -94,6 +94,39 @@ class ChannelFulfillmentTest extends TestCase
         $this->assertSame(7, $this->free());
     }
 
+    public function test_an_order_already_shipped_before_paketpas_saw_its_waybill_still_reaches_the_warehouse(): void
+    {
+        // Diatur kirim dan diangkut kurir lewat Seller Center sebelum sinkron
+        // berikutnya: stoknya tetap harus tertahan dan diproses gudang.
+        $this->travel(1)->minutes();
+        $this->ingest('ORD-LATE', status: 'shipped', tracking: 'SPX-LATE', qty: 3, orderedAt: now());
+
+        $this->assertNotNull(ShipmentOrder::where('tracking_number', 'SPX-LATE')->first());
+        $this->assertSame(7, $this->free());
+    }
+
+    public function test_orders_shipped_before_the_shop_was_connected_stay_out_of_the_warehouse(): void
+    {
+        $this->ingest('ORD-OLD', status: 'shipped', tracking: 'SPX-OLD', orderedAt: now()->subDays(2));
+
+        $this->assertSame(0, ShipmentOrder::count());
+        $this->assertSame(10, $this->free());
+    }
+
+    public function test_an_unknown_marketplace_status_is_flagged_without_moving_the_order(): void
+    {
+        $this->ingest('ORD-1', tracking: null, updatedAt: now()->subMinute());
+        $this->ingest('ORD-NEW', status: ChannelOrder::STATUS_UNKNOWN, tracking: 'SPX9');
+        $this->ingest('ORD-1', status: ChannelOrder::STATUS_UNKNOWN, tracking: null);
+
+        $old = ChannelOrder::where('external_order_id', 'ORD-1')->sole();
+        $this->assertSame(ChannelOrder::STATUS_TO_SHIP, $old->status, 'tetap pada status terakhir yang dikenal');
+        $this->assertStringContainsString('belum dikenal', (string) $old->sync_error);
+        $this->assertSame(ChannelOrder::STATUS_UNKNOWN, ChannelOrder::where('external_order_id', 'ORD-NEW')->value('status'));
+        $this->assertSame(0, ShipmentOrder::count(), 'status asing tidak masuk gudang');
+        $this->assertSame(8, $this->free(), 'tetapi tetap menahan stok');
+    }
+
     public function test_an_old_imported_waybill_is_linked_instead_of_duplicated(): void
     {
         $legacy = \App\Models\ShipmentOrder::create(['tracking_number' => 'SPX111', 'marketplace' => 'Shopee', 'order_date' => now()]);
@@ -315,6 +348,7 @@ class ChannelFulfillmentTest extends TestCase
         string $sku = 'SKU-A',
         ?ChannelAccount $account = null,
         $updatedAt = null,
+        $orderedAt = null,
     ): void {
         app(ChannelOrderIngestor::class)->ingest($account ?? $this->shop, new ChannelOrderData(
             externalOrderId: $id,
@@ -323,7 +357,7 @@ class ChannelFulfillmentTest extends TestCase
             buyerName: 'Pembeli',
             totalAmount: '10000',
             trackingNumber: $tracking,
-            orderedAt: now()->subHour(),
+            orderedAt: $orderedAt ?? now()->subHour(),
             updatedAt: $updatedAt ?? now(),
         ));
     }

@@ -9,6 +9,7 @@ import { MarketplaceMark } from "@/components/orders/marketplace-mark";
 import { OrderCancelControl, OrderDeadlineControl, ORDER_FILTER_KEYS, ShipDaysControl } from "@/components/orders/order-controls";
 import { OrderDetail } from "@/components/orders/order-detail";
 import { PillFilter } from "@/components/orders/pill-filter";
+import { ShopIntakeNotice, type ShopIntake } from "@/components/orders/shop-intake-notice";
 import { ToggleChip } from "@/components/orders/toggle-chip";
 import { UnknownSkusAlert, type UnknownSku } from "@/components/orders/unknown-skus";
 import type { ShipmentOrderRow } from "@/components/orders/types";
@@ -47,6 +48,7 @@ interface OrdersIndex {
   couriers: string[];
   searchTerms: number;
   normalShipDays?: number;
+  shopIntake?: ShopIntake;
 }
 
 const SEARCH_FIELDS = [
@@ -194,6 +196,8 @@ export default function OrdersPage() {
           })}
         </div>
       </div>
+
+      <ShopIntakeNotice intake={data?.shopIntake} />
 
       {data && data.unknownSkus.length > 0 ? (
         <UnknownSkusAlert
@@ -359,7 +363,7 @@ export default function OrdersPage() {
           <EmptyState
             icon={Icons.cart}
             title="Belum ada pesanan"
-            description="Pesanan muncul di sini setelah berkas resi dari TikTok Shop atau Shopee diimport. Coba ubah tanggal atau filter bila sudah pernah import."
+            description="Pesanan toko Shopee/TikTok muncul di sini setelah resinya terbit dan SKU-nya dipetakan. Coba ubah tanggal atau filter."
           />
         ) : (
           <ul className={cn("divide-y divide-line", isFetching && "opacity-70")} aria-label="Daftar pesanan">
@@ -446,7 +450,7 @@ function OrderListItem({
               Dipesan <span className="text-stone-700">{dmy(order.order_date)}</span>
             </span>
           ) : null}
-          <span title="Waktu resi diimport">
+          <span title="Waktu pesanan masuk ke Paketpas">
             Masuk <span className="text-stone-700">{dmyHm(order.created_at)}</span>
           </span>
         </span>
@@ -534,7 +538,7 @@ function OrderListItem({
             </div>
           ) : null}
           {order.order_status ? (
-            <p className="mt-1 text-[11px] text-stone-400" title="Status di marketplace saat diimport (hanya keterangan)">
+            <p className="mt-1 text-[11px] text-stone-400" title="Status terakhir di marketplace (hanya keterangan)">
               Marketplace: {order.order_status}
             </p>
           ) : null}

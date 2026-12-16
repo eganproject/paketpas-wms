@@ -21,7 +21,7 @@ export interface ResiOrder {
 type State = { kind: "idle" } | { kind: "searching" } | { kind: "found"; order: ResiOrder } | { kind: "missing" } | { kind: "error"; message: string };
 
 /**
- * Pencarian nomor resi ke data import (admin/partials/resi-lookup.blade.php), salinan lokal untuk form retur.
+ * Pencarian nomor resi ke pesanan gudang (admin/partials/resi-lookup.blade.php), salinan lokal untuk form retur.
  * Mulai mencari 0,5 detik setelah berhenti mengetik, minimal 5 karakter.
  */
 export function ResiLookup({ tracking, onApply }: { tracking: string; onApply: (rows: Array<{ product_id: number; quantity: number; note: string }>) => void }) {
@@ -56,7 +56,7 @@ export function ResiLookup({ tracking, onApply }: { tracking: string; onApply: (
   if (state.kind === "searching") {
     return (
       <p role="status" className="mt-3 flex items-center gap-2 rounded-xl bg-stone-50 p-3 text-[11px] text-stone-500">
-        <Icons.spinner className="size-3 animate-spin" aria-hidden="true" /> Mencari resi di data import…
+        <Icons.spinner className="size-3 animate-spin" aria-hidden="true" /> Mencari resi di pesanan toko…
       </p>
     );
   }
@@ -65,7 +65,7 @@ export function ResiLookup({ tracking, onApply }: { tracking: string; onApply: (
     return (
       <p role="status" className="mt-3 flex items-start gap-2 rounded-xl bg-stone-50 p-3 text-[11px] leading-relaxed text-stone-500">
         <Icons.info className="mt-px size-3.5 shrink-0 text-stone-300" aria-hidden="true" />
-        Resi ini belum ada di data import TikTok. Baris barang silakan diisi manual di bawah.
+        Resi ini belum ada di pesanan toko. Baris barang silakan diisi manual di bawah.
       </p>
     );
   }
@@ -88,7 +88,7 @@ export function ResiLookup({ tracking, onApply }: { tracking: string; onApply: (
         <Icons.circleCheck className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <p className="text-xs font-semibold text-emerald-900">
-            Resi ditemukan di data import <span className="font-normal">{order.order_number ? `· ${order.order_number}` : ""}</span>
+            Resi ditemukan di pesanan toko <span className="font-normal">{order.order_number ? `· ${order.order_number}` : ""}</span>
           </p>
           <p className="mt-0.5 text-[11px] text-emerald-800">{[order.marketplace, order.store_name, order.buyer_name].filter(Boolean).join(" · ")}</p>
           <div className="mt-2.5 space-y-1">

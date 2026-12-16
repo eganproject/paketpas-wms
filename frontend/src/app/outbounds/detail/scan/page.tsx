@@ -296,7 +296,7 @@ function Scanner({ data, onReload }: { data: ScanPageData; onReload: () => void 
               <h2 className="text-base font-semibold text-ink">Barang yang Harus Discan</h2>
               <p className="mt-0.5 text-xs text-stone-500">
                 {outbound.items.length} SKU · {formatNumber(total)} unit
-                {outbound.shipment_order_id ? " · dari data import" : ""}
+                {outbound.shipment_order_id ? " · dari pesanan toko" : ""}
               </p>
               <p className="mt-1.5 flex items-start gap-1.5 text-[11px] leading-relaxed text-stone-500">
                 <Icons.info className="mt-px size-3.5 shrink-0" aria-hidden="true" />

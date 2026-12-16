@@ -113,7 +113,27 @@ class TiktokShopDriverTest extends TestCase
             'delivered' => ['DELIVERED', 'delivered'],
             'completed' => ['COMPLETED', 'completed'],
             'cancelled' => ['CANCELLED', 'cancelled'],
+            'unknown is flagged' => ['SOMETHING_NEW', 'unknown'],
         ];
+    }
+
+    public function test_an_order_split_into_several_packages_is_flagged_for_the_warehouse(): void
+    {
+        $split = $this->tiktokOrder('SPLIT1', 'AWAITING_COLLECTION', [
+            'packages' => [['id' => 'PKG-1'], ['id' => 'PKG-2']],
+        ]);
+        $split['line_items'][0]['tracking_number'] = 'JX111';
+        $split['line_items'][1]['tracking_number'] = 'JX222';
+        $single = $this->tiktokOrder('ONE1', 'AWAITING_COLLECTION');
+        $single['line_items'][0]['tracking_number'] = 'JX333';
+        $single['line_items'][1]['tracking_number'] = 'JX333';
+
+        $splitOrder = TiktokShopOrderMapper::toOrder($split);
+
+        $this->assertSame('JX111', $splitOrder->trackingNumber);
+        $this->assertStringContainsString('2 paket', (string) $splitOrder->notice);
+        $this->assertStringContainsString('JX222', (string) $splitOrder->notice);
+        $this->assertNull(TiktokShopOrderMapper::toOrder($single)->notice);
     }
 
     #[DataProvider('statuses')]

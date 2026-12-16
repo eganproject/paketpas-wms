@@ -33,9 +33,9 @@
         [
             'id' => 'babak-pesanan', 'no' => '01', 'tag' => 'Pesanan masuk',
             'title' => 'Pesanan masuk, langsung tertata jelas.',
-            'lead' => 'Unggah file pesanan TikTok Shop atau Shopee sekali, Paketpas yang memilah. Kamu langsung tahu mana yang belum dikemas, mana yang harus kirim hari ini, dan mana yang batal.',
-            'points' => ['Resi ganda dan pesanan batal langsung ditandai', 'Tab Belum QC, Sudah QC, Dikirim dengan jumlah di tiap tab', 'Filter prioritas: lewat batas kirim, tunggu stok, pre-order'],
-            'web' => ['web-orders.webp', 'paketpas.id/admin/orders', 'Halaman Pesanan: setiap resi hasil import dengan posisinya di gudang'],
+            'lead' => 'Hubungkan toko TikTok Shop dan Shopee, pesanannya masuk sendiri lengkap dengan resi. Kamu langsung tahu mana yang belum dikemas, mana yang harus kirim hari ini, dan mana yang batal.',
+            'points' => ['Resi ganda dan pesanan batal langsung ditandai', 'Tab Belum QC, Sudah QC, Dikirim dengan jumlah di tiap tab', 'Filter prioritas: lewat batas kirim, kirim hari ini, tunggu stok'],
+            'web' => ['web-orders.webp', 'paketpas.id/admin/orders', 'Halaman Pesanan: setiap resi dengan posisinya di gudang'],
             'phones' => [],
         ],
         [
@@ -88,7 +88,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Paketpas — Paket pas, pembeli puas, bisnis naik kelas</title>
-    <meta name="description" content="Paketpas adalah WMS untuk seller marketplace: import pesanan, packing dengan scan, serah terima kurir, retur, stok, dan laporan dalam satu alur yang ringkas dan jelas.">
+    <meta name="description" content="Paketpas adalah WMS untuk seller marketplace: pesanan dari toko yang terhubung, packing dengan scan, serah terima kurir, retur, stok, dan laporan dalam satu alur yang ringkas dan jelas.">
     <meta name="theme-color" content="#111827">
 
     <meta property="og:title" content="Paketpas — Paket pas, pembeli puas, bisnis naik kelas">
@@ -383,7 +383,7 @@
             @foreach ([
                 ['return', 'Retur beres tuntas', 'Paket retur di-scan saat kembali, kondisinya dicatat, dan barang yang layak jual kembali ke stok.'],
                 ['clipboard', 'Stok opname cepat dan jelas', 'Hitung fisik rak dengan scan, bandingkan dengan catatan, dan selisihnya langsung terlihat.'],
-                ['calendar', 'Pre-order tanpa was-was', 'Pesanan PO dipantau tenggat kirimnya, jadi tidak ada yang telat karena terlupa.'],
+                ['calendar', 'Batas kirim selalu terpantau', 'Batas kirim dari marketplace ikut tercatat, jadi pesanan yang harus berangkat hari ini tidak terlewat.'],
                 ['qr', 'Label QR serba praktis', 'Cetak label QR tiap barang, siap untuk printer thermal maupun kertas A4.'],
                 ['user', 'Absensi karyawan rapi dan jelas', 'Absen dengan selfie dan lokasi, lengkap dengan izin, cuti, dan rekap kehadiran.'],
                 ['shield', 'Hak akses yang tegas', 'Atur siapa boleh melakukan apa. Koreksi stok bisa dibuat perlu persetujuan dulu.'],
@@ -597,7 +597,7 @@
         <div class="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             @php
                 $works = array_merge($portfolio, array_filter([
-                    ['name' => 'Paketpas', 'url' => null, 'type' => 'Sistem gudang (WMS)', 'summary' => 'Web dan aplikasi Android untuk gudang seller marketplace, halaman yang sedang kamu baca.', 'points' => ['Import pesanan TikTok Shop & Shopee', 'QC kemas dengan scan', 'Aplikasi Android'], 'accent' => '#111827'],
+                    ['name' => 'Paketpas', 'url' => null, 'type' => 'Sistem gudang (WMS)', 'summary' => 'Web dan aplikasi Android untuk gudang seller marketplace, halaman yang sedang kamu baca.', 'points' => ['Pesanan TikTok Shop & Shopee', 'QC kemas dengan scan', 'Aplikasi Android'], 'accent' => '#111827'],
                     $pos ? ['name' => 'Santap POS', 'url' => $pos['url'], 'type' => 'Sistem kasir F&B', 'summary' => 'POS restoran & kafe dengan pesan lewat QR meja, layar dapur, dan laporan.', 'points' => ['Order QR & bayar online', 'Layar dapur realtime', 'Split bill & struk'], 'accent' => '#F26B1D'] : null,
                 ]));
             @endphp
@@ -649,7 +649,7 @@
         <div class="mt-10 divide-y divide-night/10 border-y border-night/10">
             @foreach ([
                 ['Paketpas cocok untuk toko seperti apa?', 'Untuk seller marketplace yang punya gudang atau ruang stok sendiri dan mulai merasa kewalahan mengurus packing, pengiriman, dan stok. Baik tim gudang dua orang maupun puluhan orang.'],
-                ['Marketplace apa saja yang didukung?', 'Import otomatis membaca file pesanan TikTok Shop dan Shopee, cukup unggah file eksportnya dan Paketpas mengenali sendiri asalnya. Penjualan dari marketplace lain seperti Tokopedia atau Lazada tetap bisa dicatat sebagai penjualan manual, jadi stoknya tetap satu.'],
+                ['Marketplace apa saja yang didukung?', 'Toko TikTok Shop dan Shopee dihubungkan langsung ke Paketpas, jadi pesanan dan resinya masuk sendiri tanpa unggah file. Penjualan dari marketplace lain seperti Tokopedia atau Lazada, atau dari luar marketplace, dicatat sebagai penjualan manual, jadi stoknya tetap satu.'],
                 ['Apakah harus membeli alat scanner?', 'Tidak harus. Aplikasi Android Paketpas Scan memakai kamera HP sebagai pemindai. Kalau kamu sudah punya scanner barcode, itu juga bisa dipakai di versi web.'],
                 ['Tim gudang saya tidak terlalu paham teknologi. Bisa?', 'Bisa. Alurnya dibuat sederhana: scan, lihat tanda cocok atau tidak, lanjut. Layar aplikasinya besar dan jelas supaya nyaman dipakai sambil bekerja.'],
                 ['Bagaimana dengan data stok yang sudah ada?', 'Data barang bisa diimpor dari Excel, lalu stok awal dicatat lewat penerimaan barang atau stok opname. Setelah itu stok bergerak sendiri mengikuti aktivitas gudang.'],

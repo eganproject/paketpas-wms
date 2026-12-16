@@ -106,7 +106,7 @@ export function UnknownSkusAlert({
             </Button>
           ) : null}
           <Can ability="imports.create">
-            <Button size="sm" loading={rematch.isPending} onClick={() => rematch.mutate({ method: "POST", path: "/admin/imports/rematch", body: rematchBody })} title="Setelah SKU didaftarkan di master barang, tekan ini agar resi yang sudah diimport ikut tersambung ke barangnya.">
+            <Button size="sm" loading={rematch.isPending} onClick={() => rematch.mutate({ method: "POST", path: "/admin/imports/rematch", body: rematchBody })} title="Setelah SKU didaftarkan di master barang, tekan ini agar pesanan yang sudah masuk ikut tersambung ke barangnya.">
               <Icons.refresh /> Cocokkan Ulang
             </Button>
           </Can>

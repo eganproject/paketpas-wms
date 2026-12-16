@@ -120,4 +120,11 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+
+    /*
+    | Token aplikasi Android berhenti berlaku setelah sekian hari tidak
+    | dipakai (0 = tidak pernah). Pemakaian rutin terus memperpanjangnya.
+    */
+    'mobile_token_idle_days' => (int) env('MOBILE_TOKEN_IDLE_DAYS', 60),
+
 ];

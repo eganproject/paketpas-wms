@@ -4,6 +4,7 @@ namespace App\Channels\Shopee;
 
 use App\Channels\ChannelCredentialRefresher;
 use App\Channels\Contracts\ChannelDriver;
+use App\Channels\Contracts\FetchesTrackingSeparately;
 use App\Channels\Contracts\SupportsOrderFinance;
 use App\Channels\Contracts\SupportsPricePush;
 use App\Channels\Contracts\SupportsReturns;
@@ -33,7 +34,7 @@ use Carbon\CarbonInterface;
  * Diporting dari Optima (repo wmsxshopee), dengan pola panggilan yang
  * lebih hemat; lihat docs/SHOPEE.md.
  */
-class ShopeeDriver implements ChannelDriver, SupportsPricePush, SupportsReturns, SupportsOrderFinance, SupportsShipping
+class ShopeeDriver implements ChannelDriver, FetchesTrackingSeparately, SupportsPricePush, SupportsReturns, SupportsOrderFinance, SupportsShipping
 {
     /** get_order_detail menerima maks 50 nomor pesanan per panggilan. */
     public const ORDER_PAGE_SIZE = 50;
@@ -147,6 +148,17 @@ class ShopeeDriver implements ChannelDriver, SupportsPricePush, SupportsReturns,
             : null;
 
         return ShopeeOrderMapper::toOrder($detail, $tracking);
+    }
+
+    /**
+     * get_order_list/get_order_detail tidak membawa resi; resi diminta lewat
+     * fetchOrder() untuk pesanan berstatus ini yang belum beresi.
+     *
+     * @return list<string>
+     */
+    public function statusesWithTracking(): array
+    {
+        return ShopeeOrderMapper::HAS_TRACKING;
     }
 
     /** Nomor resi, atau null bila Shopee belum menerbitkannya. */

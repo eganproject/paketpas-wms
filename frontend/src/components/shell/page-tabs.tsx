@@ -7,7 +7,7 @@ import { navAppPath, type ActiveNav } from "./nav-utils";
 
 /**
  * Tab di atas halaman untuk menu yang dibagi tab (mis. Pesanan: Daftar
- * Pesanan · Packing List · Import Resi). Hanya di halaman utama tab.
+ * Pesanan · Packing List · Penjualan Manual). Hanya di halaman utama tab.
  */
 export function PageTabs({ active, currentAppPath }: { active: ActiveNav; currentAppPath: string }) {
   const { item, tab } = active;

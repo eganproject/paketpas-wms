@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AppSetting;
+use App\Models\ChannelAccount;
+use App\Models\ChannelOrder;
 use App\Models\ShipmentOrder;
 use App\Models\ShipmentOrderItem;
 use App\Services\OrderPlanner;
@@ -136,6 +138,7 @@ class OrderController extends Controller implements HasMiddleware
             'couriers' => $distinct('courier'),
             'searchTerms' => count($this->terms($request)),
             'normalShipDays' => AppSetting::normalShipDays(),
+            'shopIntake' => $this->shopIntake(),
         ]);
     }
 
@@ -595,5 +598,26 @@ class OrderController extends Controller implements HasMiddleware
             : (Str::of((string) $marketplace)->lower()->contains('shopee') ? 'shopee'
             : (Str::of((string) $marketplace)->lower()->contains(['tokopedia', 'tokped']) ? 'tokopedia'
             : (Str::of((string) $marketplace)->lower()->contains('lazada') ? 'lazada' : 'other')));
+    }
+
+    /**
+     * Pesanan gudang hanya datang dari toko yang terhubung (dan Penjualan
+     * Manual). Halaman Pesanan memberi tahu bila jalur itu belum hidup, dan
+     * berapa pesanan toko yang tertahan karena SKU-nya belum dipetakan:
+     * pesanan itu belum menahan stok, jadi barangnya bisa terjual dobel.
+     *
+     * @return array{sync_enabled: bool, active_shops: int, waiting_unmapped: int}
+     */
+    protected function shopIntake(): array
+    {
+        return [
+            'sync_enabled' => (bool) config('channels.sync_enabled'),
+            'active_shops' => ChannelAccount::query()->where('is_active', true)->count(),
+            'waiting_unmapped' => ChannelOrder::query()
+                ->whereIn('status', ChannelOrder::RESERVING_STATUSES)
+                ->whereNull('shipment_order_id')
+                ->whereHas('items', fn (Builder $items) => $items->whereNull('product_id'))
+                ->count(),
+        ];
     }
 }

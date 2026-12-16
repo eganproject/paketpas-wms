@@ -66,7 +66,7 @@ class Navigation
                             'keywords' => 'pesanan toko shopee tiktok terhubung sinkron tarik pesanan otomatis'],
                         ['label' => 'Packing List', 'icon' => 'list', 'route' => 'admin.orders.packing',
                             'match' => 'admin.orders.packing', 'can' => 'imports.view',
-                            'keywords' => 'packing list picking daftar barang dikemas sisa remaining resi import'],
+                            'keywords' => 'packing list picking daftar barang dikemas sisa remaining resi'],
                         // Penjualan di luar marketplace (dokumen barang keluar biasa)
                         // dilihat di sini juga, sebagai satu tab Pesanan.
                         ['label' => 'Penjualan Manual', 'icon' => 'outbound', 'route' => 'admin.outbounds.index',

@@ -68,6 +68,47 @@ class ShopeeSyncTest extends TestCase
         $this->assertCount(3, $this->shopeeCalls());
     }
 
+    public function test_polling_fetches_the_tracking_number_of_processed_orders_so_they_reach_packing_without_a_push(): void
+    {
+        $account = $this->shopeeAccount();
+        $this->listing($account, '9001', $this->product('SKU-A', 10));
+        $this->shopee('/api/v2/order/get_order_list', ['response' => ['order_list' => [['order_sn' => 'SN1'], ['order_sn' => 'SN2']], 'more' => false]]);
+        // SN1 diatur kirim di Seller Center (PROCESSED); SN2 belum (READY_TO_SHIP).
+        $this->shopeeRoutes['/api/v2/order/get_order_detail'] = [
+            ['response' => ['order_list' => [$this->orderDetail('SN1', 'PROCESSED'), $this->orderDetail('SN2')]]],
+            ['response' => ['order_list' => [$this->orderDetail('SN1', 'PROCESSED')]]],
+        ];
+        $this->shopee('/api/v2/logistics/get_tracking_number', ['response' => ['tracking_number' => 'SPXID555']]);
+
+        (new PullChannelOrders(1, $account->id))->handle();
+
+        $this->assertSame('SPXID555', DB::table('channel_orders')->where('external_order_id', 'SN1')->value('tracking_number'));
+        $this->assertNull(DB::table('channel_orders')->where('external_order_id', 'SN2')->value('tracking_number'));
+        $this->assertSame(1, DB::table('shipment_orders')->where('tracking_number', 'SPXID555')->count(), 'langsung siap discan di QC Kemas');
+        // Hanya pesanan yang statusnya sudah beresi yang diminta resinya.
+        $this->assertCount(1, $this->shopeeCalls('/api/v2/logistics/get_tracking_number'));
+    }
+
+    public function test_tracking_backfill_respects_its_per_run_cap(): void
+    {
+        config(['channels.polling.tracking_backfill_per_run' => 1]);
+        $account = $this->shopeeAccount();
+        foreach (['SN1', 'SN2'] as $sn) {
+            DB::table('channel_orders')->insert([
+                'tenant_id' => 1, 'channel_account_id' => $account->id, 'external_order_id' => $sn,
+                'status' => 'to_ship', 'external_status' => 'PROCESSED', 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+        $this->shopee('/api/v2/order/get_order_list', ['response' => ['order_list' => [], 'more' => false]]);
+        $this->shopee('/api/v2/order/get_order_detail', ['response' => ['order_list' => [$this->orderDetail('SN1', 'PROCESSED')]]]);
+        $this->shopee('/api/v2/logistics/get_tracking_number', ['response' => ['tracking_number' => 'SPXID1']]);
+
+        (new PullChannelOrders(1, $account->id))->handle();
+
+        $this->assertCount(1, $this->shopeeCalls('/api/v2/logistics/get_tracking_number'));
+        $this->assertSame(1, DB::table('channel_orders')->whereNotNull('tracking_number')->count());
+    }
+
     public function test_shopee_timestamps_are_stored_in_the_app_time_zone(): void
     {
         $this->freezeSecond();

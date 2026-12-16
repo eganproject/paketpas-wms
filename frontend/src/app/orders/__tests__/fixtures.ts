@@ -2,7 +2,6 @@ export const meta = (total: number, perPage = 25) => ({ current_page: 1, last_pa
 
 export const order = (id: number, extra: Record<string, unknown> = {}) => ({
   id,
-  shipment_import_id: 1,
   tracking_number: `JX0000${id}`,
   order_number: `ORD-${id}`,
   marketplace: "TikTok Shop",

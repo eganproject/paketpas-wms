@@ -29,6 +29,20 @@ const ordersIndex = (extra: Record<string, unknown> = {}) => ({
 });
 
 describe("Pesanan", () => {
+  it("memberi tahu bila pesanan toko belum masuk otomatis dan ada yang menunggu pemetaan SKU", async () => {
+    mockApi({ "/admin/orders": ordersIndex({ shopIntake: { sync_enabled: false, active_shops: 1, waiting_unmapped: 3 } }) });
+    renderPage(<OrdersPage />, { url: "/orders" });
+    expect(await screen.findByText("Pesanan Shopee/TikTok belum masuk otomatis")).toBeInTheDocument();
+    expect(screen.getByText("3 pesanan toko menunggu pemetaan SKU")).toBeInTheDocument();
+  });
+
+  it("tidak menampilkan peringatan toko bila sinkron hidup dan semua terpetakan", async () => {
+    mockApi({ "/admin/orders": ordersIndex({ shopIntake: { sync_enabled: true, active_shops: 2, waiting_unmapped: 0 } }) });
+    renderPage(<OrdersPage />, { url: "/orders" });
+    expect((await screen.findAllByText("JX00001")).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Pesanan Shopee/TikTok belum masuk otomatis")).not.toBeInTheDocument();
+  });
+
   it("menampilkan chip tahap dengan jumlah dan baris pesanan", async () => {
     mockApi({ "/admin/orders": ordersIndex() });
     renderPage(<OrdersPage />, { url: "/orders" });

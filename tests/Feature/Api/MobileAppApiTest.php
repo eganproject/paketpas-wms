@@ -113,6 +113,23 @@ class MobileAppApiTest extends TestCase
         $this->withToken($second)->getJson('/api/mobile/me')->assertOk();
     }
 
+    public function test_a_token_left_unused_too_long_expires(): void
+    {
+        $token = $this->tokenFor($this->admin);
+        $this->withToken($token)->getJson('/api/mobile/me')->assertOk();
+        $this->app['auth']->forgetGuards();
+
+        // Dipakai rutin: tetap berlaku.
+        $this->travel(59)->days();
+        $this->withToken($token)->getJson('/api/mobile/me')->assertOk();
+        $this->app['auth']->forgetGuards();
+
+        // Dua bulan lebih tidak dipakai: harus login ulang.
+        $this->travel(61)->days();
+        $this->withToken($token)->getJson('/api/mobile/me')->assertUnauthorized();
+        $this->assertSame(0, MobileToken::count());
+    }
+
     /* --------------------------------------------------- scan kemas ------ */
 
     public function test_packing_and_handover_run_through_the_same_flow_as_the_web(): void

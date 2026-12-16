@@ -33,7 +33,7 @@ return [
             'note' => 'Minimal 6 bulan, atau Rp 7,5 juta per tahun (hemat Rp 1,5 juta).',
             'features' => [
                 'Semua fitur web dan aplikasi Android Paketpas Scan',
-                'Import pesanan, QC kemas, serah terima, retur, stok, dan laporan',
+                'Pesanan dari toko terhubung, QC kemas, serah terima, retur, stok, dan laporan',
                 'Pembaruan sistem dan perbaikan rutin',
                 'Bantuan via WhatsApp',
             ],

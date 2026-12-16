@@ -75,7 +75,7 @@ export default function CourierReportPage() {
       key: "total",
       header: (
         <span className="inline-flex items-center gap-1">
-          Resi <Hint text="Jumlah resi hasil import untuk ekspedisi ini pada rentang tanggal terpilih." />
+          Resi <Hint text="Jumlah resi untuk ekspedisi ini pada rentang tanggal terpilih." />
         </span>
       ),
       sortKey: "total",

@@ -52,6 +52,19 @@ class MobileToken extends Model
             return null;
         }
 
-        return static::with('user')->where('token', hash('sha256', $plain))->first();
+        $token = static::with('user')->where('token', hash('sha256', $plain))->first();
+
+        // Token yang lama tidak dipakai (HP hilang, dijual, pegawai keluar)
+        // tidak berlaku lagi: aplikasi meminta login ulang.
+        $idleDays = (int) config('auth.mobile_token_idle_days', 60);
+        $lastSeen = $token?->last_used_at ?? $token?->created_at;
+
+        if ($token && $idleDays > 0 && $lastSeen && $lastSeen->lt(now()->subDays($idleDays))) {
+            $token->delete();
+
+            return null;
+        }
+
+        return $token;
     }
 }

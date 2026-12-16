@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
- * Daftar barang yang harus dikemas untuk sekumpulan resi hasil import,
+ * Daftar barang yang harus dikemas untuk sekumpulan resi pesanan gudang,
  * berikut sisanya setelah QC Kemas.
  *
  * Hanya membaca. Barisnya mengikuti apa yang benar-benar diambil dari rak:

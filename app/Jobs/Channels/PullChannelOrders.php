@@ -6,7 +6,12 @@ use App\Channels\ChannelOrderFulfillment;
 use App\Channels\ChannelOrderIngestor;
 use App\Channels\ChannelRegistry;
 use App\Channels\ChannelStockNotifier;
+use App\Channels\Contracts\ChannelDriver;
+use App\Channels\Contracts\FetchesTrackingSeparately;
+use App\Channels\Exceptions\ChannelBudgetExhausted;
+use App\Channels\Exceptions\ChannelRateLimited;
 use App\Models\ChannelAccount;
+use App\Models\ChannelOrder;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 
 /**
@@ -89,6 +94,9 @@ class PullChannelOrders extends ChannelAccountJob implements ShouldBeUnique
                 }
             }
 
+            // Resi yang tidak ikut di daftar pesanan (Shopee) diminta sendiri.
+            $count += $this->backfillTracking($account, $driver, $ingestor);
+
             // Pesanan yang tadinya menunggu resi/pemetaan SKU dicoba lagi
             // tanpa memanggil marketplace.
             $fulfillment->retryWaiting($account->id);
@@ -101,5 +109,61 @@ class PullChannelOrders extends ChannelAccountJob implements ShouldBeUnique
 
             return [$cursor === null ? 'success' : 'partial', $count, "{$count} pesanan"];
         });
+    }
+
+    /**
+     * Pesanan "perlu dikirim" yang statusnya di marketplace sudah beresi
+     * tetapi resinya belum ada di Paketpas dibaca ulang satu per satu (yang
+     * paling lama tidak disentuh lebih dulu). Tanpa ini pesanan Shopee hanya
+     * mendapat resi lewat push webhook, dan satu push yang terlewat membuat
+     * pesanannya tidak pernah sampai ke QC Kemas.
+     *
+     * Batas panggilan habis di tengah jalan tidak menggagalkan tarikan:
+     * sisanya dicoba pada tarikan berikutnya.
+     */
+    private function backfillTracking(ChannelAccount $account, ChannelDriver $driver, ChannelOrderIngestor $ingestor): int
+    {
+        if (! $driver instanceof FetchesTrackingSeparately) {
+            return 0;
+        }
+
+        $limit = max(0, (int) config('channels.polling.tracking_backfill_per_run', 30));
+
+        if ($limit === 0) {
+            return 0;
+        }
+
+        $ids = ChannelOrder::query()
+            ->where('channel_account_id', $account->id)
+            ->where('status', ChannelOrder::STATUS_TO_SHIP)
+            ->whereNull('tracking_number')
+            ->whereIn('external_status', $driver->statusesWithTracking())
+            ->orderByRaw('synced_at is not null')
+            ->orderBy('synced_at')
+            ->limit($limit)
+            ->pluck('external_order_id');
+
+        $count = 0;
+
+        foreach ($ids as $externalId) {
+            try {
+                $found = $driver->fetchOrder($account, (string) $externalId);
+            } catch (ChannelBudgetExhausted|ChannelRateLimited) {
+                break;
+            }
+
+            if ($found !== null) {
+                $ingestor->ingest($account, $found);
+                $count++;
+            } else {
+                // Tetap diputar ke belakang antrean supaya yang lain kebagian.
+                ChannelOrder::query()
+                    ->where('channel_account_id', $account->id)
+                    ->where('external_order_id', $externalId)
+                    ->update(['synced_at' => now()]);
+            }
+        }
+
+        return $count;
     }
 }

@@ -42,7 +42,7 @@ class AuditNov2026Test extends TestCase
         $this->actingAs($this->admin)
             ->postJson(route('admin.outbounds.marketplace.store'), ['code' => 'SPXKOSONG'])
             ->assertUnprocessable()
-            ->assertJsonPath('errors.code.0', 'Resi ini tidak berisi barang · periksa data import pesanannya');
+            ->assertJsonPath('errors.code.0', 'Resi ini tidak berisi barang · periksa pesanannya di marketplace');
 
         $this->assertDatabaseCount('outbounds', 0);
     }
