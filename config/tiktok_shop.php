@@ -48,6 +48,10 @@ return [
     // Label resi PDF: A6 (thermal 100x150) atau A5.
     'label_size' => env('TIKTOK_SHOP_LABEL_SIZE', 'A6'),
 
+    // Label massal: berapa panggilan dokumen / unduhan PDF yang berjalan
+    // bersamaan. Jatah panggilan per menit (calls_per_minute) tetap berlaku.
+    'label_concurrency' => (int) env('TIKTOK_SHOP_LABEL_CONCURRENCY', 8),
+
     // Label diunduh dari alamat yang diberikan TikTok (doc_url). Hanya https
     // ke domain ini (atau subdomainnya) yang diunduh, tanpa token apa pun.
     'label_hosts' => array_values(array_filter(array_map('trim', explode(',', (string) env(

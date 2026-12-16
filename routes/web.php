@@ -294,6 +294,7 @@ Route::middleware('auth')
         Route::get('channels', [ChannelAccountController::class, 'index'])->name('channels.index');
         Route::put('channels/{account}', [ChannelAccountController::class, 'update'])->whereNumber('account')->name('channels.update');
         Route::get('channels/listings', [ChannelListingController::class, 'index'])->name('channels.listings.index');
+        Route::get('channels/listings/missing', [ChannelListingController::class, 'missing'])->name('channels.listings.missing');
         Route::post('channels/listings/auto-match', [ChannelListingController::class, 'autoMatch'])->name('channels.listings.auto-match');
         Route::put('channels/listings/{listing}', [ChannelListingController::class, 'update'])->name('channels.listings.update');
         Route::delete('channels/listings/{listing}/manual', [ChannelListingController::class, 'reset'])->name('channels.listings.reset');
@@ -314,6 +315,7 @@ Route::middleware('auth')
         Route::get('channels/returns', [ChannelReturnController::class, 'index'])->name('channels.returns.index');
         Route::get('channels/orders', [ChannelOrderController::class, 'index'])->name('channels.orders.index');
         Route::post('channels/orders/ship', [ChannelOrderController::class, 'shipMany'])->name('channels.orders.ship-many');
+        Route::post('channels/orders/labels', [ChannelOrderController::class, 'labels'])->name('channels.orders.labels');
         Route::post('channels/orders/{channelOrder}/ship', [ChannelOrderController::class, 'ship'])->name('channels.orders.ship');
         Route::get('channels/orders/{channelOrder}/label', [ChannelOrderController::class, 'label'])->name('channels.orders.label');
         Route::post('channels/returns/retry', [ChannelReturnController::class, 'retry'])->name('channels.returns.retry');

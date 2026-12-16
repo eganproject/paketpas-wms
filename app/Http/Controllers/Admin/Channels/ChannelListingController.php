@@ -39,7 +39,7 @@ class ChannelListingController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('can:channels.view', only: ['index']),
+            new Middleware('can:channels.view', only: ['index', 'missing']),
             new Middleware('can:channels.map', only: ['update', 'reset', 'autoMatch']),
         ];
     }
@@ -87,6 +87,80 @@ class ChannelListingController extends Controller implements HasMiddleware
                 'total' => (clone $base)->count(),
                 'unmapped' => (clone $base)->whereNull('product_id')->count(),
                 'manual' => (clone $base)->where('match_type', ChannelListing::MATCH_MANUAL)->count(),
+            ],
+        ]);
+    }
+
+    /**
+     * Arah sebaliknya dari "belum dipetakan": SKU aktif di Paketpas yang
+     * tidak punya listing (masih ada di toko dan terpasang) di satu atau
+     * lebih toko. Toko yang katalognya belum pernah ditarik tidak ikut
+     * dihitung, karena semua SKU akan tampak "belum ada" di sana.
+     */
+    public function missing(Request $request): View
+    {
+        $request->validate([
+            'account' => ['nullable', 'integer', TenantRule::exists('channel_accounts')],
+            'search' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $accounts = ChannelAccount::query()
+            ->where('is_active', true)
+            ->withCount('listings')
+            ->orderBy('name')
+            ->get(['id', 'name', 'channel']);
+
+        [$checked, $unread] = $accounts->partition(fn (ChannelAccount $a) => $a->listings_count > 0);
+
+        $scope = $request->filled('account')
+            ? $checked->where('id', $request->integer('account'))
+            : $checked;
+        $scopeIds = $scope->pluck('id')->values()->all();
+
+        $listed = fn (array $ids) => ChannelListing::query()
+            ->selectRaw('COUNT(DISTINCT channel_account_id)')
+            ->whereColumn('channel_listings.product_id', 'products.id')
+            ->whereNull('removed_at')
+            ->whereIn('channel_account_id', $ids);
+
+        $base = Product::query()
+            ->where('is_active', true)
+            ->when($scopeIds === [], fn ($q) => $q->whereRaw('1 = 0'))
+            ->when($scopeIds !== [], fn ($q) => $q->where($listed($scopeIds), '<', count($scopeIds)));
+
+        $products = (clone $base)
+            ->search($request->input('search'))
+            ->orderBy('sku')
+            ->paginate(Listing::perPage($request, 50), ['id', 'sku', 'name', 'type', 'stock', 'option1', 'option2'])
+            ->withQueryString();
+
+        $present = ChannelListing::query()
+            ->whereIn('product_id', $products->getCollection()->pluck('id'))
+            ->whereNull('removed_at')
+            ->whereIn('channel_account_id', $scopeIds)
+            ->get(['product_id', 'channel_account_id'])
+            ->groupBy('product_id')
+            ->map(fn ($rows) => $rows->pluck('channel_account_id')->unique()->all());
+
+        $products->getCollection()->transform(function (Product $product) use ($scope, $present) {
+            $have = $present->get($product->id, []);
+            $product->setAttribute('missing_accounts', $scope
+                ->reject(fn (ChannelAccount $a) => in_array($a->id, $have, true))
+                ->map(fn (ChannelAccount $a) => ['id' => $a->id, 'name' => $a->name, 'channel' => $a->channel])
+                ->values()
+                ->all());
+
+            return $product;
+        });
+
+        return view('admin.channels.listings-missing', [
+            'products' => $products,
+            'accounts' => $accounts->map(fn (ChannelAccount $a) => $a->only(['id', 'name', 'channel']))->values(),
+            'checked_accounts' => $checked->count(),
+            'unread_accounts' => $unread->map(fn (ChannelAccount $a) => $a->only(['id', 'name', 'channel']))->values(),
+            'stats' => [
+                'active_products' => Product::query()->where('is_active', true)->count(),
+                'missing' => (clone $base)->count(),
             ],
         ]);
     }

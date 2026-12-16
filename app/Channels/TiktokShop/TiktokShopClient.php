@@ -11,6 +11,8 @@ use App\Channels\TiktokShop\Exceptions\TiktokShopTemporaryError;
 use App\Channels\TiktokShop\Exceptions\TiktokShopTokenRejected;
 use App\Platform\MarketplaceCredentials;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Pool;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
@@ -158,9 +160,101 @@ class TiktokShopClient
             $this->spend($shopId);
         }
 
-        $path = $this->versioned($path);
         $method = strtoupper($method);
         $json = $method === 'GET' ? '' : (string) json_encode($body ?? (object) [], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        [$url, $path] = $this->signedUrl($path, $query, $shopCipher, $json);
+
+        return $this->unwrap($this->send($method, $url, $path, $accessToken, $json));
+    }
+
+    /**
+     * Banyak panggilan GET sekaligus, paling banyak $concurrency berjalan
+     * bersamaan (dipakai untuk label massal). Setiap panggilan tetap
+     * memakai satu jatah toko; begitu jatah habis, panggilan sisanya tidak
+     * dikirim dan dijawab ChannelBudgetExhausted. Galat dikembalikan per
+     * kunci, tidak dilempar, supaya satu paket yang ditolak tidak
+     * menggagalkan yang lain.
+     *
+     * @param  array<string, array{path: string, query?: array<string, scalar|null>}>  $calls
+     * @return array<string, array<string, mixed>|\Throwable> isi "data" atau galatnya
+     */
+    public function requestMany(
+        array $calls,
+        #[\SensitiveParameter] ?string $accessToken,
+        ?string $shopCipher,
+        ?string $shopId,
+        int $concurrency,
+    ): array {
+        $this->ensureConfigured();
+
+        $results = [];
+        $prepared = [];
+        $exhausted = null;
+
+        foreach ($calls as $key => $call) {
+            $key = (string) $key;
+
+            if ($exhausted === null && $shopId !== null) {
+                try {
+                    $this->spend($shopId);
+                } catch (ChannelBudgetExhausted $e) {
+                    $exhausted = $e;
+                }
+            }
+
+            if ($exhausted !== null) {
+                $results[$key] = $exhausted;
+
+                continue;
+            }
+
+            $prepared[$key] = $this->signedUrl($call['path'], $call['query'] ?? [], $shopCipher);
+        }
+
+        if ($prepared === []) {
+            return $results;
+        }
+
+        $responses = Http::pool(function (Pool $pool) use ($prepared, $accessToken) {
+            foreach ($prepared as $key => [$url]) {
+                $pool->as($key)
+                    ->acceptJson()
+                    ->connectTimeout((int) config('tiktok_shop.connect_timeout', 10))
+                    ->timeout((int) config('tiktok_shop.timeout', 20))
+                    ->withHeaders(array_filter(['x-tts-access-token' => $accessToken]))
+                    ->get($url);
+            }
+        }, max(1, $concurrency));
+
+        foreach ($prepared as $key => [, $path]) {
+            $response = $responses[$key] ?? null;
+
+            if (! $response instanceof Response) {
+                // Pesan aslinya memuat URL lengkap: dibuang.
+                $results[$key] = new TiktokShopTemporaryError("Koneksi ke TikTok Shop gagal ({$path}).");
+
+                continue;
+            }
+
+            try {
+                $results[$key] = $this->unwrap($response);
+            } catch (\Throwable $e) {
+                $results[$key] = $e;
+            }
+        }
+
+        return $results;
+    }
+
+    /**
+     * URL bertanda tangan dan path berversinya.
+     *
+     * @param  array<string, scalar|null>  $query
+     * @return array{0: string, 1: string}
+     */
+    private function signedUrl(string $path, array $query, ?string $shopCipher, string $json = ''): array
+    {
+        $path = $this->versioned($path);
 
         $query = array_filter([
             ...$query,
@@ -170,9 +264,7 @@ class TiktokShopClient
         ], fn ($value) => $value !== null && $value !== '');
         $query['sign'] = $this->sign($path, $query, $json);
 
-        $url = rtrim((string) config('tiktok_shop.hosts.api'), '/').$path.'?'.http_build_query($query);
-
-        return $this->unwrap($this->send($method, $url, $path, $accessToken, $json));
+        return [rtrim((string) config('tiktok_shop.hosts.api'), '/').$path.'?'.http_build_query($query), $path];
     }
 
     public function versioned(string $path): string
@@ -197,22 +289,88 @@ class TiktokShopClient
      */
     public function downloadDocument(string $url): string
     {
+        $this->assertDocumentUrl($url);
+
+        try {
+            $response = $this->documentRequest()->get($url);
+        } catch (ConnectionException) {
+            throw new TiktokShopTemporaryError('Unduh label TikTok Shop gagal tersambung.');
+        }
+
+        return $this->documentBody($response);
+    }
+
+    /**
+     * Unduh banyak PDF sekaligus (paralel, paling banyak $concurrency),
+     * dengan aturan yang sama seperti downloadDocument. Unduhan dari CDN
+     * TikTok tidak memakai jatah panggilan toko.
+     *
+     * @param  array<string, string>  $urls
+     * @return array<string, string|\Throwable> isi PDF atau galatnya
+     */
+    public function downloadDocuments(array $urls, int $concurrency): array
+    {
+        $results = [];
+        $valid = [];
+
+        foreach ($urls as $key => $url) {
+            try {
+                $this->assertDocumentUrl($url);
+                $valid[(string) $key] = $url;
+            } catch (TiktokShopRequestRejected $e) {
+                $results[(string) $key] = $e;
+            }
+        }
+
+        if ($valid === []) {
+            return $results;
+        }
+
+        $responses = Http::pool(function (Pool $pool) use ($valid) {
+            foreach ($valid as $key => $url) {
+                $this->documentRequest($pool->as($key))->get($url);
+            }
+        }, max(1, $concurrency));
+
+        foreach (array_keys($valid) as $key) {
+            $response = $responses[$key] ?? null;
+
+            if (! $response instanceof Response) {
+                $results[$key] = new TiktokShopTemporaryError('Unduh label TikTok Shop gagal tersambung.');
+
+                continue;
+            }
+
+            try {
+                $results[$key] = $this->documentBody($response);
+            } catch (\Throwable $e) {
+                $results[$key] = $e;
+            }
+        }
+
+        return $results;
+    }
+
+    private function assertDocumentUrl(string $url): void
+    {
         $parts = parse_url($url);
         $host = strtolower((string) ($parts['host'] ?? ''));
 
         if (($parts['scheme'] ?? '') !== 'https' || $host === '' || isset($parts['user']) || isset($parts['port']) || ! $this->allowedDocumentHost($host)) {
             throw new TiktokShopRequestRejected('Alamat label dari TikTok Shop bukan host TikTok yang dikenal; label tidak diunduh.');
         }
+    }
 
-        try {
-            $response = Http::withOptions(['allow_redirects' => false])
-                ->connectTimeout((int) config('tiktok_shop.connect_timeout', 10))
-                ->timeout((int) config('tiktok_shop.timeout', 20))
-                ->get($url);
-        } catch (ConnectionException) {
-            throw new TiktokShopTemporaryError('Unduh label TikTok Shop gagal tersambung.');
-        }
+    private function documentRequest(?PendingRequest $request = null): PendingRequest
+    {
+        return ($request ?? Http::createPendingRequest())
+            ->withOptions(['allow_redirects' => false])
+            ->connectTimeout((int) config('tiktok_shop.connect_timeout', 10))
+            ->timeout((int) config('tiktok_shop.timeout', 20));
+    }
 
+    private function documentBody(Response $response): string
+    {
         if ($response->serverError()) {
             throw new TiktokShopTemporaryError("Unduh label TikTok Shop gagal (HTTP {$response->status()}).");
         }

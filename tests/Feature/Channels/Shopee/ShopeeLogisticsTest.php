@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Channels\Shopee;
 
+use App\Channels\Shopee\ShopeeDriver;
 use App\Channels\Shopee\ShopeeLogistics;
 use App\Channels\Shopee\ShopeeReturns;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -103,6 +104,25 @@ class ShopeeLogisticsTest extends TestCase
         $this->assertCount(2, $this->shopeeCalls('/api/v2/logistics/get_shipping_document_result'));
         $this->assertCount(1, $this->shopeeCalls('/api/v2/logistics/download_shipping_document'));
         $this->assertCount(2, $this->shopeeCalls('/api/v2/logistics/download_shipping_document')[0]->data()['order_list']);
+    }
+
+    public function test_bulk_labels_need_one_detail_call_and_one_document_for_many_orders(): void
+    {
+        $account = $this->shopeeAccount();
+        $this->shopee('/api/v2/order/get_order_detail', ['response' => ['order_list' => [$this->orderDetail('SN1'), $this->orderDetail('SN2')]]]);
+        $this->shopee('/api/v2/logistics/create_shipping_document', ['response' => ['result_list' => [['order_sn' => 'SN1'], ['order_sn' => 'SN2']]]]);
+        $this->shopee('/api/v2/logistics/get_shipping_document_result', ['response' => ['result_list' => [
+            ['order_sn' => 'SN1', 'status' => 'READY'], ['order_sn' => 'SN2', 'status' => 'READY'],
+        ]]]);
+        $this->shopee('/api/v2/logistics/download_shipping_document', Http::response('%PDF-1.4 dua label', 200, ['Content-Type' => 'application/pdf']));
+
+        $batch = app(ShopeeDriver::class)->shippingLabels($account, ['SN1', 'SN2', 'SN-HILANG']);
+
+        $this->assertSame([['orders' => ['SN1', 'SN2'], 'pdf' => '%PDF-1.4 dua label']], $batch->files);
+        $this->assertSame(['SN-HILANG'], array_keys($batch->failed));
+        $this->assertSame([], $batch->pending);
+        $this->assertCount(1, $this->shopeeCalls('/api/v2/order/get_order_detail'));
+        $this->assertCount(1, $this->shopeeCalls('/api/v2/logistics/download_shipping_document'));
     }
 
     public function test_label_polling_is_bounded_and_unfinished_orders_come_back_as_pending(): void

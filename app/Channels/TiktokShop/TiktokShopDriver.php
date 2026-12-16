@@ -5,6 +5,7 @@ namespace App\Channels\TiktokShop;
 use App\Channels\ChannelCredentialRefresher;
 use App\Channels\Contracts\ChannelDriver;
 use App\Channels\Contracts\SharesCredentials;
+use App\Channels\Contracts\SupportsBulkLabels;
 use App\Channels\Contracts\SupportsOrderFinance;
 use App\Channels\Contracts\SupportsPricePush;
 use App\Channels\Contracts\SupportsReturns;
@@ -12,6 +13,7 @@ use App\Channels\Contracts\SupportsShipping;
 use App\Channels\Data\ChannelOrderData;
 use App\Channels\Data\ChannelReturnData;
 use App\Channels\Data\CredentialSet;
+use App\Channels\Data\LabelBatch;
 use App\Channels\Data\ListingData;
 use App\Channels\Data\ListingPage;
 use App\Channels\Data\OrderFinanceData;
@@ -37,7 +39,7 @@ use Carbon\CarbonInterface;
  * di setiap panggilan toko), open_id (pengenal otorisasi; toko dengan
  * open_id sama berbagi token), warehouse_id (gudang TikTok tujuan stok).
  */
-class TiktokShopDriver implements ChannelDriver, SharesCredentials, SupportsPricePush, SupportsReturns, SupportsOrderFinance, SupportsShipping
+class TiktokShopDriver implements ChannelDriver, SharesCredentials, SupportsPricePush, SupportsReturns, SupportsOrderFinance, SupportsShipping, SupportsBulkLabels
 {
     /** Pesanan per halaman /orders/search (TikTok maks 100). */
     public const ORDER_PAGE_SIZE = 50;
@@ -611,6 +613,50 @@ class TiktokShopDriver implements ChannelDriver, SharesCredentials, SupportsPric
         return $result['pdfs'][$package] ?? null;
     }
 
+    /**
+     * Label banyak pesanan: satu panggilan detail per 50 pesanan (nomor
+     * paket), lalu dokumen dan unduhan PDF paralel. Satu berkas per pesanan.
+     */
+    public function shippingLabels(ChannelAccount $account, array $externalOrderIds): LabelBatch
+    {
+        $ids = array_values(array_unique(array_filter(array_map('strval', $externalOrderIds))));
+
+        if ($ids === []) {
+            return new LabelBatch;
+        }
+
+        $packages = [];
+        $failed = [];
+
+        foreach ($this->details($account, $ids) as $detail) {
+            $package = TiktokShopOrderMapper::packageId($detail);
+
+            if ($package !== null) {
+                $packages[(string) $detail['id']] = $package;
+            }
+        }
+
+        foreach ($ids as $id) {
+            if (! isset($packages[$id])) {
+                $failed[$id] = 'Paket pesanan ini belum ada di TikTok Shop.';
+            }
+        }
+
+        $result = (new TiktokShopLogistics($this))->labels($account, array_values($packages));
+        $files = [];
+        $pending = [];
+
+        foreach ($packages as $orderId => $package) {
+            match (true) {
+                isset($result['pdfs'][$package]) => $files[] = ['orders' => [(string) $orderId], 'pdf' => $result['pdfs'][$package]],
+                isset($result['failed'][$package]) => $failed[(string) $orderId] = $result['failed'][$package],
+                default => $pending[] = (string) $orderId,
+            };
+        }
+
+        return new LabelBatch($files, $pending, $failed);
+    }
+
     // ---------------------------------------------------------------- keuangan
 
     public function fetchOrderFinance(ChannelAccount $account, string $externalOrderId): ?OrderFinanceData
@@ -629,6 +675,28 @@ class TiktokShopDriver implements ChannelDriver, SharesCredentials, SupportsPric
         return $this->withToken($account, fn (string $token) => $this->client->request(
             'GET', $path, $token, $this->cipher($account), $query, null, $account->external_shop_id,
         ));
+    }
+
+    /**
+     * Banyak GET sekaligus (paralel). Galat per kunci dikembalikan, kecuali
+     * token ditolak: token diperbarui lalu semuanya diulang sekali.
+     *
+     * @param  array<string, array{path: string, query?: array<string, scalar|null>}>  $calls
+     * @return array<string, array<string, mixed>|\Throwable>
+     */
+    public function getMany(ChannelAccount $account, array $calls, int $concurrency): array
+    {
+        return $this->withToken($account, function (string $token) use ($account, $calls, $concurrency) {
+            $results = $this->client->requestMany($calls, $token, $this->cipher($account), $account->external_shop_id, $concurrency);
+
+            foreach ($results as $result) {
+                if ($result instanceof TiktokShopTokenRejected) {
+                    throw $result;
+                }
+            }
+
+            return $results;
+        });
     }
 
     /**
