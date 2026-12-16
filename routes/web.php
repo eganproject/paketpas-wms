@@ -281,6 +281,7 @@ Route::middleware('auth')
         Route::get('channels', [ChannelAccountController::class, 'index'])->name('channels.index');
         Route::put('channels/{account}', [ChannelAccountController::class, 'update'])->whereNumber('account')->name('channels.update');
         Route::get('channels/listings', [ChannelListingController::class, 'index'])->name('channels.listings.index');
+        Route::get('channels/listings/missing', [ChannelListingController::class, 'missing'])->name('channels.listings.missing');
         Route::post('channels/listings/auto-match', [ChannelListingController::class, 'autoMatch'])->name('channels.listings.auto-match');
         Route::put('channels/listings/{listing}', [ChannelListingController::class, 'update'])->name('channels.listings.update');
         Route::delete('channels/listings/{listing}/manual', [ChannelListingController::class, 'reset'])->name('channels.listings.reset');
