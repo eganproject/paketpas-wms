@@ -17,7 +17,7 @@ final class TenantTables
         'outbounds', 'outbound_items', 'outbound_bundles',
         'stock_movements', 'stock_adjustments', 'stock_adjustment_items',
         'stock_opnames', 'stock_opname_items',
-        'damaged_disposals', 'damaged_disposal_items',
+        'damaged_disposals', 'damaged_disposal_items', 'damaged_disposal_outputs',
         'return_receipts', 'return_receipt_items', 'return_receipt_foreign_items',
         'shipment_orders', 'shipment_order_items',
         'stock_api_sync_records', 'stock_api_allowed_ips',

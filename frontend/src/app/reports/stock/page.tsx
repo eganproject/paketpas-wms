@@ -100,7 +100,7 @@ export default function StockReportPage() {
           {row.category || row.damaged > 0 ? (
             <p className="mt-0.5 text-[11px] text-stone-400">
               {row.category}
-              {row.damaged > 0 ? <span className="font-semibold text-red-600"> · {formatNumber(row.damaged)} rusak</span> : null}
+              {row.damaged > 0 ? <span className="font-semibold text-red-600"> · {formatNumber(row.damaged)} karantina</span> : null}
             </p>
           ) : null}
         </div>
@@ -277,7 +277,7 @@ export default function StockReportPage() {
           <InfoPill tone="success">Masuk +{formatNumber(summary?.incoming)}</InfoPill>
           {summary && summary.damaged > 0 ? (
             <a href={linkHref("/admin/disposals")} className="rounded-lg bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100">
-              {formatNumber(summary.damaged)} unit stok rusak
+              {formatNumber(summary.damaged)} unit stok karantina
             </a>
           ) : null}
         </div>

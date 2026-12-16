@@ -114,7 +114,7 @@ class StockAdjustment extends Model
     {
         return [
             StockMovement::BUCKET_GOOD => 'Stok layak jual',
-            StockMovement::BUCKET_DAMAGED => 'Stok rusak',
+            StockMovement::BUCKET_DAMAGED => 'Stok karantina',
         ];
     }
 

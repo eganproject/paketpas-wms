@@ -107,7 +107,7 @@ export function ProductDetail({ id, variant = "sheet" }: { id: string | number; 
             </div>
             {!isBundle && (product.damaged_stock ?? 0) > 0 ? (
               <Badge tone="danger" className="mt-2">
-                {formatNumber(product.damaged_stock)} {product.unit} rusak
+                {formatNumber(product.damaged_stock)} {product.unit} karantina
               </Badge>
             ) : null}
           </div>
@@ -249,7 +249,7 @@ export function ProductDetail({ id, variant = "sheet" }: { id: string | number; 
             <span className="font-medium text-ink">{m.source_label}</span>
           )}
           <p className="line-clamp-2 text-xs text-stone-500">{m.description}</p>
-          {m.is_damaged ? <Badge tone="danger" className="mt-1">Rusak</Badge> : null}
+          {m.is_damaged ? <Badge tone="danger" className="mt-1">Karantina</Badge> : null}
         </div>
       ),
     },
