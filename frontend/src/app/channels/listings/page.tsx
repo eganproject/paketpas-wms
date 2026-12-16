@@ -9,11 +9,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, DescriptionList } from "@/components/ui/card";
 import { DataTable, type Column } from "@/components/ui/data-table";
-import { EmptyState, ErrorState } from "@/components/ui/feedback";
+import { Alert, EmptyState, ErrorState } from "@/components/ui/feedback";
 import { FilterChips, SearchInput, Toolbar } from "@/components/ui/filters";
 import { PageHeader, Section } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
 import { Sheet } from "@/components/ui/sheet";
+import { Tabs } from "@/components/ui/tabs";
 import { StatCard, StatGrid } from "@/components/ui/stat";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { useAdminPage } from "@/hooks/use-admin-page";
@@ -98,7 +99,7 @@ function ListingDetail({ listing, canMap }: { listing: ListingRow; canMap: boole
   );
 }
 
-export default function ChannelListingsPage() {
+function ListingsTab() {
   const { query, get, update, open } = useQueryState();
   const { can } = useSession();
   const { data, isLoading, isFetching, error, refetch } = useAdminPage<ListingsIndex>("/admin/channels/listings", query);
@@ -153,26 +154,23 @@ export default function ChannelListingsPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        title="Pemetaan SKU"
-        summary="Pasangkan produk/varian di toko ke SKU internal. Hanya listing yang terpasang yang dikirim stoknya."
-        actions={
-          <Can ability="channels.map">
-            <Button
-              variant="secondary"
-              loading={autoMatch.isPending}
-              onClick={() => autoMatch.mutate({ method: "POST", path: "/admin/channels/listings/auto-match", body: get("account") ? { account: get("account") } : {} })}
-            >
-              <Icons.refresh /> Cocokkan otomatis lewat SKU
-            </Button>
-          </Can>
-        }
-      />
+      <Can ability="channels.map">
+        <div className="flex justify-end">
+          <Button
+            variant="secondary"
+            loading={autoMatch.isPending}
+            onClick={() => autoMatch.mutate({ method: "POST", path: "/admin/channels/listings/auto-match", body: get("account") ? { account: get("account") } : {} })}
+          >
+            <Icons.refresh /> Cocokkan otomatis lewat SKU
+          </Button>
+        </div>
+      </Can>
 
       <StatGrid className="lg:grid-cols-3">
         <StatCard label="Listing aktif" value={stats ? formatNumber(stats.total) : "…"} icon={<Icons.tag />} />
         <StatCard
-          label="Belum dipetakan"
+          label="SKU toko belum ada di Paketpas"
+          hint="Belum dipetakan ke SKU internal"
           value={stats ? formatNumber(stats.unmapped) : "…"}
           tone={stats?.unmapped ? "warning" : "neutral"}
           href={statHref("unmapped")}
@@ -241,6 +239,150 @@ export default function ChannelListingsPage() {
           <EmptyState title="Listing tidak ada di halaman ini" description="Tutup panel lalu pilih listing dari daftar." />
         )}
       </Sheet>
+    </div>
+  );
+}
+
+interface MissingAccount {
+  id: number;
+  name: string;
+  channel?: string;
+}
+
+interface MissingRow {
+  id: number;
+  sku: string;
+  name: string;
+  type?: string;
+  stock?: number | null;
+  option1?: string | null;
+  option2?: string | null;
+  missing_accounts: MissingAccount[];
+}
+
+interface MissingIndex {
+  products: Paginated<MissingRow>;
+  accounts: ChannelAccountRow[];
+  checked_accounts: number;
+  unread_accounts: MissingAccount[];
+  stats: { active_products: number; missing: number };
+}
+
+/** SKU aktif di Paketpas yang belum punya listing di satu atau lebih toko. */
+function MissingTab() {
+  const { query, get, update } = useQueryState();
+  const { data, isLoading, isFetching, error, refetch } = useAdminPage<MissingIndex>("/admin/channels/listings/missing", query);
+  const rows = data?.products.data ?? [];
+  const stats = data?.stats;
+  const filtered = ["search", "account"].some((key) => get(key));
+
+  const columns: Column<MissingRow>[] = [
+    {
+      key: "sku",
+      header: "SKU Paketpas",
+      primary: true,
+      cell: (p) => (
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-1">
+            <Sku value={p.sku} />
+            {p.type === "bundle" ? <Badge tone="purple">Paket</Badge> : null}
+          </div>
+          <p className="mt-0.5 truncate text-xs text-stone-500">
+            {p.name}
+            {[p.option1, p.option2].filter(Boolean).length ? ` · ${[p.option1, p.option2].filter(Boolean).join(" / ")}` : null}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: "missing",
+      header: "Belum ada di toko",
+      cell: (p) => (
+        <div className="flex flex-wrap gap-1">
+          {p.missing_accounts.map((a) => (
+            <span key={a.id} className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs text-amber-900">
+              <MarketplaceMark channel={a.channel} /> {a.name}
+            </span>
+          ))}
+        </div>
+      ),
+    },
+    { key: "stock", header: "Stok", align: "right", cell: (p) => <span className="tabular">{p.type === "bundle" ? "—" : formatNumber(p.stock ?? 0)}</span> },
+  ];
+
+  return (
+    <div className="space-y-5">
+      {data && data.checked_accounts === 0 ? (
+        <Alert tone="warning" title="Belum ada katalog toko yang terbaca">
+          Tarik katalog toko dulu (menu Toko Marketplace). Tanpa katalog, Paketpas tidak bisa tahu SKU mana yang belum ada di toko.
+        </Alert>
+      ) : null}
+      {data && data.unread_accounts.length > 0 && data.checked_accounts > 0 ? (
+        <Alert tone="info" title="Sebagian toko belum dicek">
+          Katalog {data.unread_accounts.map((a) => a.name).join(", ")} belum pernah ditarik, jadi toko itu belum ikut dibandingkan.
+        </Alert>
+      ) : null}
+
+      <StatGrid className="lg:grid-cols-2">
+        <StatCard label="SKU aktif di Paketpas" value={stats ? formatNumber(stats.active_products) : "…"} icon={<Icons.tag />} />
+        <StatCard
+          label="SKU Paketpas belum ada di toko"
+          hint={get("account") ? "Di toko yang dipilih" : "Di minimal satu toko"}
+          value={stats ? formatNumber(stats.missing) : "…"}
+          tone={stats?.missing ? "warning" : "neutral"}
+          icon={<Icons.warning />}
+        />
+      </StatGrid>
+
+      <Card className="overflow-hidden">
+        <div className="space-y-3 border-b border-line p-3 sm:p-4">
+          <Toolbar>
+            <SearchInput value={get("search")} onChange={(search) => update({ search })} placeholder="Cari SKU, nama, atau barcode" className="min-w-0 flex-1" />
+            <AccountSelect accounts={data?.accounts ?? []} value={get("account")} onChange={(account) => update({ account })} />
+            {filtered ? (
+              <Button variant="ghost" onClick={() => update({ search: null, account: null })}>
+                <Icons.close /> Reset
+              </Button>
+            ) : null}
+          </Toolbar>
+        </div>
+
+        {error ? (
+          <ErrorState error={error} onRetry={() => refetch()} />
+        ) : (
+          <DataTable
+            rows={rows}
+            columns={columns}
+            rowKey={(p) => p.id}
+            loading={isLoading || (isFetching && !data)}
+            caption="SKU Paketpas yang belum ada di toko"
+            empty={<EmptyState icon={Icons.tag} title="Semua SKU sudah ada di toko" description="Setiap SKU aktif sudah punya listing yang terpasang di toko yang dicek." />}
+          />
+        )}
+        <Pagination meta={data?.products.meta} onPageChange={(page) => update({ page }, { resetPage: false })} label="SKU" />
+      </Card>
+    </div>
+  );
+}
+
+export default function ChannelListingsPage() {
+  const { get, update } = useQueryState();
+  const tab = get("tab") === "belum-di-toko" ? "belum-di-toko" : "toko";
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title="Pemetaan SKU"
+        summary="Cocokkan SKU di toko dengan SKU Paketpas, dua arah: SKU toko yang belum ada di Paketpas, dan SKU Paketpas yang belum ada di toko."
+      />
+      <Tabs
+        value={tab}
+        onValueChange={(value) => update({ tab: value === "toko" ? null : value, status: null, search: null, buka: null })}
+        tabs={[
+          { value: "toko", label: "SKU toko → Paketpas", content: tab === "toko" ? <ListingsTab /> : null },
+          { value: "belum-di-toko", label: "SKU Paketpas → toko", content: tab === "belum-di-toko" ? <MissingTab /> : null },
+        ]}
+      />
     </div>
   );
 }

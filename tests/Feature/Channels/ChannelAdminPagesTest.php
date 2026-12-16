@@ -254,6 +254,45 @@ class ChannelAdminPagesTest extends TestCase
             ->assertSessionHasErrors('account');
     }
 
+    public function test_the_missing_page_lists_active_skus_without_a_live_listing_per_store(): void
+    {
+        $this->as(1, function () {
+            $shopC = $this->account('SHOP-C', ['name' => 'Toko Charlie']);
+            $this->account('SHOP-D', ['name' => 'Toko Delta']); // katalog belum pernah ditarik
+
+            $both = $this->product('ADA-DUA-TOKO');
+            $onlyA = $this->product('ADA-DI-ALFA');
+            $gone = $this->product('HILANG-DI-ALFA');
+            $this->product('BELUM-DI-TOKO');
+            $this->product('NONAKTIF', 0, ['is_active' => false]);
+
+            $this->listing($this->shopA, 'P-1', $both);
+            $this->listing($shopC, 'P-1', $both);
+            $this->listing($this->shopA, 'P-2', $onlyA);
+            $this->listing($this->shopA, 'P-3', $gone)->forceFill(['removed_at' => now()])->save();
+            $this->listing($shopC, 'P-9'); // listing belum dipetakan: tetap menandai katalog sudah ditarik
+        });
+        $this->as($this->tenantB, fn () => $this->product('SKU-MILIK-B'));
+
+        $page = $this->actingAs($this->adminA)->get(route('admin.channels.listings.missing'))->assertOk();
+        $page->assertSee('BELUM-DI-TOKO')->assertSee('ADA-DI-ALFA')->assertSee('HILANG-DI-ALFA')->assertSee('Toko Delta')
+            ->assertDontSee('ADA-DUA-TOKO')->assertDontSee('NONAKTIF')->assertDontSee('SKU-MILIK-B');
+
+        $data = $page->viewData('products')->getCollection()->keyBy('sku');
+        $this->assertSame(['Toko Charlie'], array_column($data['ADA-DI-ALFA']->missing_accounts, 'name'));
+        $this->assertSame(['Toko Alfa', 'Toko Charlie'], array_column($data['BELUM-DI-TOKO']->missing_accounts, 'name'));
+        $this->assertSame(3, $page->viewData('stats')['missing']);
+        $this->assertSame(2, $page->viewData('checked_accounts'));
+
+        // Disaring per toko: hanya SKU yang tidak ada di toko itu.
+        $this->actingAs($this->adminA)->get(route('admin.channels.listings.missing', ['account' => $this->shopA->id]))
+            ->assertOk()->assertSee('BELUM-DI-TOKO')->assertSee('HILANG-DI-ALFA')->assertDontSee('ADA-DI-ALFA');
+
+        $this->actingAs($this->adminA)->get(route('admin.channels.listings.missing', ['account' => $this->shopB->id]))
+            ->assertSessionHasErrors('account');
+        $this->actingAs($this->staffA)->get(route('admin.channels.listings.missing'))->assertForbidden();
+    }
+
     public function test_the_sync_log_shows_only_own_runs_and_failed_pushes(): void
     {
         $this->as(1, fn () => ChannelSyncRun::create([
