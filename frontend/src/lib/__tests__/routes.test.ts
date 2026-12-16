@@ -1,4 +1,4 @@
-import { adminToApp, appToAdmin, bladeUrl, isDownload, linkHref } from "../routes";
+import { adminToApp, appToAdmin, isDownload, linkHref } from "../routes";
 
 describe("pemetaan alamat /admin ↔ /app", () => {
   it.each([
@@ -43,8 +43,4 @@ describe("pemetaan alamat /admin ↔ /app", () => {
     expect(linkHref("/admin/products/export")).toBe("/admin/products/export");
   });
 
-  it("bladeUrl membuka halaman lama yang sama", () => {
-    expect(bladeUrl("/app/products/detail", "?id=5")).toBe("/admin/products/5");
-    expect(bladeUrl("/app/orders", "status=baru")).toBe("/admin/orders?status=baru");
-  });
 });

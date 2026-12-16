@@ -7,7 +7,7 @@ import ProductLabelsPage from "../labels/page";
 import ProductGroupEditPage from "../variants/detail/edit/page";
 import ProductGroupShowPage from "../variants/detail/page";
 import { currentLocation } from "@/test/navigation";
-import { json, makeSession, mockApi, renderPage } from "@/test/render";
+import { chooseOption, json, makeSession, mockApi, renderPage } from "@/test/render";
 
 const catalog = [
   { id: 1, sku: "KAOS-H", name: "Kaos Hitam", unit: "pcs", stock: 10 },
@@ -234,7 +234,7 @@ describe("Produk bervarian", () => {
     await screen.findAllByText("Merah / L");
 
     const form = within(screen.getByRole("button", { name: /Jadikan Varian/ }).closest("form") as HTMLFormElement);
-    await user.selectOptions(form.getByLabelText(/^Barang/), "2");
+    await chooseOption(user, form.getByLabelText(/^Barang/), "TOPI — Topi");
     await user.type(form.getByLabelText(/^Warna/), "Merah");
     await user.type(form.getByLabelText(/^Ukuran/), "L");
     await user.click(form.getByRole("button", { name: /Jadikan Varian/ }));

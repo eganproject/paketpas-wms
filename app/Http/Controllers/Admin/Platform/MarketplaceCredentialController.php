@@ -30,16 +30,31 @@ class MarketplaceCredentialController extends Controller implements HasMiddlewar
 
     public function index(MarketplaceCredentials $credentials): View
     {
+        $updated = PlatformSettingChange::query()
+            ->with('user:id,name,email')
+            ->whereIn('id', PlatformSettingChange::query()->selectRaw('MAX(id)')->groupBy('key'))
+            ->get()
+            ->keyBy('key');
+
+        // Daftar (bukan peta berkunci nama setelan): kunci seperti
+        // "tiktok_shop.app_secret" akan dibuang penyaring rahasia JSON.
         $fields = [];
 
         foreach (MarketplaceCredentials::FIELDS as $key => $field) {
             $source = $credentials->source($key);
-            $fields[$field['channel']][$key] = $field + [
-                'name' => self::inputName($key),
+            $change = $source === MarketplaceCredentials::SOURCE_DATABASE ? $updated->get($key) : null;
+            $fields[$field['channel']][] = [
+                'key' => $key,
+                'label' => $field['label'],
+                'input' => self::inputName($key),
+                'masked' => $field['secret'],
+                'required' => $field['required'],
                 'source' => $source,
                 // Nilai bukan rahasia boleh tampil; rahasia tidak pernah.
                 'value' => $field['secret'] ? null : ($source === MarketplaceCredentials::SOURCE_DATABASE ? $credentials->string($key) : ''),
                 'env_value' => $field['secret'] ? null : (string) config($key),
+                'changed_at' => $change?->created_at?->toIso8601String(),
+                'changed_by' => $change ? ($change->user?->name ?? 'sistem') : null,
             ];
         }
 
@@ -47,20 +62,22 @@ class MarketplaceCredentialController extends Controller implements HasMiddlewar
             ->with('user:id,name,email')
             ->latest('id')
             ->limit(15)
-            ->get();
-
-        $updated = PlatformSettingChange::query()
-            ->with('user:id,name,email')
-            ->whereIn('id', PlatformSettingChange::query()->selectRaw('MAX(id)')->groupBy('key'))
             ->get()
-            ->keyBy('key');
+            ->map(fn (PlatformSettingChange $change) => [
+                'id' => $change->id,
+                'label' => MarketplaceCredentials::FIELDS[$change->key]['label'] ?? $change->key,
+                'channel' => str_starts_with($change->key, 'shopee.') ? 'Shopee' : 'TikTok Shop',
+                'cleared' => $change->action === 'cleared',
+                'by' => $change->user?->name ?? 'sistem',
+                'at' => $change->created_at?->toIso8601String(),
+            ]);
 
         return view('admin.platform.marketplace-credentials.index', [
             'fields' => $fields,
-            'updated' => $updated,
             'changes' => $changes,
             'missing' => ['shopee' => $credentials->missing('shopee'), 'tiktok_shop' => $credentials->missing('tiktok_shop')],
-            'urls' => self::registrationUrls($credentials),
+            'urls' => collect(self::registrationUrls($credentials))
+                ->map(fn (array $urls) => collect($urls)->map(fn (string $url, string $label) => ['label' => $label, 'url' => $url])->values()),
         ]);
     }
 

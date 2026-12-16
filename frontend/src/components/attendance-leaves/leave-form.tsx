@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/ui/feedback";
 import { Field } from "@/components/ui/field";
-import { Checkbox, Input, Select, Textarea } from "@/components/ui/input";
+import { Checkbox, Input, Select, Textarea, DateInput } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { useAdminPage } from "@/hooks/use-admin-page";
@@ -126,8 +126,7 @@ function LeaveForm({ data }: { data: LeaveFormData }) {
             </fieldset>
 
             <Field label="Dari tanggal" error={form.error("start_date")} required>
-              <Input
-                type="date"
+              <DateInput
                 value={v.start_date}
                 onChange={(e) => {
                   const start = e.target.value;
@@ -137,8 +136,7 @@ function LeaveForm({ data }: { data: LeaveFormData }) {
               />
             </Field>
             <Field label="Sampai tanggal" error={form.error("end_date")} required>
-              <Input
-                type="date"
+              <DateInput
                 value={v.is_half_day ? v.start_date : v.end_date}
                 min={v.start_date}
                 disabled={v.is_half_day}

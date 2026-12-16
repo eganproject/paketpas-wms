@@ -253,15 +253,26 @@ class MarketplaceCredentialsTest extends TestCase
             ->assertOk();
 
         $this->actingAs($this->superAdmin)->withSession(['channel_error' => 'Pesan uji galat'])
-            ->get(route('admin.channels.index'));
+            ->get(route('admin.channels.index'))
+            ->assertViewHas('connectError', 'Pesan uji galat');
+
+        // Kembali dari situs marketplace ke alamat lama: halaman pengalih
+        // menyimpan pesannya sampai halaman Next.js mengambil data.
+        $this->actingAs($this->superAdmin)->get(route('admin.channels.shopee.connect'));
+        $this->withHeaders([])->get(route('admin.channels.index'))->assertOk();
+        $this->withHeader('X-Paketpas-Client', 'next')->get(route('admin.channels.index'))
+            ->assertJsonPath('data.connectError', RedirectsConnectErrors::credentialsMissingMessage('Shopee'));
+        $this->withHeader('X-Paketpas-Client', 'next')->get(route('admin.channels.index'))
+            ->assertJsonPath('data.connectError', null);
+        $this->flushHeaders();
 
         // Admin platform: diarahkan ke halaman kunci.
         $this->actingAs($this->platform)->get(route('admin.channels.shopee.connect'))
             ->assertRedirect(route('admin.platform.marketplace-credentials.index'))
             ->assertSessionHas('error');
         $this->actingAs($this->platform)->get(route('admin.channels.index'))
-            ->assertSee('Partner ID, Partner Key')
-            ->assertSee(route('admin.platform.marketplace-credentials.index'));
+            ->assertViewHas('missingCredentials', fn (array $missing) => in_array('Partner ID', $missing['shopee'], true)
+                && in_array('Partner Key', $missing['shopee'], true));
 
         // Setelah kunci diisi, tombol langsung menuju Shopee (klien lain juga).
         $this->saveShopee($this->platform);

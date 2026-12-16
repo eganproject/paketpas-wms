@@ -6,7 +6,7 @@ import { Can, useSession } from "@/components/session";
 import { Icons } from "@/components/icons";
 import { DateRangeFilter } from "@/components/orders/date-range-filter";
 import { MarketplaceMark } from "@/components/orders/marketplace-mark";
-import { OrderCancelControl, OrderDeadlineControl, ORDER_FILTER_KEYS } from "@/components/orders/order-controls";
+import { OrderCancelControl, OrderDeadlineControl, ORDER_FILTER_KEYS, ShipDaysControl } from "@/components/orders/order-controls";
 import { OrderDetail } from "@/components/orders/order-detail";
 import { PillFilter } from "@/components/orders/pill-filter";
 import { ToggleChip } from "@/components/orders/toggle-chip";
@@ -46,6 +46,7 @@ interface OrdersIndex {
   stores: string[];
   couriers: string[];
   searchTerms: number;
+  normalShipDays?: number;
 }
 
 const SEARCH_FIELDS = [
@@ -57,9 +58,9 @@ const SEARCH_FIELDS = [
 ];
 
 const SORTS = [
-  { value: "", label: "Terbaru diunggah" },
+  { value: "", label: "Terbaru masuk" },
   { value: "deadline", label: "Batas kirim terdekat" },
-  { value: "oldest", label: "Terlama diunggah" },
+  { value: "oldest", label: "Terlama masuk" },
   { value: "order_date_desc", label: "Tanggal pesanan terbaru" },
   { value: "order_date_asc", label: "Tanggal pesanan terlama" },
 ];
@@ -115,9 +116,14 @@ export default function OrdersPage() {
     <div className="space-y-5">
       <PageHeader
         title="Pesanan"
-        summary="Semua resi hasil import dan posisinya di gudang: belum QC, sudah QC (menunggu serah terima), dikirim, atau dibatalkan."
+        summary="Pesanan dari toko yang terhubung dan posisinya di gudang: belum QC, sudah QC (menunggu serah terima), dikirim, atau dibatalkan."
         actions={
           <>
+            {data?.normalShipDays !== undefined ? (
+              <Can ability="products.update">
+                <ShipDaysControl days={data.normalShipDays} />
+              </Can>
+            ) : null}
             <Button asChild variant="secondary">
               <a href={buildUrl("/admin/orders/export", query)} download title="Unduh pesanan dan isi barangnya sesuai tab dan saringan yang aktif">
                 <Icons.download /> Unduh Excel
@@ -175,7 +181,7 @@ export default function OrdersPage() {
           </ToggleChip>
         </div>
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Pengiriman">
-          <span className="mr-1 text-[11px] font-medium uppercase tracking-wide text-stone-500" title="Kesiapan stok dan batas kirim resi yang belum dikirim. Tanpa tanggal unggah yang dipilih sendiri, dihitung atas seluruh resi.">
+          <span className="mr-1 text-[11px] font-medium uppercase tracking-wide text-stone-500" title="Kesiapan stok dan batas kirim resi yang belum dikirim. Tanpa tanggal yang dipilih sendiri, dihitung atas seluruh resi.">
             Pengiriman
           </span>
           {PLAN.map((plan) => {
@@ -309,9 +315,9 @@ export default function OrdersPage() {
 
           <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
             <div className="min-w-0">
-              <DateRangeFilter label="Tanggal unggah berkas" />
+              <DateRangeFilter label="Tanggal pesanan masuk" />
               {data && !data.explicitDate && (get("ready") || get("deadline")) ? (
-                <p className="mt-1 text-[11px] text-stone-500">Penanda pengiriman aktif: mencari di semua tanggal unggah.</p>
+                <p className="mt-1 text-[11px] text-stone-500">Penanda pengiriman aktif: mencari di semua tanggal.</p>
               ) : null}
             </div>
             <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
@@ -441,7 +447,7 @@ function OrderListItem({
             </span>
           ) : null}
           <span title="Waktu resi diimport">
-            Diunggah <span className="text-stone-700">{dmyHm(order.created_at)}</span>
+            Masuk <span className="text-stone-700">{dmyHm(order.created_at)}</span>
           </span>
         </span>
       </div>

@@ -46,6 +46,7 @@ describe("halaman Persetujuan", () => {
     const user = userEvent.setup();
     renderPage(<ApprovalsPage />, { url: "/approvals?type=inbound" });
     await user.click(await screen.findByRole("button", { name: "Setujui IN-0001" }));
+    await user.click(await screen.findByRole("button", { name: "Ya, setujui" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ filter: "inbound" });
     expect(calls.find((c) => c.path === "/admin/approvals")?.search.get("type")).toBe("inbound");

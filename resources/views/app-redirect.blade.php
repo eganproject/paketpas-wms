@@ -1,4 +1,5 @@
 {{-- Halaman admin kini di tampilan Next.js (/app). Lihat App\View\PageViewFinder. --}}
+@php(\App\Http\Middleware\NextFrontendResponses::carryFlashToApp(request()))
 @php($target = \App\Http\Controllers\Frontend\AppShellController::appUrlFor(request()->path(), request()->query()))
 <!DOCTYPE html>
 <html lang="id">

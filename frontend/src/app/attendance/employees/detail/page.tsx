@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { EmptyState, ErrorState } from "@/components/ui/feedback";
-import { Input } from "@/components/ui/input";
+import { MonthInput } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat";
 import { useAdminPage } from "@/hooks/use-admin-page";
@@ -139,7 +139,7 @@ export default function AttendanceEmployeePage() {
         summary={subtitle}
         actions={
           <>
-            <Input type="month" aria-label="Bulan" value={month} onChange={(e) => update({ month: e.target.value || null, date: null })} className="w-44" />
+            <MonthInput aria-label="Bulan" value={month} onChange={(e) => update({ month: e.target.value || null, date: null })} className="w-44" />
             <Can ability="employees.update">
               <Button asChild variant="secondary">
                 <Link href={`/employees/detail/edit?id=${id}`}>

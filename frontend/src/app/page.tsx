@@ -198,7 +198,7 @@ export default function DashboardPage() {
 
       {data?.trend?.length ? (
         <Card>
-          <CardHeader title="Aktivitas 14 hari terakhir" description="Unit masuk, unit terkirim, dan resi yang diunggah per hari." />
+          <CardHeader title="Aktivitas 14 hari terakhir" description="Unit masuk, unit terkirim, dan pesanan masuk per hari." />
           <CardBody>
             <ActivityTrend data={data.trend} />
           </CardBody>
@@ -277,7 +277,7 @@ export default function DashboardPage() {
         </Card>
 
         <Card>
-          <CardHeader title="Pesanan" description={`Resi yang diunggah ${period}, posisinya di alur gudang`} />
+          <CardHeader title="Pesanan" description={`Pesanan masuk ${period}, posisinya di alur gudang`} />
           <CardBody className="space-y-4">
             {STAGES.map((stage) => (
               <StageBar key={stage.key} label={stage.label} icon={stage.icon} value={data?.waybills[stage.key] ?? 0} max={waybillTotal} tone={stage.tone} bar={stage.bar} hint={stage.hint} />
@@ -299,7 +299,7 @@ export default function DashboardPage() {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
-          <CardHeader title="Pesanan per Ekspedisi" description={`Resi yang diunggah ${period}`} />
+          <CardHeader title="Pesanan per Ekspedisi" description={`Pesanan masuk ${period}`} />
           <CardBody className="space-y-4">
             {data && data.couriers.length === 0 ? (
               <EmptyState icon={Icons.clipboard} title="Belum ada data resi" description="Import berkas TikTok Shop atau Shopee untuk melihat sebaran ekspedisi." />

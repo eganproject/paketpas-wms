@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/ui/feedback";
 import { Field } from "@/components/ui/field";
-import { Checkbox, Input, Select } from "@/components/ui/input";
+import { Checkbox, Input, Select, DateInput } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { useAdminPage } from "@/hooks/use-admin-page";
@@ -234,7 +234,7 @@ function EmployeeForm({ data }: { data: EmployeeFormData }) {
               />
             </Field>
             <Field label="Tanggal mulai kerja" error={form.error("joined_at")} hint="Hari sebelum tanggal ini tidak dihitung tidak hadir.">
-              <Input type="date" value={v.joined_at} onChange={(e) => form.set("joined_at", e.target.value)} />
+              <DateInput value={v.joined_at} onChange={(e) => form.set("joined_at", e.target.value)} />
             </Field>
           </CardBody>
         </Card>

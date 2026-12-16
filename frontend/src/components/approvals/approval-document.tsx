@@ -8,6 +8,7 @@ import { Sku } from "@/components/domain/product";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { useConfirm } from "@/components/ui/confirm";
 import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/input";
 import { useAdminAction } from "@/hooks/use-admin-action";
@@ -71,6 +72,7 @@ function Decision({ group, document, filter }: { group: ApprovalGroupConfig; doc
   const [error, setError] = useState<string | undefined>();
   const approve = useAdminAction({ followRedirect: false });
   const reject = useAdminAction({ followRedirect: false });
+  const confirm = useConfirm();
   const base = `/admin/approvals/${group.key}/${document.id}`;
   const extra = filter ? { filter } : {};
 
@@ -107,7 +109,10 @@ function Decision({ group, document, filter }: { group: ApprovalGroupConfig; doc
         variant="primary"
         className="w-full"
         loading={approve.isPending}
-        onClick={() => approve.mutate({ method: "POST", path: `${base}/approve`, body: extra })}
+        onClick={async () => {
+          const ok = await confirm({ title: `Setujui ${document.code}?`, description: "Saldo stok langsung berubah sesuai dokumen ini.", confirmLabel: "Ya, setujui" });
+          if (ok) approve.mutate({ method: "POST", path: `${base}/approve`, body: extra });
+        }}
         aria-label={`Setujui ${document.code}`}
       >
         <Icons.check /> Setujui

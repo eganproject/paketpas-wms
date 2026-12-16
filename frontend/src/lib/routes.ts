@@ -100,7 +100,3 @@ export function linkHref(adminPathOrApp: string): string {
   return app.startsWith(`${APP_BASE}/`) || app.startsWith(`${APP_BASE}?`) ? app.slice(APP_BASE.length) || "/" : app;
 }
 
-/** Alamat Blade untuk halaman yang sedang dibuka (tombol "Buka tampilan lama"). */
-export function bladeUrl(appPathWithBase: string, search: string): string {
-  return appToAdmin(`${appPathWithBase}${search ? `?${search.replace(/^\?/, "")}` : ""}`);
-}

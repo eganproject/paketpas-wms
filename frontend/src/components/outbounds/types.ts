@@ -51,6 +51,10 @@ export interface OutboundRow extends ApprovalDocument {
   items_sum_scanned_quantity?: number | null;
   is_marketplace: boolean;
   is_resi_verified: boolean;
+  /** Dikemas lewat QC Kemas (pesanan marketplace, atau Penjualan Manual yang sudah discan di sana). */
+  uses_packing_flow?: boolean;
+  /** Yang tertulis di label: nomor resi, atau nomor dokumen Penjualan Manual. */
+  packing_code?: string;
   was_reversed: boolean;
   document_label: string;
   marketplace: string | null;

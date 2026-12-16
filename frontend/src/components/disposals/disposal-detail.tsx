@@ -14,7 +14,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { useConfirm } from "@/components/ui/confirm";
 import { ErrorState, PageSkeleton } from "@/components/ui/feedback";
 import { Field } from "@/components/ui/field";
-import { Checkbox, Input, Textarea } from "@/components/ui/input";
+import { Checkbox, Input, Textarea, DateInput } from "@/components/ui/input";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { useAdminPage } from "@/hooks/use-admin-page";
 import { useForm } from "@/hooks/use-form";
@@ -187,7 +187,7 @@ function SupplierReturn({ doc, overdue }: { doc: Disposal; overdue: boolean }) {
           }}
         >
           <Field label="Tanggal kirim" error={ship.error("shipped_at")} required>
-            <Input type="date" value={ship.values.shipped_at} onChange={(e) => ship.set("shipped_at", e.target.value)} />
+            <DateInput value={ship.values.shipped_at} onChange={(e) => ship.set("shipped_at", e.target.value)} />
           </Field>
           <Field label="Ekspedisi (opsional)" error={ship.error("courier")}>
             <Input value={ship.values.courier} placeholder="Misal: JNE, kurir sendiri" onChange={(e) => ship.set("courier", e.target.value)} />
@@ -333,7 +333,7 @@ function SupplierReturn({ doc, overdue }: { doc: Disposal; overdue: boolean }) {
             {replace.error("replacements") ? <p className="mb-2 text-xs font-medium text-red-600">{replace.error("replacements")}</p> : null}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-4 sm:items-end">
               <Field label="Tanggal diterima" error={replace.error("date")} required>
-                <Input type="date" value={replace.values.date} onChange={(e) => replace.set("date", e.target.value)} />
+                <DateInput value={replace.values.date} onChange={(e) => replace.set("date", e.target.value)} />
               </Field>
               <Field label="Catatan (opsional)" error={replace.error("note")} className="sm:col-span-2">
                 <Input value={replace.values.note} placeholder="Misal: nomor surat jalan pemasok" onChange={(e) => replace.set("note", e.target.value)} />

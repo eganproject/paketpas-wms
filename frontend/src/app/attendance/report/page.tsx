@@ -9,7 +9,7 @@ import { Card } from "@/components/ui/card";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { EmptyState, ErrorState } from "@/components/ui/feedback";
 import { SearchInput, Toolbar } from "@/components/ui/filters";
-import { Input } from "@/components/ui/input";
+import { MonthInput } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
 import { useAdminPage } from "@/hooks/use-admin-page";
@@ -126,7 +126,7 @@ export default function AttendanceReportPage() {
       <Card className="overflow-hidden">
         <div className="border-b border-line p-3 sm:p-4">
           <Toolbar>
-            <Input type="month" aria-label="Bulan" value={month} onChange={(e) => update({ month: e.target.value || null })} className="sm:w-44" />
+            <MonthInput aria-label="Bulan" value={month} onChange={(e) => update({ month: e.target.value || null })} className="sm:w-44" />
             <SearchInput value={get("search")} onChange={(search) => update({ search })} placeholder="Cari nama, kode, atau jabatan..." className="min-w-0 flex-1" />
           </Toolbar>
         </div>

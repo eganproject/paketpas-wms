@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/feedback";
 import { Field } from "@/components/ui/field";
-import { Input, Select, Textarea } from "@/components/ui/input";
+import { Select, Textarea, DateInput } from "@/components/ui/input";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { useForm } from "@/hooks/use-form";
 import { formatNumber, todayIso } from "@/lib/format";
@@ -359,7 +359,7 @@ export function DisposalForm({ data }: { data: DisposalFormData }) {
             />
             <CardBody className="space-y-4">
               <Field label="Tanggal" error={form.error("date")} required>
-                <Input type="date" value={form.values.date} onChange={(e) => form.set("date", e.target.value)} />
+                <DateInput value={form.values.date} onChange={(e) => form.set("date", e.target.value)} />
               </Field>
               <fieldset className="space-y-2">
                 <legend className="sr-only">Tindakan</legend>

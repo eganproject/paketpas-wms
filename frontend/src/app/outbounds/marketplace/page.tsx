@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { ErrorState, PageSkeleton } from "@/components/ui/feedback";
 import { PageHeader } from "@/components/ui/page-header";
 import { useAdminPage } from "@/hooks/use-admin-page";
+import { useQueryState } from "@/hooks/use-query-state";
 import { request } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -21,6 +22,10 @@ import { cn } from "@/lib/utils";
 interface StationData {
   pending: OutboundRow[];
   handoverCount: number;
+  /** Dibuka dari dokumen yang resinya sudah discan: langsung dilanjutkan. */
+  resume?: string | null;
+  /** Dibuka dari dokumen yang resinya belum discan: operator harus scan label ini. */
+  expected?: string | null;
 }
 
 interface PackageItem {
@@ -58,9 +63,11 @@ const STEPS: Array<[number, string]> = [
   [3, "Selesai"],
 ];
 
-/** QC Kemas pesanan marketplace (admin/outbounds/marketplace.blade.php). */
+/** QC Kemas: pesanan marketplace dan Penjualan Manual. */
 export default function MarketplaceStationPage() {
-  const { data, error, refetch } = useAdminPage<StationData>("/admin/outbounds/marketplace");
+  const { get } = useQueryState();
+  const opened = get("outbound");
+  const { data, error, refetch } = useAdminPage<StationData>("/admin/outbounds/marketplace", opened ? { outbound: opened } : undefined);
   if (error) return <ErrorState error={error} onRetry={() => refetch()} />;
   if (!data) return <PageSkeleton />;
   return <Station data={data} />;
@@ -131,7 +138,7 @@ function Station({ data }: { data: StationData }) {
       changeStage("done");
       if (current) {
         setCompleted((entries) => [
-          { id: Date.now(), code: current.outbound.code, tracking_number: current.outbound.tracking_number, units: finished.total, at: timestamp() },
+          { id: Date.now(), code: current.outbound.code, tracking_number: current.outbound.tracking_number ?? current.outbound.code, units: finished.total, at: timestamp() },
           ...entries,
         ]);
       }
@@ -221,6 +228,14 @@ function Station({ data }: { data: StationData }) {
     void process(entry);
   };
 
+  // Dibuka dari dokumen yang sudah discan sebagian: lanjutkan resinya.
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (resumed.current || !data.resume) return;
+    resumed.current = true;
+    void process({ code: data.resume, quantity: 1 });
+  }, [data.resume, process]);
+
   const fillLine = (line: Line) => {
     const remaining = line.quantity - line.scanned;
     if (busyRef.current || remaining < 1) return;
@@ -243,7 +258,7 @@ function Station({ data }: { data: StationData }) {
   const sessionUnits = completed.reduce((sum, entry) => sum + entry.units, 0);
   const title = { resi: "Scan resi pesanan", item: "Scan barcode barang", done: "Paket lengkap" }[stage];
   const hint = {
-    resi: "Arahkan scanner ke label resi pada paket. Isi pesanan diambil dari data import TikTok.",
+    resi: "Arahkan scanner ke label resi pada paket, atau nomor dokumen Penjualan Manual. Isi pesanan muncul otomatis.",
     item: `Sisa ${remaining} unit lagi. Paket ditutup sendiri saat unit terakhir discan.`,
     done: autoContinue ? "Masuk antrean serah terima. Bersiap untuk resi berikutnya…" : "Masuk antrean serah terima. Tekan Lanjut untuk paket berikutnya.",
   }[stage];
@@ -296,6 +311,12 @@ function Station({ data }: { data: StationData }) {
           </>
         }
       />
+
+      {data.expected && stage === "resi" ? (
+        <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
+          Melanjutkan <span className="font-mono font-semibold">{data.expected}</span>. Scan label resinya (atau nomor dokumennya) untuk membuka barang yang harus dikemas.
+        </div>
+      ) : null}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="lg:col-span-5">
@@ -415,7 +436,7 @@ function Station({ data }: { data: StationData }) {
                     <Icons.truck className="size-4" aria-hidden="true" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-mono text-xs font-semibold text-ink">{pkg.outbound.tracking_number}</p>
+                    <p className="truncate font-mono text-xs font-semibold text-ink">{pkg.outbound.tracking_number ?? pkg.outbound.code}</p>
                     <p className="truncate text-[11px] text-stone-400">
                       {[pkg.outbound.marketplace, pkg.outbound.recipient, pkg.outbound.order_number].filter(Boolean).join(" · ")}
                     </p>
@@ -488,7 +509,7 @@ function Station({ data }: { data: StationData }) {
                 <div className="flex h-full flex-col items-center justify-center px-6 py-16 text-center">
                   <Icons.package className="size-10 text-stone-300" strokeWidth={1.25} aria-hidden="true" />
                   <p className="mt-3 text-sm font-medium text-ink">Belum ada paket aktif</p>
-                  <p className="mt-1 max-w-xs text-xs leading-relaxed text-stone-500">Scan resi pada panel di samping. Daftar barangnya diambil otomatis dari data import.</p>
+                  <p className="mt-1 max-w-xs text-xs leading-relaxed text-stone-500">Scan resi pesanan Shopee/TikTok, atau nomor dokumen Penjualan Manual. Daftar barangnya muncul otomatis.</p>
                 </div>
               ) : (
                 <ul className="divide-y divide-line">
@@ -628,7 +649,7 @@ function Station({ data }: { data: StationData }) {
               <li key={draft.id}>
                 <Link href={`/outbounds/detail/scan?id=${draft.id}`} className="flex items-center gap-3 px-4 py-2.5 transition hover:bg-stone-50">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-mono text-xs font-semibold text-ink">{draft.tracking_number}</p>
+                    <p className="truncate font-mono text-xs font-semibold text-ink">{draft.packing_code ?? draft.tracking_number ?? draft.code}</p>
                     <p className="truncate text-[11px] text-stone-400">
                       {draft.code} · {draft.recipient}
                     </p>

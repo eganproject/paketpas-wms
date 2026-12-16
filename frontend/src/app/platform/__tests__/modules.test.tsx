@@ -2,7 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import PlatformTenantsPage from "../tenants/page";
 import PlatformPlansPage from "../plans/page";
-import { makeSession, mockApi, renderPage } from "@/test/render";
+import { chooseOption, makeSession, mockApi, renderPage } from "@/test/render";
 
 // Modul per paket: Absensi & Karyawan dibuka lewat paket langganan, dengan setelan manual per klien.
 const modules = [{ code: "attendance", label: "Absensi & Karyawan", description: "Kehadiran, izin/cuti, data karyawan.", enabled: true }];
@@ -56,9 +56,9 @@ describe("Modul per paket", () => {
     const u = userEvent.setup();
     renderPage(<PlatformTenantsPage />, { url: "/platform/tenants?buka=2" });
     const select = await screen.findByRole("combobox", { name: /Modul Absensi & Karyawan/ });
-    expect(select).toHaveValue("off");
+    expect(select).toHaveTextContent("Selalu mati");
     expect(screen.getAllByText("Tertutup").length).toBeGreaterThan(0);
-    await u.selectOptions(select, "on");
+    await chooseOption(u, select, "Selalu aktif");
     await u.click(screen.getByRole("button", { name: /Simpan/ }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({ name: "Klien Beta", modules: { attendance: "on" } });

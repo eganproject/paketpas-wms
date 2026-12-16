@@ -18,7 +18,7 @@ import { Card, DescriptionList } from "@/components/ui/card";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/feedback";
 import { FilterChips, SearchInput, Toolbar } from "@/components/ui/filters";
-import { Input, Select } from "@/components/ui/input";
+import { Select, DateInput } from "@/components/ui/input";
 import { PageHeader, Section } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
 import { Sheet } from "@/components/ui/sheet";
@@ -175,8 +175,7 @@ export default function AttendancePage() {
             chips={[{ value: "", label: "Semua status" }, ...Object.entries(data?.statusFilters ?? {}).map(([value, label]) => ({ value, label }))]}
           />
           <Toolbar>
-            <Input
-              type="date"
+            <DateInput
               aria-label="Tanggal"
               value={date}
               onChange={(e) => update({ date: e.target.value || null })}

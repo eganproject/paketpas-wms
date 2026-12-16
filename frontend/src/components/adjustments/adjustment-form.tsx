@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { useConfirm } from "@/components/ui/confirm";
 import { Field } from "@/components/ui/field";
-import { Input, Select, Textarea } from "@/components/ui/input";
+import { Input, Select, Textarea, DateInput } from "@/components/ui/input";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { useForm } from "@/hooks/use-form";
 import { todayIso } from "@/lib/format";
@@ -83,7 +83,7 @@ export function AdjustmentForm({ data }: { data: AdjustmentFormData }) {
               <Input value={data.code} disabled className="font-mono" />
             </Field>
             <Field label="Tanggal Hitung" hint="Tanggal stok dihitung fisik. Selisih dicatat pada tanggal ini." error={form.error("date")} required>
-              <Input type="date" value={form.values.date} onChange={(e) => form.set("date", e.target.value)} />
+              <DateInput value={form.values.date} onChange={(e) => form.set("date", e.target.value)} />
             </Field>
             <Field
               label="Saldo yang Dikoreksi"

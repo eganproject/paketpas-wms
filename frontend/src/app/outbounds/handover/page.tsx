@@ -140,7 +140,7 @@ function Station({ data, filters, onPage }: { data: HandoverData; filters: React
         {
           id: payload.outbound.id,
           code: payload.outbound.code,
-          tracking_number: payload.outbound.tracking_number,
+          tracking_number: payload.outbound.tracking_number ?? payload.outbound.code,
           marketplace: payload.outbound.marketplace,
           units: payload.outbound.units,
           shipped: payload.shipped,
@@ -370,7 +370,7 @@ function Station({ data, filters, onPage }: { data: HandoverData; filters: React
                               </Badge>
                             )}
                           </div>
-                          <p className="mt-1 truncate font-mono text-xs text-stone-500">{row.tracking_number}</p>
+                          <p className="mt-1 truncate font-mono text-xs text-stone-500">{row.packing_code ?? row.tracking_number}</p>
                           {cancelled ? <p className="text-xs font-medium text-rose-700">Kembalikan {units} unit ke rak, lalu hapus dokumen ini.</p> : null}
                           <p className="truncate text-xs text-stone-400">
                             {row.recipient} · {row.items_count ?? 0} SKU · discan {formatRelative(row.resi_verified_at)}

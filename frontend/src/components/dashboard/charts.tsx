@@ -41,14 +41,14 @@ export function StageBar({
   );
 }
 
-/** Unit masuk & terkirim (batang) dan resi diunggah (garis) per hari. */
+/** Unit masuk & terkirim (batang) dan pesanan masuk (garis) per hari. */
 export function ActivityTrend({ data }: { data: Array<{ date: string; inbound: number; outbound: number; orders: number }> }) {
   const rows = data.map((d) => ({ ...d, label: `${d.date.slice(8, 10)}/${d.date.slice(5, 7)}` }));
   const total = (key: "inbound" | "outbound" | "orders") => data.reduce((s, d) => s + d[key], 0);
   return (
     <figure>
       <figcaption className="sr-only">
-        14 hari terakhir: {formatNumber(total("inbound"))} unit masuk, {formatNumber(total("outbound"))} unit terkirim, {formatNumber(total("orders"))} resi diunggah.
+        14 hari terakhir: {formatNumber(total("inbound"))} unit masuk, {formatNumber(total("outbound"))} unit terkirim, {formatNumber(total("orders"))} pesanan masuk.
       </figcaption>
       <div className="h-56 -mx-2" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
@@ -61,7 +61,7 @@ export function ActivityTrend({ data }: { data: Array<{ date: string; inbound: n
             <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
             <Bar yAxisId="units" dataKey="inbound" name="Unit masuk" fill="#10b981" radius={[3, 3, 0, 0]} maxBarSize={18} />
             <Bar yAxisId="units" dataKey="outbound" name="Unit terkirim" fill="#0ea5e9" radius={[3, 3, 0, 0]} maxBarSize={18} />
-            <Line yAxisId="orders" type="monotone" dataKey="orders" name="Resi diunggah" stroke="#f59e0b" strokeWidth={2} dot={false} />
+            <Line yAxisId="orders" type="monotone" dataKey="orders" name="Pesanan masuk" stroke="#f59e0b" strokeWidth={2} dot={false} />
           </ComposedChart>
         </ResponsiveContainer>
       </div>

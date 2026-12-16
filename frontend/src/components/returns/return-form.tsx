@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { useConfirm } from "@/components/ui/confirm";
 import { Field } from "@/components/ui/field";
-import { Input, Select, Textarea } from "@/components/ui/input";
+import { Input, Select, Textarea, DateInput } from "@/components/ui/input";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { useForm } from "@/hooks/use-form";
 import { todayIso } from "@/lib/format";
@@ -150,7 +150,7 @@ export function ReturnForm({ data }: { data: ReturnFormData }) {
                 <Input value={data.code} disabled className="font-mono" />
               </Field>
               <Field label="Tanggal Terima" hint="Tanggal paket retur tiba di gudang." error={form.error("date")} required>
-                <Input type="date" value={form.values.date} onChange={(e) => form.set("date", e.target.value)} />
+                <DateInput value={form.values.date} onChange={(e) => form.set("date", e.target.value)} />
               </Field>
               <Field label="Pengirim" hint="Nama pembeli atau pihak yang mengembalikan barang." error={form.error("sender")} required>
                 <Input value={form.values.sender} maxLength={255} placeholder="Nama pembeli atau pelanggan" onChange={(e) => form.set("sender", e.target.value)} />

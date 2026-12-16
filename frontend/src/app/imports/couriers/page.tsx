@@ -144,7 +144,7 @@ export default function CourierReportPage() {
       <Card className="space-y-3 p-3 sm:p-4">
         <SearchInput value={get("search")} onChange={(value) => update({ search: value })} placeholder="Cari nama ekspedisi..." />
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <DateRangeFilter label="Tanggal unggah berkas" range={data?.range} />
+          <DateRangeFilter label="Tanggal pesanan masuk" range={data?.range} />
           {filtered ? (
             <Button variant="ghost" onClick={() => update({ search: null, range: null, from: null, to: null })}>
               <Icons.refresh /> Reset filter

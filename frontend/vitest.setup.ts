@@ -33,3 +33,11 @@ afterEach(async () => {
   (await import("./src/test/navigation")).resetNavigation();
   vi.unstubAllGlobals();
 });
+
+// Radix Select memakai pointer capture dan scrollIntoView yang tidak ada di jsdom.
+if (!Element.prototype.hasPointerCapture) {
+  Element.prototype.hasPointerCapture = () => false;
+  Element.prototype.setPointerCapture = () => {};
+  Element.prototype.releasePointerCapture = () => {};
+}
+if (!Element.prototype.scrollIntoView) Element.prototype.scrollIntoView = () => {};
