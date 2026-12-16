@@ -32,7 +32,11 @@ class EmployeeController extends Controller implements HasMiddleware
     public function index(Request $request): View
     {
         $employees = Employee::query()
-            ->with(['user:id,email', 'workShift'])
+            ->with(['user:id,email', 'workShift', 'supervisor:id,name', 'shiftPattern:id,name'])
+            ->when(array_key_exists((string) $request->input('employment'), Employee::EMPLOYMENT_STATUSES),
+                fn ($query) => $query->where('employment_status', $request->input('employment')))
+            ->when($request->input('contract') === 'ending', fn ($query) => $query->whereNotNull('contract_end_date')
+                ->whereDate('contract_end_date', '<=', now()->addDays(30)->toDateString()))
             ->when($request->filled('position'), fn ($query) => $query->where('job_position_id', $request->integer('position')))
             ->search($request->string('search')->trim()->value())
             ->when(array_key_exists((string) $request->input('method'), Employee::METHODS),
@@ -54,7 +58,9 @@ class EmployeeController extends Controller implements HasMiddleware
 
         $positions = JobPosition::orderBy('name')->get(['id', 'name']);
 
-        return view('admin.employees.index', compact('employees', 'positions'));
+        $employmentStatuses = Employee::EMPLOYMENT_STATUSES;
+
+        return view('admin.employees.index', compact('employees', 'positions', 'employmentStatuses'));
     }
 
     public function create(): View
@@ -125,7 +131,14 @@ class EmployeeController extends Controller implements HasMiddleware
             'work_shift_id' => ['nullable', 'integer', TenantRule::exists('work_shifts', 'id')],
             'joined_at' => ['nullable', 'date'],
             'is_active' => ['boolean'],
+            'supervisor_id' => ['nullable', 'integer', TenantRule::exists('employees', 'id'), Rule::notIn(array_filter([$employee?->id]))],
+            'shift_pattern_id' => ['nullable', 'integer', TenantRule::exists('shift_patterns', 'id')],
+            'pattern_start_date' => ['nullable', 'required_with:shift_pattern_id', 'date'],
+            'employment_status' => ['nullable', Rule::in(array_keys(Employee::EMPLOYMENT_STATUSES))],
+            'contract_end_date' => ['nullable', 'date'],
         ], [
+            'supervisor_id.not_in' => 'Karyawan tidak bisa menjadi atasannya sendiri.',
+            'pattern_start_date.required_with' => 'Isi tanggal hari pertama pola shift.',
             'machine_pin.required' => 'PIN mesin wajib diisi untuk karyawan yang absen lewat mesin.',
             'machine_pin.unique' => 'PIN mesin ini sudah dipakai karyawan lain.',
             'machine_pin.regex' => 'PIN mesin hanya boleh berisi angka atau huruf.',
@@ -134,6 +147,19 @@ class EmployeeController extends Controller implements HasMiddleware
         ]);
 
         $data['is_active'] = $request->boolean('is_active');
+
+        // Atasan tidak boleh melingkar (A atasan B, B atasan A).
+        if ($employee && ! empty($data['supervisor_id'])) {
+            $seen = [$employee->id];
+            $cursor = (int) $data['supervisor_id'];
+            while ($cursor && count($seen) < 50) {
+                if (in_array($cursor, $seen, true)) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['supervisor_id' => 'Pilihan atasan ini membuat rantai atasan melingkar.']);
+                }
+                $seen[] = $cursor;
+                $cursor = (int) Employee::query()->whereKey($cursor)->value('supervisor_id');
+            }
+        }
 
         return $data;
     }
@@ -186,6 +212,10 @@ class EmployeeController extends Controller implements HasMiddleware
             'code' => $employee?->code ?? Employee::nextCode(),
             'users' => $users,
             'shifts' => WorkShift::query()->where('is_active', true)->orWhere('id', $employee?->work_shift_id)->orderBy('start_time')->get(),
+            'supervisors' => Employee::query()->where('is_active', true)->when($employee, fn ($q) => $q->whereKeyNot($employee->id))
+                ->orderBy('name')->get(['id', 'code', 'name', 'position']),
+            'patterns' => \App\Models\ShiftPattern::query()->where('is_active', true)->orWhere('id', $employee?->shift_pattern_id)->orderBy('name')->get(['id', 'name', 'cycle']),
+            'employmentStatuses' => Employee::EMPLOYMENT_STATUSES,
             'defaultMethod' => AppSetting::get(AppSetting::ATTENDANCE_DEFAULT_METHOD) ?? Employee::METHOD_BOTH,
         ];
     }

@@ -27,6 +27,8 @@ class PayrollRunner
 {
     public function __construct(
         private readonly AttendanceCalculator $attendance,
+        private readonly \App\Hr\OvertimeCalculator $overtime,
+        private readonly \App\Hr\PayrollClaims $claims,
     ) {
     }
 
@@ -53,16 +55,17 @@ class PayrollRunner
         return [$start, $end];
     }
 
-    public function create(string $period, ?User $user, ?string $notes = null): PayrollRun
+    public function create(string $period, ?User $user, ?string $notes = null, ?string $thrDate = null): PayrollRun
     {
         [$start, $end] = $this->periodRange($period);
 
-        return DB::transaction(function () use ($period, $start, $end, $user, $notes) {
+        return DB::transaction(function () use ($period, $start, $end, $user, $notes, $thrDate) {
             $run = PayrollRun::create([
                 'code' => PayrollRun::nextCode(),
                 'period' => $period,
                 'period_start' => $start->format('Y-m-d'),
                 'period_end' => $end->format('Y-m-d'),
+                'thr_date' => $thrDate,
                 'status' => PayrollRun::DRAFT,
                 'notes' => $notes,
                 'created_by' => $user?->id,
@@ -92,6 +95,7 @@ class PayrollRunner
             $config = PayrollConfig::make();
             $calculator = new PayslipCalculator($config, new TaxTables);
             $components = PayrollComponent::query()->active()->orderBy('sort')->orderBy('name')->get();
+            $extras = $this->extras($run, $employees, $days, attach: true);
 
             foreach ($employees as $employee) {
                 $payslip = $existing->get($employee->id) ?? new Payslip([
@@ -100,7 +104,7 @@ class PayrollRunner
                     'is_final_period' => str_ends_with($run->period, '-12'),
                 ]);
 
-                $this->fill($payslip, $employee, $run, $days->get($employee->id, collect()), $components, $calculator);
+                $this->fill($payslip, $employee, $run, $days->get($employee->id, collect()), $components, $calculator, $extras->get($employee->id, []));
             }
 
             $this->refreshTotals($run);
@@ -117,8 +121,9 @@ class PayrollRunner
             $days = $this->attendanceDays(collect([$employee]), $run);
             $components = PayrollComponent::query()->active()->orderBy('sort')->orderBy('name')->get();
             $calculator = new PayslipCalculator(PayrollConfig::make(), new TaxTables);
+            $extras = $this->extras($run, collect([$employee]), $days, attach: false);
 
-            $this->fill($payslip, $employee, $run, $days->get($employee->id, collect()), $components, $calculator);
+            $this->fill($payslip, $employee, $run, $days->get($employee->id, collect()), $components, $calculator, $extras->get($employee->id, []));
             $this->refreshTotals($run);
         });
     }
@@ -155,19 +160,83 @@ class PayrollRunner
     }
 
     /**
+     * Bahan otomatis dari modul HR per karyawan: lembur dari pengajuan &
+     * absensi, reimbursement & cicilan kasbon, masa kerja & upah rata-rata
+     * untuk THR.
+     *
+     * @param  Collection<int, Employee>  $employees
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function extras(PayrollRun $run, Collection $employees, Collection $days, bool $attach): Collection
+    {
+        $ids = $employees->pluck('id');
+        $from = CarbonImmutable::parse($run->period_start);
+        $to = CarbonImmutable::parse($run->period_end);
+        $config = PayrollConfig::make();
+
+        $overtime = $config->bool('payroll.overtime') && $config->string('payroll.overtime_source') === 'attendance'
+            ? $this->overtime->forPeriod($employees, $days, $from, $to)
+            : collect();
+        $claims = $attach ? $this->claims->attach($run, $ids) : $this->claims->attached($run, $ids);
+        $thrDate = $run->thr_date ? CarbonImmutable::parse($run->thr_date) : null;
+        $averages = $thrDate ? $this->averageMonthlyEarnings($employees, $run) : collect();
+
+        return $employees->mapWithKeys(fn (Employee $employee) => [$employee->id => [
+            'overtime' => $overtime->get($employee->id),
+            'lines' => $claims->get($employee->id, []),
+            'thr_months' => $thrDate && $employee->joined_at
+                ? (float) CarbonImmutable::parse($employee->joined_at)->diffInMonths($thrDate)
+                : ($thrDate ? 12.0 : null),
+            'thr_average' => (float) ($averages[$employee->id] ?? 0),
+        ]]);
+    }
+
+    /**
+     * Rata-rata upah sebulan dari slip 12 bulan terakhir (untuk THR karyawan
+     * harian, PP 36/2021 Pasal 9).
+     *
+     * @return Collection<int, float>
+     */
+    private function averageMonthlyEarnings(Collection $employees, PayrollRun $run): Collection
+    {
+        $since = CarbonImmutable::parse($run->period.'-01')->subMonths(12)->format('Y-m');
+
+        return Payslip::query()
+            ->whereIn('employee_id', $employees->pluck('id'))
+            ->whereHas('run', fn ($query) => $query->whereIn('status', [PayrollRun::APPROVED, PayrollRun::PAID])
+                ->where('period', '>=', $since)->where('period', '<', $run->period))
+            ->join('payslip_lines', 'payslip_lines.payslip_id', '=', 'payslips.id')
+            ->where('payslip_lines.code', 'base')
+            ->groupBy('payslips.employee_id')
+            ->selectRaw('payslips.employee_id, SUM(payslip_lines.line_amount) / COUNT(DISTINCT payslips.id) as avg_wage')
+            ->pluck('avg_wage', 'employee_id')
+            ->map(fn ($value) => (float) $value);
+    }
+
+    /**
      * @param  Collection<string, AttendanceDay>  $days
      * @param  Collection<int, PayrollComponent>  $components
+     * @param  array<string, mixed>  $extra  lihat extras()
      */
-    private function fill(Payslip $payslip, Employee $employee, PayrollRun $run, Collection $days, Collection $components, PayslipCalculator $calculator): void
+    private function fill(Payslip $payslip, Employee $employee, PayrollRun $run, Collection $days, Collection $components, PayslipCalculator $calculator, array $extra = []): void
     {
+        $overtime = $extra['overtime'] ?? null;
+
+        if ($overtime !== null) {
+            // Jam lembur otomatis menggantikan isian manual di slip.
+            $payslip->overtime_days = $overtime['days'];
+            $payslip->overtime_hours = round($overtime['workday_hours'], 2);
+            $payslip->overtime_holiday_hours = round($overtime['offday_hours'], 2);
+            $payslip->overtime_pay_hours = round($overtime['weighted_hours'], 2);
+        }
+
         /** @var EmployeePayroll $profile */
         $profile = $employee->payroll;
         $summary = $this->attendance->summarize($days);
 
         // Hari kerja satu periode penuh menurut jadwal (tanpa melihat tanggal
         // masuk), untuk prorata gaji karyawan baru.
-        $periodWorkdays = $days->filter(fn (AttendanceDay $day) => $day->shift !== null
-            && $day->shift->worksOn($day->date) && $day->holiday === null)->count();
+        $periodWorkdays = $days->filter(fn (AttendanceDay $day) => $day->hasShift && $day->holiday === null)->count();
         $employedWorkdays = $days->filter(fn (AttendanceDay $day) => $day->isWorkday)->count();
 
         $assigned = $employee->payrollComponents->keyBy('payroll_component_id');
@@ -215,6 +284,11 @@ class PayrollRunner
             manualLines: $manual,
             finalPeriod: (bool) $payslip->is_final_period,
             yearToDate: $this->yearToDate($employee->id, $run),
+            overtimeWeightedHours: $overtime !== null ? (float) $overtime['weighted_hours'] : null,
+            overtimeNote: $overtime !== null && $overtime['days'] > 0 ? $overtime['days'].' hari lembur' : null,
+            extraLines: $extra['lines'] ?? [],
+            thrServiceMonths: $extra['thr_months'] ?? null,
+            thrAverageWage: (float) ($extra['thr_average'] ?? 0),
         );
 
         $result = $calculator->calculate($input);
@@ -252,6 +326,8 @@ class PayrollRunner
             'bank_account_number' => $profile->bank_account_number,
             'bank_account_name' => $profile->bank_account_name,
             'tax_number' => $profile->tax_number,
+            'thr_amount' => (float) collect($result->lines)->where('code', 'thr')->sum('line_amount'),
+            'service_months' => isset($extra['thr_months']) ? (int) floor($extra['thr_months']) : null,
         ]);
         $payslip->save();
 

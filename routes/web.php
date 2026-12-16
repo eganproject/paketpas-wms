@@ -384,6 +384,55 @@ Route::middleware('auth')
             Route::post('attendance-settings/devices', [AttendanceSettingController::class, 'storeDevice'])->name('attendance-settings.devices.store');
             Route::put('attendance-settings/devices/{device}', [AttendanceSettingController::class, 'updateDevice'])->name('attendance-settings.devices.update');
             Route::delete('attendance-settings/devices/{device}', [AttendanceSettingController::class, 'destroyDevice'])->name('attendance-settings.devices.destroy');
+
+            // HRIS: jadwal shift, pengajuan & persetujuan, cuti, lembur, koreksi absen (docs/HRIS.md).
+            Route::get('schedules', [\App\Http\Controllers\Admin\ScheduleController::class, 'index'])->name('schedules.index');
+            Route::put('schedules', [\App\Http\Controllers\Admin\ScheduleController::class, 'update'])->name('schedules.update');
+            Route::post('schedules/pattern', [\App\Http\Controllers\Admin\ScheduleController::class, 'applyPattern'])->name('schedules.pattern');
+            Route::get('shift-patterns', [\App\Http\Controllers\Admin\ShiftPatternController::class, 'index'])->name('shift-patterns.index');
+            Route::post('shift-patterns', [\App\Http\Controllers\Admin\ShiftPatternController::class, 'store'])->name('shift-patterns.store');
+            Route::put('shift-patterns/{shiftPattern}', [\App\Http\Controllers\Admin\ShiftPatternController::class, 'update'])->name('shift-patterns.update');
+            Route::delete('shift-patterns/{shiftPattern}', [\App\Http\Controllers\Admin\ShiftPatternController::class, 'destroy'])->name('shift-patterns.destroy');
+
+            Route::get('hr-requests', [\App\Http\Controllers\Admin\HrRequestController::class, 'index'])->name('hr-requests.index');
+            Route::post('hr-requests/bulk-approve', [\App\Http\Controllers\Admin\HrRequestController::class, 'bulkApprove'])->name('hr-requests.bulk-approve');
+            Route::post('hr-requests/{type}/{id}/approve', [\App\Http\Controllers\Admin\HrRequestController::class, 'approve'])->whereNumber('id')->name('hr-requests.approve');
+            Route::post('hr-requests/{type}/{id}/reject', [\App\Http\Controllers\Admin\HrRequestController::class, 'reject'])->whereNumber('id')->name('hr-requests.reject');
+            Route::post('hr-requests/{type}/{id}/cancel', [\App\Http\Controllers\Admin\HrRequestController::class, 'cancel'])->whereNumber('id')->name('hr-requests.cancel');
+            Route::get('hr-requests/{type}/{id}/attachment', [\App\Http\Controllers\Admin\HrRequestController::class, 'attachment'])->whereNumber('id')->name('hr-requests.attachment');
+
+            Route::get('attendance-corrections', [\App\Http\Controllers\Admin\AttendanceCorrectionController::class, 'index'])->name('attendance-corrections.index');
+            Route::post('attendance-corrections', [\App\Http\Controllers\Admin\AttendanceCorrectionController::class, 'store'])->name('attendance-corrections.store');
+            Route::get('overtimes', [\App\Http\Controllers\Admin\OvertimeController::class, 'index'])->name('overtimes.index');
+            Route::post('overtimes', [\App\Http\Controllers\Admin\OvertimeController::class, 'store'])->name('overtimes.store');
+
+            Route::get('leave-types', [\App\Http\Controllers\Admin\LeaveTypeController::class, 'index'])->name('leave-types.index');
+            Route::post('leave-types', [\App\Http\Controllers\Admin\LeaveTypeController::class, 'store'])->name('leave-types.store');
+            Route::put('leave-types/{leaveType}', [\App\Http\Controllers\Admin\LeaveTypeController::class, 'update'])->name('leave-types.update');
+            Route::delete('leave-types/{leaveType}', [\App\Http\Controllers\Admin\LeaveTypeController::class, 'destroy'])->name('leave-types.destroy');
+            Route::get('leave-balances', [\App\Http\Controllers\Admin\LeaveBalanceController::class, 'index'])->name('leave-balances.index');
+            Route::post('leave-balances/adjust', [\App\Http\Controllers\Admin\LeaveBalanceController::class, 'adjust'])->name('leave-balances.adjust');
+            Route::delete('leave-balances/adjustments/{adjustment}', [\App\Http\Controllers\Admin\LeaveBalanceController::class, 'destroyAdjustment'])->name('leave-balances.adjustments.destroy');
+
+            Route::middleware('can:hr-requests.self-service')->group(function () {
+                Route::get('self-service', [\App\Http\Controllers\Admin\SelfServiceController::class, 'index'])->name('self-service.index');
+                Route::post('self-service/{kind}', [\App\Http\Controllers\Admin\SelfServiceController::class, 'store'])->whereIn('kind', \App\Http\Controllers\Admin\SelfServiceController::KINDS)->name('self-service.store');
+                Route::get('self-service/payslips/{payslip}/pdf', [\App\Http\Controllers\Admin\SelfServiceController::class, 'payslip'])->name('self-service.payslip');
+            });
+        });
+
+        // Reimbursement & Kasbon: modul berbayar (butuh Absensi).
+        Route::middleware('module:hr_claims')->group(function () {
+            Route::get('reimbursements', [\App\Http\Controllers\Admin\ReimbursementController::class, 'index'])->name('reimbursements.index');
+            Route::post('reimbursements', [\App\Http\Controllers\Admin\ReimbursementController::class, 'store'])->name('reimbursements.store');
+            Route::post('reimbursements/{reimbursement}/pay', [\App\Http\Controllers\Admin\ReimbursementController::class, 'pay'])->name('reimbursements.pay');
+            Route::post('reimbursement-types', [\App\Http\Controllers\Admin\ReimbursementController::class, 'storeType'])->name('reimbursement-types.store');
+            Route::put('reimbursement-types/{type}', [\App\Http\Controllers\Admin\ReimbursementController::class, 'updateType'])->name('reimbursement-types.update');
+            Route::delete('reimbursement-types/{type}', [\App\Http\Controllers\Admin\ReimbursementController::class, 'destroyType'])->name('reimbursement-types.destroy');
+            Route::get('employee-loans', [\App\Http\Controllers\Admin\EmployeeLoanController::class, 'index'])->name('employee-loans.index');
+            Route::post('employee-loans', [\App\Http\Controllers\Admin\EmployeeLoanController::class, 'store'])->name('employee-loans.store');
+            Route::get('employee-loans/{employeeLoan}', [\App\Http\Controllers\Admin\EmployeeLoanController::class, 'show'])->name('employee-loans.show');
+            Route::post('employee-loans/{employeeLoan}/installments/{installment}/pay', [\App\Http\Controllers\Admin\EmployeeLoanController::class, 'payInstallment'])->name('employee-loans.installments.pay');
         });
 
         // Penggajian: modul turunan Absensi (ModuleAccess 'payroll' butuh 'attendance').

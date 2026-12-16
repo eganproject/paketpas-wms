@@ -62,6 +62,8 @@ class PayrollFlowTest extends AttendanceTestCase
 
     public function test_full_monthly_flow_from_attendance_to_paid(): void
     {
+        // Alur ini menguji isian lembur manual per slip.
+        AppSetting::put('payroll.overtime_source', 'manual');
         AppSetting::put('payroll.late_deduction', 'per_occurrence');
         AppSetting::put('payroll.late_deduction_amount', '25000');
 

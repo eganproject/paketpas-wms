@@ -40,6 +40,10 @@ class AttendanceDay
         public readonly ?AttendanceLeave $leave = null,
         public readonly ?string $holiday = null,
         public readonly array $notes = [],
+        // Punya shift kerja di tanggal ini menurut jadwal (tanpa melihat libur nasional).
+        public readonly bool $hasShift = false,
+        // jadwal | pola | jam_kerja | null
+        public readonly ?string $scheduleSource = null,
     ) {
     }
 
@@ -89,6 +93,7 @@ class AttendanceDay
             'late_minutes' => $this->lateMinutes,
             'early_minutes' => $this->earlyMinutes,
             'note' => $this->note(),
+            'shift' => $this->hasShift && $this->shift ? $this->shift->name.' '.$this->shift->timeRange() : null,
         ];
     }
 }

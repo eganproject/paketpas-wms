@@ -66,6 +66,17 @@ class PayrollConfig
         'base_salary', 'daily_wage', 'component_amount', 'line_amount', 'total_earnings', 'total_deductions',
         'net_pay', 'gross_pay', 'employer_contributions', 'employer_bpjs', 'employee_bpjs', 'pph21_amount',
         'pph21_dtp', 'pension_deduction', 'total_net_pay', 'total_employer_contributions', 'total_pph21',
+        'thr_amount',
+    ];
+
+    public const OVERTIME_SOURCES = [
+        'attendance' => 'Otomatis dari pengajuan lembur & absensi',
+        'manual' => 'Diisi manual per slip gaji',
+    ];
+
+    public const THR_BASES = [
+        'base_fixed' => 'Gaji pokok + tunjangan tetap',
+        'base' => 'Gaji pokok saja',
     ];
 
     public const DEFAULTS = [
@@ -123,6 +134,10 @@ class PayrollConfig
         'payroll.overtime_first_hour_rate' => 1.5,
         'payroll.overtime_next_hour_rate' => 2.0,
         'payroll.overtime_holiday_rate' => 2.0,
+        'payroll.overtime_source' => 'attendance',
+
+        // THR
+        'payroll.thr_basis' => 'base_fixed',
 
         // Slip
         'payroll.slip_note' => '',

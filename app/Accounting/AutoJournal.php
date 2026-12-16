@@ -152,6 +152,9 @@ class AutoJournal
             $count++;
         }
 
+        // Kasbon, cicilan tunai, reimbursement dibayar langsung.
+        $count += app(\App\Hr\HrJournal::class)->rebuild();
+
         // Tanda bahwa jurnal klien ini sudah lengkap (lihat accounting:catch-up).
         \App\Models\AppSetting::put(self::SYNCED_SETTING, now()->toIso8601String());
 

@@ -14,9 +14,11 @@ use App\Models\PayslipLine;
  *   D Beban Gaji & Tunjangan    pendapatan karyawan − potongan absen/telat
  *                               + PPh 21 yang ditanggung perusahaan
  *   D Beban BPJS Perusahaan     iuran BPJS bagian perusahaan
+ *   D Beban Reimbursement       reimbursement yang dibayar lewat gaji
  *     K Utang BPJS              iuran BPJS perusahaan + karyawan
  *     K Utang PPh 21            PPh 21 dipotong/ditanggung − DTP − kelebihan potong
- *     K Utang Potongan Gaji     potongan lain (koperasi, kasbon, ...)
+ *     K Utang Potongan Gaji     potongan lain (koperasi, ...)
+ *     K Piutang Karyawan        cicilan kasbon/pinjaman yang dipotong
  *     K Utang Gaji              gaji bersih
  * Saat dibayar (purpose "payment"):
  *   D Utang Gaji / K Kas & Bank sebesar gaji bersih.
@@ -55,7 +57,9 @@ class PayrollJournal
 
         $sum = fn (callable $filter) => round($lines->filter($filter)->sum('line_amount'), 2);
 
-        $earnings = $sum(fn ($l) => $l->group === PayslipCalculator::EARNING && ! in_array($l->code, self::NOT_EXPENSE, true));
+        $earnings = $sum(fn ($l) => $l->group === PayslipCalculator::EARNING && ! in_array($l->code, self::NOT_EXPENSE, true) && ! str_starts_with($l->code, 'reimbursement:'));
+        $reimbursements = $sum(fn ($l) => $l->group === PayslipCalculator::EARNING && str_starts_with($l->code, 'reimbursement:'));
+        $loans = $sum(fn ($l) => $l->group === PayslipCalculator::DEDUCTION && str_starts_with($l->code, 'loan:'));
         $payCuts = $sum(fn ($l) => $l->group === PayslipCalculator::DEDUCTION && in_array($l->code, self::PAY_CUTS, true));
         $companyTax = $sum(fn ($l) => $l->group === PayslipCalculator::EMPLOYER && $l->code === 'pph21_company');
         $employerBpjs = $sum(fn ($l) => $l->group === PayslipCalculator::EMPLOYER && $l->code !== 'pph21_company');
@@ -70,9 +74,11 @@ class PayrollJournal
         $entries = [
             ['salary_expense', $earnings - $payCuts + $companyTax, "Gaji & tunjangan {$period}"],
             ['bpjs_expense', $employerBpjs, "Iuran BPJS perusahaan {$period}"],
+            ['reimbursement_expense', $reimbursements, "Reimbursement karyawan {$period}"],
             ['bpjs_payable', -($employerBpjs + $employeeBpjs), "Iuran BPJS {$period}"],
             ['pph21_payable', -($withheld + $companyTax - $dtp - $refund), "PPh 21 {$period}"],
             ['payroll_deductions_payable', -$others, "Potongan gaji lain {$period}"],
+            ['employee_receivable', -$loans, "Cicilan kasbon/pinjaman {$period}"],
             ['salaries_payable', -$net, "Gaji bersih {$period}"],
         ];
 

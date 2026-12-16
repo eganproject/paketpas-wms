@@ -32,6 +32,8 @@ Semua nilai di `App\Payroll\PayrollConfig::DEFAULTS`, disimpan sebagai pengatura
 - PPh 21 DTP 2026 (PMK 105/2025, sektor padat karya, bruto ≤ Rp10jt/bulan) sebagai saklar.
 - Potongan tidak hadir (prorata / nominal per hari / tidak), izin dipotong atau tidak,
   potongan telat (per menit / per kejadian / tidak), lembur (pembagi 173, 1,5x jam pertama, 2x berikutnya).
+- Lembur, reimbursement, cicilan kasbon, dan THR dari modul HRIS: lihat `docs/HRIS.md`
+  (`payroll.overtime_source`, `payroll.thr_basis`).
 - Periode: kalender penuh atau tutup buku tanggal N.
 - Tabel TER dan Pasal 17 bisa diubah per perusahaan (`/app/payroll-tax`) dan dikembalikan ke bawaan,
   supaya perubahan tarif pemerintah tidak menunggu rilis aplikasi.

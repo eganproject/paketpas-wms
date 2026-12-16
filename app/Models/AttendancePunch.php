@@ -16,6 +16,9 @@ class AttendancePunch extends Model
 
     public const SOURCE_PHONE = 'phone';
 
+    /** Tap buatan koreksi absen yang disetujui. */
+    public const SOURCE_CORRECTION = 'correction';
+
     public const TYPE_IN = 'in';
 
     public const TYPE_OUT = 'out';
@@ -23,7 +26,7 @@ class AttendancePunch extends Model
     protected $fillable = [
         'employee_id', 'source', 'type', 'punched_at', 'attendance_device_id', 'machine_pin',
         'attendance_location_id', 'latitude', 'longitude', 'accuracy_meters', 'distance_meters',
-        'outside_radius', 'selfie_path',
+        'outside_radius', 'selfie_path', 'attendance_correction_id',
     ];
 
     protected function casts(): array
@@ -53,7 +56,11 @@ class AttendancePunch extends Model
 
     public function sourceLabel(): string
     {
-        return $this->source === self::SOURCE_PHONE ? 'HP' : 'Mesin';
+        return match ($this->source) {
+            self::SOURCE_PHONE => 'HP',
+            self::SOURCE_CORRECTION => 'Koreksi',
+            default => 'Mesin',
+        };
     }
 
     /**

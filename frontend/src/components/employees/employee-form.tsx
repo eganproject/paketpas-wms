@@ -32,6 +32,9 @@ export interface EmployeeFormData {
   code: string;
   users: Array<{ id: number; name: string; email: string; role_id: number | null }>;
   shifts: WorkShiftData[];
+  supervisors?: Array<{ id: number; code: string; name: string; position: string | null }>;
+  patterns?: Array<{ id: number; name: string }>;
+  employmentStatuses?: Record<string, string>;
   defaultMethod: string;
 }
 
@@ -74,6 +77,11 @@ function EmployeeForm({ data }: { data: EmployeeFormData }) {
     user_id: employee?.user_id ? String(employee.user_id) : "",
     work_shift_id: employee?.work_shift_id ? String(employee.work_shift_id) : "",
     joined_at: employee ? toDateInput(employee.joined_at) : todayIso(),
+    supervisor_id: employee?.supervisor_id ? String(employee.supervisor_id) : "",
+    shift_pattern_id: employee?.shift_pattern_id ? String(employee.shift_pattern_id) : "",
+    pattern_start_date: employee?.pattern_start_date ? toDateInput(employee.pattern_start_date) : "",
+    employment_status: employee?.employment_status ?? "tetap",
+    contract_end_date: employee?.contract_end_date ? toDateInput(employee.contract_end_date) : "",
     is_active: employee?.is_active ?? true,
   });
   const [syncRole, setSyncRole] = useState(true);
@@ -93,6 +101,11 @@ function EmployeeForm({ data }: { data: EmployeeFormData }) {
       user_id: v.user_id || null,
       work_shift_id: v.work_shift_id || null,
       joined_at: v.joined_at || null,
+      supervisor_id: v.supervisor_id || null,
+      shift_pattern_id: v.shift_pattern_id || null,
+      pattern_start_date: v.shift_pattern_id ? v.pattern_start_date || null : null,
+      employment_status: v.employment_status || null,
+      contract_end_date: v.employment_status === "kontrak" || v.employment_status === "percobaan" ? v.contract_end_date || null : null,
       // Blade: kotak "Samakan peran" selalu ikut terkirim (tercentang) bagi yang boleh mengubah pengguna.
       ...(canSync && syncRole ? { sync_role: true } : {}),
     };
@@ -233,9 +246,44 @@ function EmployeeForm({ data }: { data: EmployeeFormData }) {
                 options={data.shifts.map((s) => ({ value: String(s.id), label: `${s.name} · ${s.time_range} · ${s.days_label}` }))}
               />
             </Field>
-            <Field label="Tanggal mulai kerja" error={form.error("joined_at")} hint="Hari sebelum tanggal ini tidak dihitung tidak hadir.">
+            {data.patterns?.length ? (
+              <Field label="Pola shift" error={form.error("shift_pattern_id")} hint="Kosongkan bila jadwal mengikuti jam kerja di atas. Bisa juga dipasang massal di Jadwal Shift.">
+                <Select
+                  value={v.shift_pattern_id}
+                  onChange={(e) => form.set("shift_pattern_id", e.target.value)}
+                  options={[{ value: "", label: "Tanpa pola" }, ...data.patterns.map((p) => ({ value: String(p.id), label: p.name }))]}
+                />
+              </Field>
+            ) : null}
+            {v.shift_pattern_id ? (
+              <Field label="Hari pertama pola" error={form.error("pattern_start_date")} required>
+                <DateInput value={v.pattern_start_date} onChange={(e) => form.set("pattern_start_date", e.target.value)} />
+              </Field>
+            ) : null}
+            <Field label="Tanggal mulai kerja" error={form.error("joined_at")} hint="Hari sebelum tanggal ini tidak dihitung tidak hadir. Dipakai juga untuk hak cuti dan THR.">
               <DateInput value={v.joined_at} onChange={(e) => form.set("joined_at", e.target.value)} />
             </Field>
+          </CardBody>
+        </Card>
+
+        <Card>
+          <CardHeader title="Kepegawaian" />
+          <CardBody className="space-y-4">
+            <Field label="Atasan langsung" error={form.error("supervisor_id")} hint="Menyetujui pengajuan cuti, lembur, dan lainnya di tingkat pertama (atasan harus punya akun).">
+              <Select
+                value={v.supervisor_id}
+                onChange={(e) => form.set("supervisor_id", e.target.value)}
+                options={[{ value: "", label: "Tanpa atasan" }, ...(data.supervisors ?? []).map((e) => ({ value: String(e.id), label: `${e.name}${e.position ? ` · ${e.position}` : ""}` }))]}
+              />
+            </Field>
+            <Field label="Status karyawan" error={form.error("employment_status")}>
+              <Select value={v.employment_status} onChange={(e) => form.set("employment_status", e.target.value)} options={Object.entries(data.employmentStatuses ?? {}).map(([value, label]) => ({ value, label }))} />
+            </Field>
+            {v.employment_status === "kontrak" || v.employment_status === "percobaan" ? (
+              <Field label="Kontrak/percobaan berakhir" error={form.error("contract_end_date")} hint="Muncul di saringan Kontrak berakhir ≤ 30 hari.">
+                <DateInput value={v.contract_end_date} onChange={(e) => form.set("contract_end_date", e.target.value)} />
+              </Field>
+            ) : null}
           </CardBody>
         </Card>
 
