@@ -120,6 +120,8 @@ export type { LucideIcon, LucideProps };
 
 export const Icons = {
   archive: Archive,
+  factory: Factory,
+  book: BookOpen,
   arrowDown: ArrowDown,
   arrowUp: ArrowUp,
   arrowLeft: ArrowLeft,

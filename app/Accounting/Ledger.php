@@ -60,6 +60,7 @@ class Ledger
                     'type' => $account->type,
                     'system_key' => $account->system_key,
                     'is_active' => $account->is_active,
+                    'description' => $account->description,
                     'debit' => $debit,
                     'credit' => $credit,
                     'balance' => round($account->isDebitNormal() ? $debit - $credit : $credit - $debit, 2),
