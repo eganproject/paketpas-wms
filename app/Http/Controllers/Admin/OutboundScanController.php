@@ -138,16 +138,26 @@ class OutboundScanController extends Controller implements HasMiddleware
             $disposal->items()->create(['product_id' => $item->product_id, 'quantity' => $quantity]);
 
             // Stok yang tidak cukup menggagalkan seluruh transaksi, jadi tidak
-            // ada draft yatim yang tertinggal.
-            $this->approvals->submitAndApprove($disposal->load('items.product'));
+            // ada draft yatim yang tertinggal. Klien bisa meminta temuan QC
+            // diajukan dulu (Pengaturan Modul); penyetuju tetap langsung.
+            $instant = (bool) module_setting(DamagedDisposal::SETTING_QC_DAMAGE_INSTANT)
+                || auth()->user()->can('disposals.approve');
+
+            $instant
+                ? $this->approvals->submitAndApprove($disposal->load('items.product'))
+                : $this->approvals->submit($disposal->load('items.product'));
 
             return $disposal;
         });
 
         $stock = (int) $item->product->refresh()->stock;
+        $posted = $disposal->refresh()->isPosted();
 
         return response()->json([
-            'message' => "{$quantity} {$item->product->unit} {$item->product->name} dipindah ke karantina ({$disposal->code}). Ambil unit pengganti dari rak.",
+            'message' => $posted
+                ? "{$quantity} {$item->product->unit} {$item->product->name} dipindah ke karantina ({$disposal->code}). Ambil unit pengganti dari rak."
+                : "Temuan rusak {$item->product->name} diajukan ({$disposal->code}) dan menunggu penyetuju. Sisihkan unitnya dan ambil pengganti dari rak.",
+            'posted' => $posted,
             'disposal' => ['id' => $disposal->id, 'code' => $disposal->code],
             'item' => ['id' => $item->id, 'stock' => $stock],
             'progress' => $this->scanner->progress($outbound->load('items.product')),

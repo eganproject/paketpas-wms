@@ -240,7 +240,7 @@ class QuarantineReworkTest extends TestCase
             ->getJson(route('admin.disposals.index', ['tab' => 'saldo', 'stok_sort' => 'since', 'stok_dir' => 'asc']))
             ->assertOk()
             ->assertJsonPath('data.summary.aged', 1)
-            ->assertJsonPath('data.quarantineAlertDays', DamagedDisposal::QUARANTINE_ALERT_DAYS);
+            ->assertJsonPath('data.quarantineAlertDays', 30);
 
         $rows = collect($response->json('data.damaged.data'))->keyBy('sku');
         $this->assertSame(40, $rows['TPL-BADAN']['quarantine_days']);
@@ -363,6 +363,44 @@ class QuarantineReworkTest extends TestCase
         $this->assertTrue($disposal->isPosted());
         $this->assertSame(DamagedDisposal::ACTION_WRITE_OFF, $disposal->action);
         $this->assertStringContainsString('SPXQC1', $disposal->note);
+    }
+
+    public function test_qc_damage_waits_for_approval_when_the_client_turned_instant_off(): void
+    {
+        $this->actingAs($this->admin);
+        app(\App\Modules\ModuleSettings::class)->put(new \App\Modules\Definitions\Disposals, [DamagedDisposal::SETTING_QC_DAMAGE_INSTANT => false], $this->admin);
+        $this->giveStock($this->body, 3);
+        $staff = User::factory()->create(['role_id' => Role::where('slug', 'staff-gudang')->value('id')]);
+
+        $outbound = Outbound::create([
+            'code' => Outbound::nextCode(), 'date' => now(), 'type' => Outbound::TYPE_MARKETPLACE,
+            'recipient' => 'Pembeli', 'tracking_number' => 'SPXQC3', 'status' => Outbound::STATUS_DRAFT,
+        ]);
+        $item = $outbound->items()->create(['product_id' => $this->body->id, 'quantity' => 1]);
+
+        $this->actingAs($staff)->postJson(route('admin.outbounds.scan.damaged', $outbound), ['outbound_item_id' => $item->id])
+            ->assertOk()
+            ->assertJsonPath('posted', false);
+
+        $this->assertTrue(DamagedDisposal::latest('id')->firstOrFail()->isPending());
+        $this->assertSame(3, $this->body->refresh()->stock);
+    }
+
+    public function test_the_quarantine_alert_days_follow_the_module_setting(): void
+    {
+        $this->actingAs($this->admin);
+        app(\App\Modules\ModuleSettings::class)->put(new \App\Modules\Definitions\Disposals, [DamagedDisposal::SETTING_QUARANTINE_ALERT_DAYS => 7], $this->admin);
+
+        $this->travelTo(now()->subDays(10));
+        $this->quarantine($this->body, 1);
+        $this->travelBack();
+
+        $this->actingAs($this->admin)
+            ->withHeader('X-Paketpas-Client', 'next')
+            ->getJson(route('admin.disposals.index', ['tab' => 'saldo']))
+            ->assertOk()
+            ->assertJsonPath('data.quarantineAlertDays', 7)
+            ->assertJsonPath('data.summary.aged', 1);
     }
 
     public function test_qc_damage_refuses_an_item_from_another_package(): void

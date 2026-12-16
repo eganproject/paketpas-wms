@@ -147,7 +147,7 @@ class DamagedStockController extends Controller implements HasMiddleware
             'incoming' => $incoming,
             'suppliers' => $tab === 'pemasok' ? Supplier::orderBy('name')->get(['id', 'name']) : collect(),
             'alertDays' => $alertDays,
-            'quarantineAlertDays' => DamagedDisposal::QUARANTINE_ALERT_DAYS,
+            'quarantineAlertDays' => DamagedDisposal::quarantineAlertDays(),
             'summary' => [
                 'open_returns' => DamagedDisposal::openSupplierReturns()->count(),
                 'overdue_returns' => DamagedDisposal::overdueSupplierReturns()->count(),
@@ -502,7 +502,7 @@ class DamagedStockController extends Controller implements HasMiddleware
 
     protected static function agedCutoff(): string
     {
-        return now()->subDays(DamagedDisposal::QUARANTINE_ALERT_DAYS)->toDateTimeString();
+        return now()->subDays(DamagedDisposal::quarantineAlertDays())->toDateTimeString();
     }
 
     protected function tabFrom(Request $request): string

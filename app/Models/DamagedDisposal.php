@@ -27,8 +27,18 @@ class DamagedDisposal extends Model
 
     use FiltersByDate, GeneratesDocumentCode, HasApprovalWorkflow;
 
-    /** Barang karantina yang menunggu lebih lama dari ini ditandai perlu diputuskan. */
+    /** Bawaan batas lama ditahan; klien bisa mengubahnya di Pengaturan Modul. */
     public const QUARANTINE_ALERT_DAYS = 30;
+
+    public const SETTING_QUARANTINE_ALERT_DAYS = 'disposals.quarantine_alert_days';
+
+    public const SETTING_QC_DAMAGE_INSTANT = 'disposals.qc_damage_instant';
+
+    /** Barang karantina yang menunggu lebih lama dari ini ditandai perlu diputuskan. */
+    public static function quarantineAlertDays(): int
+    {
+        return max(1, (int) module_setting(self::SETTING_QUARANTINE_ALERT_DAYS));
+    }
 
     public const STATUS_DRAFT = 'draft';
 
