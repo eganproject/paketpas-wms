@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useSession } from "@/components/session";
 import { Icons } from "@/components/icons";
-import { CreateTenantForm, EditTenantForm, type TenantData } from "@/components/platform/tenant-forms";
+import { CreateTenantForm, EditTenantForm, type TenantData, type TenantModuleState } from "@/components/platform/tenant-forms";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -20,6 +20,8 @@ import { formatNumber } from "@/lib/format";
 
 interface TenantsIndex {
   tenants: TenantData[];
+  /** Per id klien: status tiap modul (lihat TenantController::index). */
+  moduleState?: Record<string, TenantModuleState>;
 }
 
 interface NewKey {
@@ -84,6 +86,22 @@ export default function PlatformTenantsPage() {
     { key: "slug", header: "Kode", cell: (t) => <span className="font-mono text-sm">{t.slug}</span> },
     { key: "users", header: "Pengguna", align: "right", cell: (t) => <span className="text-sm tabular-nums">{formatNumber(t.users_count)}</span> },
     { key: "token", header: "Token API stok", cell: (t) => <span className="text-sm text-stone-600">{t.stock_api_token_exists ? "Ada" : "Belum ada"}</span> },
+    ...(session?.modules ?? []).map<Column<TenantData>>((module) => ({
+      key: `module-${module.code}`,
+      header: module.label,
+      hideOnMobile: true,
+      cell: (t) => {
+        const state = data?.moduleState?.[String(t.id)]?.[module.code];
+        if (!state) return <span className="text-sm text-stone-400">-</span>;
+        const labels = session?.module_override_labels;
+        return (
+          <span className="flex flex-wrap items-center gap-1.5" data-tenant-module={module.code} data-enabled={state.enabled ? "yes" : "no"}>
+            <Badge tone={state.enabled ? "success" : "neutral"}>{state.enabled ? "Terbuka" : "Tertutup"}</Badge>
+            {state.source !== "plan" ? <span className="text-xs text-stone-500">{labels?.[state.source] ?? state.source}</span> : null}
+          </span>
+        );
+      },
+    })),
     { key: "status", header: "Status", cell: (t) => <Badge tone={t.is_active ? "success" : "danger"}>{t.is_active ? "Aktif" : "Nonaktif"}</Badge> },
     {
       key: "actions",
@@ -195,7 +213,11 @@ export default function PlatformTenantsPage() {
                 <dd className="font-medium text-ink">{current.stock_api_token_exists ? "Ada" : "Belum ada"}</dd>
               </div>
             </dl>
-            <EditTenantForm key={`${current.id}:${current.updated_at ?? ""}`} tenant={current} />
+            <EditTenantForm
+              key={`${current.id}:${current.updated_at ?? ""}:${JSON.stringify(data?.moduleState?.[String(current.id)] ?? {})}`}
+              tenant={current}
+              modules={data?.moduleState?.[String(current.id)]}
+            />
           </div>
         ) : !data ? (
           <div className="space-y-3" aria-busy="true">

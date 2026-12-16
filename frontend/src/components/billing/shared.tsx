@@ -18,6 +18,8 @@ export interface PlanData {
   max_skus: number | null;
   is_active: boolean;
   sort_order: number;
+  /** Kode modul yang dibuka paket ini (mis. "attendance"). */
+  modules?: string[] | null;
   subscriptions_count?: number;
   updated_at?: string | null;
 }
@@ -140,4 +142,10 @@ export function UsageMeterRow({ row }: { row: UsageRow }) {
       ) : null}
     </div>
   );
+}
+
+/** Nama modul yang dibuka paket, mis. "Absensi & Karyawan". */
+export function planModuleLabels(plan: Pick<PlanData, "modules"> | null | undefined, catalog: { code: string; label: string }[] = []): string[] {
+  const codes = plan?.modules ?? [];
+  return catalog.filter((m) => codes.includes(m.code)).map((m) => m.label);
 }

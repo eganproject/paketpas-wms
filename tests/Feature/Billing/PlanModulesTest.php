@@ -90,6 +90,17 @@ class PlanModulesTest extends TestCase
         // Menu Absensi hilang.
         $this->assertNotContains('Absensi', $this->navLabels($admin));
 
+        // Tampilan baru (Next.js): halaman modul ditolak lewat jembatan JSON,
+        // izin modul tidak dikirim, dan sesi menandai modul tertutup.
+        $next = ['X-Paketpas-Client' => 'next', 'Accept' => 'application/json'];
+        $this->actingAs($admin)->withHeaders($next)->get(route('admin.attendance.index'))->assertForbidden();
+        $this->actingAs($admin)->withHeaders($next)->get(route('admin.employees.index'))->assertForbidden();
+        $session = $this->actingAs($admin)->withHeaders($next)->get(route('admin.frontend.session'))->assertOk();
+        $this->assertNotContains('employees.view', $session->json('permissions'));
+        $this->assertNotContains('attendance.view', $session->json('permissions'));
+        $this->assertSame([false], array_column($session->json('modules'), 'enabled'));
+        $this->assertNotContains('Absensi', array_column($session->json('navigation'), 'label'));
+
         // API HP: absen ditolak dengan JSON yang jelas, menu absen di HP mati.
         $token = MobileToken::issue($admin, 'HP')[1];
         $this->withToken($token)->getJson('/api/mobile/absen')
@@ -116,6 +127,12 @@ class PlanModulesTest extends TestCase
         $this->actingAs($admin)->get(route('admin.attendance.index'))->assertOk();
         $this->actingAs($admin)->get(route('admin.employees.index'))->assertOk();
         $this->assertContains('Absensi', $this->navLabels($admin));
+
+        $session = $this->actingAs($admin)->withHeaders(['X-Paketpas-Client' => 'next', 'Accept' => 'application/json'])
+            ->get(route('admin.frontend.session'))->assertOk();
+        $this->assertSame([['code' => ModuleAccess::ATTENDANCE, 'enabled' => true]],
+            array_map(fn (array $m) => ['code' => $m['code'], 'enabled' => $m['enabled']], $session->json('modules')));
+        $this->assertContains('employees.view', $session->json('permissions'));
 
         $token = MobileToken::issue($admin, 'HP')[1];
         $this->withToken($token)->getJson('/api/mobile/me')->assertOk()->assertJsonPath('user.can.absen', true);

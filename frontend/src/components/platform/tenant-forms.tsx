@@ -2,13 +2,18 @@
 
 import type { FormEvent } from "react";
 import { Icons } from "@/components/icons";
+import { useSession } from "@/components/session";
 import { PasswordField } from "@/components/profile/password-field";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm";
 import { Field } from "@/components/ui/field";
-import { Checkbox, Input } from "@/components/ui/input";
+import { Checkbox, Input, Select } from "@/components/ui/input";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { useForm } from "@/hooks/use-form";
+import type { ModuleOverride } from "@/lib/types";
+
+/** Status modul satu klien: setelan manual dan hasil akhirnya. */
+export type TenantModuleState = Record<string, { source: ModuleOverride; enabled: boolean }>;
 
 export interface TenantData {
   id: number;
@@ -58,8 +63,17 @@ export function CreateTenantForm() {
   );
 }
 
-export function EditTenantForm({ tenant }: { tenant: TenantData }) {
-  const form = useForm({ name: tenant.name, is_active: tenant.is_active });
+export function EditTenantForm({ tenant, modules = {} }: { tenant: TenantData; modules?: TenantModuleState }) {
+  const { session } = useSession();
+  const catalog = session?.modules ?? [];
+  const overrideLabels = session?.module_override_labels ?? { plan: "Ikut paket", on: "Selalu aktif", off: "Selalu mati" };
+  const form = useForm({
+    name: tenant.name,
+    is_active: tenant.is_active,
+    modules: {} as Record<string, ModuleOverride>,
+  });
+  // Pilihan yang belum diubah tetap memakai setelan yang tersimpan.
+  const moduleValue = (code: string): ModuleOverride => form.values.modules[code] ?? modules[code]?.source ?? "plan";
   const action = useAdminAction({ followRedirect: false });
   const confirm = useConfirm();
   const submit = async (event: FormEvent) => {
@@ -73,7 +87,12 @@ export function EditTenantForm({ tenant }: { tenant: TenantData }) {
       });
       if (!ok) return;
     }
-    action.mutate({ method: "PUT", path: `/admin/platform/tenants/${tenant.id}`, body: form.values }, { onError: (e) => form.setErrors(e.errors) });
+    const body = {
+      name: form.values.name,
+      is_active: form.values.is_active,
+      modules: Object.fromEntries(catalog.map((m) => [m.code, moduleValue(m.code)])),
+    };
+    action.mutate({ method: "PUT", path: `/admin/platform/tenants/${tenant.id}`, body }, { onError: (e) => form.setErrors(e.errors) });
   };
   return (
     <form onSubmit={submit} noValidate className="space-y-4">
@@ -93,6 +112,24 @@ export function EditTenantForm({ tenant }: { tenant: TenantData }) {
           </p>
         ) : null}
       </div>
+      {catalog.map((module) => {
+        const state = modules[module.code];
+        return (
+          <Field
+            key={module.code}
+            label={`Modul ${module.label}`}
+            hint={`Sekarang ${state?.enabled ? "terbuka" : "tertutup"}. "Ikut paket" memakai isi paket langganannya; klien tanpa langganan tetap terbuka.`}
+            error={form.error("modules")}
+          >
+            <Select
+              data-tenant-module-select={module.code}
+              value={moduleValue(module.code)}
+              onChange={(e) => form.set("modules", { ...form.values.modules, [module.code]: e.target.value as ModuleOverride })}
+              options={(Object.keys(overrideLabels) as ModuleOverride[]).map((mode) => ({ value: mode, label: overrideLabels[mode] }))}
+            />
+          </Field>
+        );
+      })}
       <Button type="submit" loading={action.isPending}>
         <Icons.check /> Simpan
       </Button>

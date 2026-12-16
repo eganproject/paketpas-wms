@@ -67,6 +67,23 @@ class ModuleAccess
         return array_keys(self::MODULES);
     }
 
+    /**
+     * Daftar modul untuk tampilan (tanpa awalan hak akses).
+     *
+     * @return list<array{code: string, label: string, description: string}>
+     */
+    public static function catalog(): array
+    {
+        return collect(self::MODULES)
+            ->map(fn (array $module, string $code) => [
+                'code' => $code,
+                'label' => $module['label'],
+                'description' => $module['description'],
+            ])
+            ->values()
+            ->all();
+    }
+
     public function enabled(?int $tenantId, string $module): bool
     {
         if ($tenantId === null || ! isset(self::MODULES[$module])) {
