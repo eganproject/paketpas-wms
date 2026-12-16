@@ -12,7 +12,8 @@ import { useConfirm } from "@/components/ui/confirm";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { EmptyState, ErrorState } from "@/components/ui/feedback";
 import { FilterChips, SearchInput, Toolbar } from "@/components/ui/filters";
-import { MonthInput } from "@/components/ui/input";
+import { MonthInput, Select } from "@/components/ui/input";
+import { namedOptions, statusChips, toneOf } from "@/components/hr/shared";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
 import { Sheet } from "@/components/ui/sheet";
@@ -27,7 +28,10 @@ interface LeavesIndex {
   leaves: Paginated<LeaveData>;
   month: string;
   counts: Record<string, number>;
+  statusCounts: Record<string, number> | [];
   awayToday: number;
+  leaveTypes: Array<{ id: number; name: string; category: string; is_active: boolean }>;
+  positions: Array<{ id: number; name: string }>;
 }
 
 function duration(leave: LeaveData) {
@@ -45,7 +49,8 @@ export default function LeavesPage() {
   const leaves = data?.leaves.data ?? [];
   const counts = data?.counts ?? {};
   const month = get("month") || (data ? toMonthInput(data.month) : "");
-  const filtered = Boolean(get("search") || get("type") || get("month"));
+  const statusCounts = (data && !Array.isArray(data.statusCounts) ? data.statusCounts : {}) as Record<string, number>;
+  const filtered = Boolean(get("search") || get("type") || get("month") || get("status") || get("leave_type") || get("position"));
   const setOpen = (id: number | null) => update({ buka: id }, { resetPage: false, replace: false });
 
   const remove = async (leave: LeaveData) => {
@@ -73,6 +78,7 @@ export default function LeavesPage() {
       ),
     },
     { key: "type", header: "Jenis", sortKey: "type", cell: (l) => <Badge tone={tone(l.variant)}>{l.type_label}</Badge> },
+    { key: "status", header: "Status", cell: (l) => (l.status_label ? <Badge tone={toneOf(l.status_tone)}>{l.status_label}</Badge> : null) },
     { key: "date", header: "Tanggal", sortKey: "date", cell: (l) => <span className="whitespace-nowrap text-stone-700">{l.period_label}</span> },
     { key: "days", header: "Lama", align: "right", cell: (l) => <span className="tabular text-stone-700">{duration(l)}</span> },
     {
@@ -134,8 +140,8 @@ export default function LeavesPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Izin, Sakit & Cuti"
-        summary="Ketidakhadiran yang punya keterangan. Hari-hari ini tidak dihitung tidak hadir."
+        title="Cuti, Izin & Sakit"
+        summary="Ketidakhadiran yang punya keterangan. Yang disetujui tidak dihitung tidak hadir; yang menunggu diputus di Persetujuan HR."
         actions={
           <Can ability="leaves.create">
             <Button asChild>
@@ -162,11 +168,14 @@ export default function LeavesPage() {
             onChange={(type) => update({ type })}
             chips={[{ value: "", label: "Semua jenis" }, ...LEAVE_TYPES.map((t) => ({ value: t.value, label: t.label, count: data ? counts[t.value] ?? 0 : undefined }))]}
           />
+          <FilterChips label="Status" value={get("status")} onChange={(status) => update({ status })} chips={statusChips(data ? statusCounts : undefined)} />
           <Toolbar>
             <SearchInput value={get("search")} onChange={(search) => update({ search })} placeholder="Cari nama karyawan..." className="min-w-0 flex-1" />
+            <Select aria-label="Jenis cuti" value={get("leave_type")} onChange={(e) => update({ leave_type: e.target.value })} placeholder="Semua jenis cuti" options={[{ value: "", label: "Semua jenis cuti" }, ...namedOptions(data?.leaveTypes)]} className="sm:w-48" />
+            <Select aria-label="Jabatan" value={get("position")} onChange={(e) => update({ position: e.target.value })} placeholder="Semua jabatan" options={[{ value: "", label: "Semua jabatan" }, ...namedOptions(data?.positions)]} className="sm:w-44" />
             <MonthInput aria-label="Bulan" value={month} onChange={(e) => update({ month: e.target.value || null })} className="sm:w-44" />
             {filtered ? (
-              <Button variant="ghost" onClick={() => update({ search: null, type: null, month: null })}>
+              <Button variant="ghost" onClick={() => update({ search: null, type: null, month: null, status: null, leave_type: null, position: null })}>
                 <Icons.refresh /> Reset
               </Button>
             ) : null}
@@ -221,6 +230,8 @@ export default function LeavesPage() {
               { label: "Karyawan", value: [openLeave.employee?.name, openLeave.employee?.code].filter(Boolean).join(" · ") },
               { label: "Jabatan", value: openLeave.employee?.position, hidden: !openLeave.employee?.position },
               { label: "Jenis", value: <Badge tone={tone(openLeave.variant)}>{openLeave.type_label}</Badge> },
+              { label: "Status", value: openLeave.status_label ? <Badge tone={toneOf(openLeave.status_tone)}>{openLeave.status_label}</Badge> : "—" },
+              { label: "Alasan ditolak", value: openLeave.rejection_reason, hidden: !openLeave.rejection_reason },
               { label: "Tanggal", value: openLeave.period_label },
               { label: "Lama", value: duration(openLeave) },
               { label: "Alasan", value: openLeave.reason || "—" },

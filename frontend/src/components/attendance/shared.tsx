@@ -39,6 +39,12 @@ export interface EmployeeData {
   machine_pin: string | null;
   joined_at: string | null;
   is_active: boolean;
+  supervisor_id?: number | null;
+  shift_pattern_id?: number | null;
+  pattern_start_date?: string | null;
+  employment_status?: string | null;
+  employment_status_label?: string | null;
+  contract_end_date?: string | null;
   method_label: string | null;
   initials: string | null;
   work_shift?: WorkShiftData | null;
@@ -74,6 +80,13 @@ export interface LeaveData {
   period_label: string | null;
   has_attachment: boolean;
   created_at?: string;
+  leave_type_id?: number | null;
+  days_taken?: number | string | null;
+  status?: "pending" | "approved" | "rejected" | "cancelled";
+  status_label?: string | null;
+  status_tone?: string | null;
+  rejection_reason?: string | null;
+  leave_type?: { id: number; name: string } | null;
   employee?: Pick<EmployeeData, "id" | "code" | "name" | "position"> | null;
   creator?: { id: number; name: string } | null;
 }

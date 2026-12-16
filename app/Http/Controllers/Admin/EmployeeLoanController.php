@@ -69,10 +69,11 @@ class EmployeeLoanController extends Controller implements HasMiddleware
         ]);
     }
 
-    public function show(EmployeeLoan $employeeLoan): View
+    public function show(Request $request, EmployeeLoan $employeeLoan, RequestPresenter $presenter): View
     {
         return view('admin.employee-loans.show', [
-            'loan' => $employeeLoan->load(['employee:id,code,name,position', 'schedule.payrollRun:id,code,period', 'approvals.decider:id,name']),
+            'loan' => $employeeLoan->load(['employee:id,code,name,position', 'schedule.payrollRun:id,code,period']),
+            'request' => $presenter->one($presenter->hydrate(collect([(object) ['request_type' => 'loan', 'id' => $employeeLoan->id]]))->first(), $request->user()),
         ]);
     }
 

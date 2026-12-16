@@ -28,7 +28,7 @@ use Illuminate\View\View;
 
 /**
  * Pengajuan Saya: halaman mandiri karyawan (akun yang terhubung ke data
- * karyawan). Tidak butuh izin apa pun selain gerbang 'self-service'
+ * karyawan). Tidak butuh izin apa pun selain gerbang 'hr-requests.self-service'
  * (modul Absensi aktif + setelan hr.self_service menyala).
  *
  * Atasan juga memutus pengajuan bawahannya dari sini.

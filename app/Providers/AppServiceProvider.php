@@ -185,9 +185,14 @@ class AppServiceProvider extends ServiceProvider
             return $user->hasPermission($ability) ?: null;
         });
 
+        // Gerbang HRIS berawalan 'hr-requests.' supaya ikut tertutup bila
+        // modul Absensi dimatikan (ModuleAccess::deniesAbility).
+        // Kotak Persetujuan HR: boleh melihat riwayat atau boleh memutus.
+        Gate::define('hr-requests.inbox', fn (User $user) => $user->can('hr-requests.view') || $user->can('hr-requests.approve'));
+
         // Pengajuan Saya: akun yang terhubung ke data karyawan, tanpa izin
         // khusus. Atasan memutus pengajuan bawahan dari halaman yang sama.
-        Gate::define('self-service', fn (User $user) => ModuleAccess::active(ModuleAccess::ATTENDANCE)
+        Gate::define('hr-requests.self-service', fn (User $user) => ModuleAccess::active(ModuleAccess::ATTENDANCE)
             && (bool) module_setting('hr.self_service')
             && $user->employee()->exists());
     }

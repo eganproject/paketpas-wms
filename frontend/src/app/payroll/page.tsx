@@ -13,7 +13,7 @@ import { DataTable, type Column } from "@/components/ui/data-table";
 import { Alert, EmptyState, ErrorState } from "@/components/ui/feedback";
 import { Field } from "@/components/ui/field";
 import { FilterChips, Toolbar } from "@/components/ui/filters";
-import { MonthInput, Select, Textarea } from "@/components/ui/input";
+import { Checkbox, DateInput, MonthInput, Select, Textarea } from "@/components/ui/input";
 import { Modal } from "@/components/ui/dialog";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
@@ -210,13 +210,13 @@ export default function PayrollPage() {
 }
 
 function CreateRunModal({ open, onOpenChange, data }: { open: boolean; onOpenChange: (open: boolean) => void; data: PayrollIndex }) {
-  const form = useForm({ period: data.suggestedPeriod, notes: "" });
+  const form = useForm({ period: data.suggestedPeriod, notes: "", with_thr: false, thr_date: "" });
   const action = useAdminAction();
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     action.mutate(
-      { method: "POST", path: "/admin/payroll", body: { period: form.values.period, notes: form.values.notes || null } },
+      { method: "POST", path: "/admin/payroll", body: { period: form.values.period, notes: form.values.notes || null, thr_date: form.values.with_thr ? form.values.thr_date || null : null } },
       { onError: (e) => form.setErrors(e.errors), onSuccess: () => onOpenChange(false) },
     );
   };
@@ -242,6 +242,17 @@ function CreateRunModal({ open, onOpenChange, data }: { open: boolean; onOpenCha
         <Field label="Bulan gaji" error={form.error("period")} required>
           <MonthInput value={form.values.period} onChange={(e) => form.set("period", e.target.value)} />
         </Field>
+        <Checkbox
+          checked={form.values.with_thr}
+          onChange={(e) => form.set("with_thr", e.target.checked)}
+          label="Sertakan THR"
+          description="THR keagamaan (PP 36/2021): masa kerja ≥ 12 bulan dapat 1 bulan upah, di bawahnya proporsional. Dasar upah diatur di Pengaturan Modul › Penggajian."
+        />
+        {form.values.with_thr ? (
+          <Field label="Tanggal hari raya" hint="Masa kerja dihitung sampai tanggal ini." error={form.error("thr_date")} required>
+            <DateInput value={form.values.thr_date} onChange={(e) => form.set("thr_date", e.target.value)} />
+          </Field>
+        ) : null}
         <Field label="Catatan" error={form.error("notes")}>
           <Textarea value={form.values.notes} onChange={(e) => form.set("notes", e.target.value)} maxLength={500} rows={2} />
         </Field>

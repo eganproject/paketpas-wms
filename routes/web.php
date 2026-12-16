@@ -408,7 +408,7 @@ Route::middleware('auth')
             Route::post('leave-balances/adjust', [\App\Http\Controllers\Admin\LeaveBalanceController::class, 'adjust'])->name('leave-balances.adjust');
             Route::delete('leave-balances/adjustments/{adjustment}', [\App\Http\Controllers\Admin\LeaveBalanceController::class, 'destroyAdjustment'])->name('leave-balances.adjustments.destroy');
 
-            Route::middleware('can:self-service')->group(function () {
+            Route::middleware('can:hr-requests.self-service')->group(function () {
                 Route::get('self-service', [\App\Http\Controllers\Admin\SelfServiceController::class, 'index'])->name('self-service.index');
                 Route::post('self-service/{kind}', [\App\Http\Controllers\Admin\SelfServiceController::class, 'store'])->whereIn('kind', \App\Http\Controllers\Admin\SelfServiceController::KINDS)->name('self-service.store');
                 Route::get('self-service/payslips/{payslip}/pdf', [\App\Http\Controllers\Admin\SelfServiceController::class, 'payslip'])->name('self-service.payslip');
