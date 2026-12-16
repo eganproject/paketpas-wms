@@ -37,7 +37,7 @@ class NavigationTest extends TestCase
         $sections = collect($this->sectionsFor($this->admin));
 
         // Kelompok menu mengikuti pekerjaan.
-        $this->assertSame(['Penjualan', 'Transaksi Stok', 'Master Data', 'Absensi', 'Laporan', 'Pengaturan', 'Admin Platform'],
+        $this->assertSame(['Penjualan', 'Transaksi Stok', 'Master Data', 'Produksi & Pembelian', 'Keuangan', 'Absensi', 'Laporan', 'Pengaturan', 'Admin Platform'],
             $sections->pluck('label')->filter()->values()->all());
 
         // Menu samping dibuat pendek: halaman berkaitan menjadi tab.
@@ -131,7 +131,7 @@ class NavigationTest extends TestCase
     {
         $stock = $this->item($this->sectionsFor($this->admin), 'Laporan Stok');
 
-        $this->assertSame(['admin.reports.stock', 'admin.movements.index', 'admin.reports.restock'],
+        $this->assertSame(['admin.reports.stock', 'admin.movements.index', 'admin.reports.inventory-valuation', 'admin.reports.restock'],
             collect($stock['tabs'])->pluck('route')->all());
         // Menu samping menunjuk ke tab pertama.
         $this->assertSame(route('admin.reports.stock'), $stock['href']);

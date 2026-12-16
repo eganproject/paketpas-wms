@@ -372,6 +372,9 @@ Route::middleware('auth')
         });
 
         Route::put('users/{user}/permissions', [UserController::class, 'updatePermissions'])->name('users.permissions.update');
+        // Bahan Baku, Pembelian, Produksi, Akuntansi (modul opsional).
+        require __DIR__.'/manufacturing.php';
+
         Route::resource('users', UserController::class);
         Route::resource('roles', RoleController::class)->except('show');
 

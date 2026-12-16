@@ -7,6 +7,7 @@ use App\Models\Inbound;
 use App\Models\Outbound;
 use App\Models\Product;
 use App\Models\ProductImport;
+use App\Models\ProductionOrder;
 use App\Models\ReturnReceipt;
 use App\Models\StockAdjustment;
 use App\Models\StockMovement;
@@ -692,6 +693,31 @@ class StockService
     }
 
     /**
+     * Hasil produksi masuk stok: hasil bagus ke saldo layak jual, hasil cacat
+     * ke saldo rusak. Dipanggil App\Production\Production di dalam
+     * transaksinya.
+     *
+     * @param  iterable<\App\Models\ProductionOrderOutput>  $outputs
+     */
+    public function postProductionOutput(ProductionOrder $order, iterable $outputs): void
+    {
+        DB::transaction(function () use ($order, $outputs) {
+            foreach ($outputs as $output) {
+                if ($output->good_quantity > 0) {
+                    $this->move($output->product_id, 'in', $output->good_quantity, $order, "Hasil produksi {$order->code}");
+                }
+
+                if ($output->reject_quantity > 0) {
+                    $this->move(
+                        $output->product_id, 'in', $output->reject_quantity, $order,
+                        "Hasil produksi cacat {$order->code}", StockMovement::BUCKET_DAMAGED,
+                    );
+                }
+            }
+        });
+    }
+
+    /**
      * Catat satu pergerakan stok dan perbarui saldo barang.
      *
      * Tiap barang punya dua saldo: layak jual dan rusak, dan keduanya
@@ -705,7 +731,7 @@ class StockService
         int $productId,
         string $type,
         int $quantity,
-        Inbound|Outbound|ReturnReceipt|ProductImport|StockAdjustment|StockOpname|DamagedDisposal|StockTransfer $reference,
+        Inbound|Outbound|ReturnReceipt|ProductImport|StockAdjustment|StockOpname|DamagedDisposal|StockTransfer|ProductionOrder $reference,
         string $description,
         string $bucket = StockMovement::BUCKET_GOOD,
         ?int $warehouseId = null,
@@ -773,6 +799,8 @@ class StockService
             'quantity' => $quantity,
             'balance_after' => $balance,
             'warehouse_balance_after' => $warehouseBalance,
+            // HPP saat mutasi, dasar nilai jurnal persediaan (modul Akuntansi).
+            'unit_cost' => $product->cost,
             'reference_type' => $reference->getMorphClass(),
             'reference_id' => $reference->getKey(),
             'description' => $description,
