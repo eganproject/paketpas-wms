@@ -181,4 +181,45 @@ class IntegrationAuditDec2026Test extends ManufacturingTestCase
         $update([ModuleAccess::ACCOUNTING => 'on', ModuleAccess::MULTI_WAREHOUSE => 'off'])
             ->assertSessionHas('success', fn ($message) => str_contains($message, '3 unit stok di gudang selain gudang utama'));
     }
+
+    public function test_inbound_without_po_uses_chosen_counter_account_and_moves_old_balances(): void
+    {
+        $product = $this->product('KAOS-01', 40000);
+        $inbound = \App\Models\Inbound::create(['code' => \App\Models\Inbound::nextCode(), 'date' => now(), 'status' => \App\Models\Inbound::STATUS_DRAFT]);
+        $inbound->items()->create(['product_id' => $product->id, 'quantity' => 5]);
+        $this->post(route('admin.inbounds.submit', $inbound))->assertSessionHasNoErrors();
+        $this->assertSame(5, $product->fresh()->stock);
+
+        // Bawaan: Ekuitas Saldo Awal Persediaan, bukan Barang Diterima Belum Ditagih.
+        $this->assertSame(200000.0, $this->balance('inventory_goods'));
+        $this->assertSame(200000.0, $this->balance('opening_inventory_equity'));
+        $this->assertSame(0.0, $this->balance('grni'));
+
+        // Diganti di Pengaturan Modul: jurnal lama ikut pindah.
+        $this->get(route('admin.settings.index'))->assertOk();
+        $this->put(route('admin.settings.update', 'accounting'), ['settings' => [
+            'accounting.inbound_counter_account' => 'other_payable',
+        ]])->assertSessionHasNoErrors();
+        $this->assertSame(200000.0, $this->balance('other_payable'));
+        $this->assertSame(0.0, $this->balance('opening_inventory_equity'));
+        $this->put(route('admin.settings.update', 'accounting'), ['settings' => [
+            'accounting.inbound_counter_account' => 'grni',
+        ]])->assertSessionHasErrors();
+
+        // Data lama (dijurnal ke GRNI sebelum pembaruan): penyusul jurnal memindahkannya.
+        $grni = \App\Models\Account::where('system_key', 'grni')->value('id');
+        $payable = \App\Models\Account::where('system_key', 'other_payable')->value('id');
+        \App\Models\JournalLine::where('account_id', $payable)->update(['account_id' => $grni]);
+        $this->assertSame(200000.0, $this->balance('grni'));
+        $this->artisan('accounting:catch-up', ['--force' => true])->assertSuccessful();
+        $this->assertSame(0.0, $this->balance('grni'));
+        $this->assertSame(200000.0, $this->balance('other_payable'));
+        $this->assertJournalsBalanced();
+
+        // Pengguna tanpa izin akun tidak bisa mengubahnya.
+        $viewer = $this->userWith(['settings.view', 'settings.update', 'accounts.view']);
+        $this->actingAs($viewer)->put(route('admin.settings.update', 'accounting'), ['settings' => [
+            'accounting.inbound_counter_account' => 'opening_inventory_equity',
+        ]])->assertForbidden();
+    }
 }

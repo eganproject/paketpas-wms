@@ -53,6 +53,14 @@ abstract class ModuleDefinition
         return 'settings.update';
     }
 
+    /**
+     * Dipanggil sesudah setelan modul ini disimpan, mis. untuk menghitung
+     * ulang data yang bergantung pada setelan itu.
+     *
+     * @param  list<string>  $changed  kunci yang berubah
+     */
+    public function saved(array $changed): void {}
+
     /** @return list<Setting> */
     public function settings(): array
     {

@@ -144,6 +144,10 @@ class ModuleSettings
             }
         });
 
+        if ($changed !== []) {
+            $definition->saved($changed);
+        }
+
         return $changed;
     }
 

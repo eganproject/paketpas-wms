@@ -40,17 +40,18 @@ Mengikuti `docs/MULTI-GUDANG.md`:
 - **Rencana**: bahan dihitung otomatis dari resep, boleh diubah manual.
 - **Mulai**: bahan keluar dari stok bahan dengan HPP saat itu = nilai WIP. Bahan tambahan bisa dikeluarkan di tengah jalan.
 - **Selesai**: isi jumlah bagus dan reject per barang, sisa bahan yang kembali dan scrap per bahan (kembali + scrap ≤ keluar). Sisa kembali masuk stok bahan dengan harga keluarnya. Scrap dicatat sebagai bahan terpakai.
-- **HPP hasil** = (nilai bahan terpakai termasuk scrap + biaya tambahan) / jumlah bagus, dibagi antar barang jadi menurut HPP standar resepnya. Reject masuk **Stok Karantina** tanpa nilai. Bila tidak ada yang bagus, seluruh biaya jadi beban rugi produksi.
+- **HPP hasil** = (nilai bahan terpakai termasuk scrap + biaya tambahan) / jumlah bagus, dibagi antar barang jadi menurut HPP standar resepnya. Reject masuk **Stok Karantina** dengan nilai HPP per unit hasil (di jurnal mengurangi rugi produksi). Bila tidak ada yang bagus, seluruh biaya jadi beban rugi produksi.
 - **Batal** saat WIP: semua bahan kembali ke stok bahan.
 
 ## Akuntansi
 - Bagan akun bawaan dibuat otomatis (`App\Accounting\AccountChart::DEFAULTS`, kunci `system_key`). Akun sistem tidak bisa ganti tipe atau dinonaktifkan.
 - **Jurnal otomatis** (`App\Accounting\AutoJournal`) per dokumen dan tujuan (`purpose`), selalu dibangun ulang dari keadaan dokumen sehingga aman diulang:
-  - Barang masuk/keluar/retur/opname/penyesuaian/pemusnahan → persediaan barang vs barang diterima belum ditagih / HPP / selisih persediaan.
+  - Barang masuk tanpa PO → persediaan barang vs akun lawan pilihan klien di **Pengaturan Modul > Akuntansi** (`accounting.inbound_counter_account`): Ekuitas Saldo Awal Persediaan (3-9100, bawaan) atau Utang Usaha Lain-lain (2-1800). Mengganti pilihan menjurnal ulang semua barang masuk lama. Dulu dijurnal ke Barang Diterima Belum Ditagih (menggantung karena tidak pernah ditagih); saldo lama itu dipindah otomatis oleh `accounting:catch-up` sesudah pembaruan.
+  - Barang keluar/retur/opname/penyesuaian/pemusnahan → persediaan barang vs HPP / selisih persediaan.
   - Penjualan (barang keluar terposting) → piutang marketplace atau piutang usaha vs penjualan.
   - Retur pesanan marketplace (penerimaan retur yang terhubung ke resi terkirim) → Retur Penjualan (4-1100, kontra pendapatan) vs piutang marketplace, sebanding unit yang kembali; total semua retur satu resi tidak melebihi nilai penjualannya.
   - Penerimaan PO → persediaan vs barang diterima belum ditagih (GRNI). Tagihan → GRNI + ongkos angkut + PPN masukan vs utang usaha (diskon ke potongan pembelian). Pembayaran → utang usaha vs kas.
-  - Produksi mulai → WIP vs persediaan bahan; selesai → persediaan barang + rugi produksi vs WIP + utang biaya produksi (biaya tambahan).
+  - Produksi mulai → WIP vs persediaan bahan; selesai → persediaan barang + rugi produksi vs WIP + utang biaya produksi (biaya tambahan). Unit cacat (karantina) ikut dinilai HPP hasilnya dan mengurangi rugi produksi, supaya akun persediaan sama dengan laporan nilai persediaan; bila dibuang, nilainya jadi beban selisih persediaan.
 - **Jurnal umum** untuk transaksi di luar sistem (modal, sewa, listrik, penyusutan). Bisa dibatalkan; jurnal otomatis hanya berubah lewat dokumennya.
 - **Jurnal Ulang** (`journals.create`) membuat ulang semua jurnal otomatis termasuk gaji (disetujui/dibayar).
 - **Penyusul otomatis**: `php artisan accounting:catch-up` (terjadwal tiap 5 menit, juga dijalankan di antrean saat saklar Akuntansi diubah dari dashboard pemilik). Klien yang modul Akuntansinya baru terbuka (saklar pemilik, ganti paket, langganan aktif lagi) dijurnal ulang sekali; saat tertutup, tandanya (`app_settings.accounting.journals_synced_at`) dihapus supaya dokumen selama tertutup ikut dijurnal ketika dibuka lagi.
