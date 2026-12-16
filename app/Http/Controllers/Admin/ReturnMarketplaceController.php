@@ -213,6 +213,8 @@ class ReturnMarketplaceController extends Controller implements HasMiddleware
             'status' => ReturnReceipt::STATUS_DRAFT,
             // Label fisiknya baru saja discan operator.
             'resi_verified_at' => now(),
+            // Kondisinya baru dinilai saat operator menekan Terima.
+            'condition_pending' => true,
             'user_id' => auth()->id(),
         ]);
     }
@@ -550,6 +552,9 @@ class ReturnMarketplaceController extends Controller implements HasMiddleware
                 'reason' => $data['reason'] ?? null,
                 'note' => $data['note'] ?? null,
             ]));
+
+            // Operator baru saja menilai kondisi tiap barang di stasiun.
+            $return->forceFill(['condition_pending' => false])->save();
         });
 
         $return->load('items.product');
@@ -612,6 +617,8 @@ class ReturnMarketplaceController extends Controller implements HasMiddleware
                 'code' => ReturnReceipt::nextCode(),
                 'date' => now()->toDateString(),
                 'type' => ReturnReceipt::TYPE_MARKETPLACE,
+                // Retur kembali ke gudang yang mengirim pesanannya.
+                'warehouse_id' => $order->warehouseId(),
                 'user_id' => auth()->id(),
             ]);
 
@@ -624,6 +631,8 @@ class ReturnMarketplaceController extends Controller implements HasMiddleware
                 'status' => ReturnReceipt::STATUS_DRAFT,
                 // Resi baru saja discan di stasiun ini.
                 'resi_verified_at' => now(),
+                // Isinya disalin dari pesanan; kondisinya dinilai saat Terima.
+                'condition_pending' => true,
             ])->save();
 
             $return->items()->delete();

@@ -226,7 +226,7 @@ class StockService
                     abs($difference),
                     $adjustment,
                     $adjustment->isForDamaged()
-                        ? "Penyesuaian stok rusak {$adjustment->code} — {$adjustment->reason}"
+                        ? "Penyesuaian stok karantina {$adjustment->code} — {$adjustment->reason}"
                         : "Penyesuaian stok {$adjustment->code} — {$adjustment->reason}",
                     // Saldo yang dikoreksi disebut dokumennya: layak jual atau rusak.
                     $adjustment->stockBucket(),
@@ -258,7 +258,7 @@ class StockService
             ]);
         }
 
-        $disposal->loadMissing('items.product');
+        $disposal->loadMissing('items.product', 'outputs.product');
 
         if ($blockers = $disposal->postingBlockers()) {
             throw ValidationException::withMessages(['status' => $blockers]);
@@ -268,13 +268,15 @@ class StockService
             $source = $disposal->sourceBucket();
             $target = $disposal->targetBucket();
 
-            $leaving = $disposal->isFromDamaged()
-                ? "Barang rusak {$disposal->code} — {$disposal->actionLabel()}"
-                : "Pengeluaran barang {$disposal->code} — {$disposal->actionLabel()}";
+            $leaving = match (true) {
+                $disposal->isRework() => "Bahan rakit ulang {$disposal->code}",
+                $disposal->isFromDamaged() => "Barang karantina {$disposal->code} — {$disposal->actionLabel()}",
+                default => "Pengeluaran barang {$disposal->code} — {$disposal->actionLabel()}",
+            };
 
             $arriving = match ($target) {
                 StockMovement::BUCKET_GOOD => "Perbaikan barang rusak {$disposal->code}",
-                StockMovement::BUCKET_DAMAGED => "Ditandai rusak {$disposal->code}",
+                StockMovement::BUCKET_DAMAGED => "Masuk karantina {$disposal->code}",
                 default => null,
             };
 
@@ -283,6 +285,16 @@ class StockService
 
                 if ($target !== null) {
                     $this->move($item->product_id, 'in', $item->quantity, $disposal, $arriving, $target);
+                }
+            }
+
+            // Hasil rakit ulang: barang jadi masuk stok layak jual dengan nomor
+            // dokumen yang sama, jadi bahan dan hasilnya bisa ditelusuri
+            // bersama di kartu stok.
+            if ($disposal->isRework()) {
+                foreach ($disposal->outputs as $output) {
+                    $this->move($output->product_id, 'in', $output->quantity, $disposal,
+                        "Hasil rakit ulang {$disposal->code}", StockMovement::BUCKET_GOOD);
                 }
             }
 
@@ -701,7 +713,7 @@ class StockService
 
             throw ValidationException::withMessages([
                 'items' => $bucket === StockMovement::BUCKET_DAMAGED
-                    ? "Stok rusak {$product->name}{$where} tidak mencukupi (tersisa {$left} {$product->unit})."
+                    ? "Stok karantina {$product->name}{$where} tidak mencukupi (tersisa {$left} {$product->unit})."
                     : "Stok {$product->name}{$where} tidak mencukupi (tersisa {$left} {$product->unit}).",
             ]);
         }

@@ -33,7 +33,7 @@ interface AdjustmentsIndex {
 
 const BUCKETS = [
   { value: "good", label: "Stok layak jual" },
-  { value: "damaged", label: "Stok rusak" },
+  { value: "damaged", label: "Stok karantina" },
 ];
 
 const STATUSES = [
@@ -94,7 +94,7 @@ export default function AdjustmentsPage() {
         <div className="min-w-0">
           <p className="flex flex-wrap items-center gap-1.5 text-sm text-stone-800">
             {a.reason}
-            {a.is_for_damaged ? <Badge tone="danger">Stok rusak</Badge> : null}
+            {a.is_for_damaged ? <Badge tone="danger">Stok karantina</Badge> : null}
           </p>
           {a.note ? <p className="max-w-xs truncate text-[11px] text-stone-400">{a.note}</p> : null}
         </div>

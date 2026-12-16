@@ -142,6 +142,7 @@ class OutboundMarketplaceController extends Controller implements HasMiddleware
             'progress' => $this->scanner->progress($outbound),
             'urls' => [
                 'item' => route('admin.outbounds.scan.item', $outbound),
+                'damaged' => route('admin.outbounds.scan.damaged', $outbound),
                 'detail' => route('admin.outbounds.show', $outbound),
             ],
         ]);

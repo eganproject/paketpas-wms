@@ -75,6 +75,9 @@ class ShopeeReturnSyncTest extends TestCase
 
         $this->assertSame(ReturnReceipt::TYPE_MARKETPLACE, $receipt->type);
         $this->assertSame(ReturnReceipt::STATUS_DRAFT, $receipt->status);
+        // Isian "semua layak jual" hanya tebakan: kondisinya wajib diperiksa dulu.
+        $this->assertTrue($receipt->condition_pending);
+        $this->assertContains('Kondisi barang belum diperiksa. Periksa tiap barang (layak jual, karantina, atau hilang) di Stasiun Retur atau lewat Ubah dokumen.', $receipt->load('items')->postingBlockers());
         $this->assertSame('Shopee', $receipt->marketplace);
         $this->assertSame('RTR-R1', $receipt->tracking_number);
         $this->assertSame('SN-R1', $receipt->reference);

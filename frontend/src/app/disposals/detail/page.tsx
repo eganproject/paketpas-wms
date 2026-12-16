@@ -18,7 +18,7 @@ export default function DisposalDetailPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        back={<BackLink href="/disposals?tab=riwayat" label="Barang Rusak" />}
+        back={<BackLink href="/disposals?tab=riwayat" label="Stok Karantina" />}
         title={
           <span className="flex flex-wrap items-center gap-2">
             <span className="font-mono">{doc.code}</span>

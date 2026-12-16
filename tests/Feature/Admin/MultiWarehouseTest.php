@@ -226,6 +226,58 @@ class MultiWarehouseTest extends TestCase
         $this->assertSame($this->main->id, app(WarehouseAssigner::class)->pick($order));
     }
 
+    public function test_rework_and_qc_damage_stay_in_their_own_warehouse(): void
+    {
+        $inbound = Inbound::create([
+            'code' => Inbound::nextCode(), 'date' => now(), 'status' => Inbound::STATUS_DRAFT,
+            'warehouse_id' => $this->branch->id,
+        ]);
+        $inbound->items()->create(['product_id' => $this->item->id, 'quantity' => 5, 'damaged_quantity' => 2]);
+        $this->actingAs($this->admin);
+        app(StockService::class)->postInbound($inbound);
+
+        // Rakit ulang: bahan karantina gudang cabang, hasilnya masuk gudang cabang juga.
+        $this->post(route('admin.disposals.store'), [
+            'date' => now()->toDateString(),
+            'action' => \App\Models\DamagedDisposal::ACTION_REWORK,
+            'warehouse_id' => $this->branch->id,
+            'quantities' => [$this->item->id => 2],
+            'outputs' => [$this->item->id => 1],
+            'process' => true,
+        ])->assertRedirect();
+
+        $branch = WarehouseStock::breakdown([$this->item->id])[$this->item->id];
+        $this->assertSame(4, (int) $branch[$this->branch->id]['stock']);
+        $this->assertSame(0, (int) $branch[$this->branch->id]['damaged_stock']);
+        $this->assertSame(0, (int) ($branch[$this->main->id]['stock'] ?? 0));
+
+        // Stok yang ada di gudang lain tidak bisa dikeluarkan dari gudang utama.
+        $this->post(route('admin.disposals.store'), [
+            'date' => now()->toDateString(),
+            'action' => \App\Models\DamagedDisposal::ACTION_WRITE_OFF,
+            'bucket' => 'good',
+            'warehouse_id' => $this->main->id,
+            'quantities' => [$this->item->id => 1],
+        ])->assertSessionHasErrors('quantities');
+
+        // Tombol Rusak di QC: unit rusak diambil dari gudang paketnya.
+        $outbound = Outbound::create([
+            'code' => Outbound::nextCode(), 'date' => now(), 'type' => Outbound::TYPE_MARKETPLACE,
+            'marketplace' => 'Shopee', 'recipient' => 'Pembeli', 'tracking_number' => 'SPXWH1',
+            'status' => Outbound::STATUS_DRAFT, 'resi_verified_at' => now(), 'warehouse_id' => $this->branch->id,
+        ]);
+        $line = $outbound->items()->create(['product_id' => $this->item->id, 'quantity' => 1]);
+
+        $this->postJson(route('admin.outbounds.scan.damaged', $outbound), ['outbound_item_id' => $line->id])
+            ->assertOk()
+            ->assertJsonPath('item.stock', 3);
+
+        $this->assertSame($this->branch->id, (int) \App\Models\DamagedDisposal::latest('id')->value('warehouse_id'));
+        $branch = WarehouseStock::breakdown([$this->item->id])[$this->item->id];
+        $this->assertSame(3, (int) $branch[$this->branch->id]['stock']);
+        $this->assertSame(1, (int) $branch[$this->branch->id]['damaged_stock']);
+    }
+
     public function test_a_shipped_order_cannot_change_warehouse(): void
     {
         $this->receive($this->main, 3);

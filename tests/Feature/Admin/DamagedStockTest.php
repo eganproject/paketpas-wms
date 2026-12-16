@@ -256,14 +256,14 @@ class DamagedStockTest extends TestCase
         $this->actingAs($this->admin)
             ->get(route('admin.disposals.show', $disposal))
             ->assertOk()
-            ->assertSee('Saat diproses, stok rusak berkurang.')
-            ->assertDontSee('Stok rusak sudah berkurang.');
+            ->assertSee('Saat diproses, stok karantina berkurang.')
+            ->assertDontSee('Stok karantina sudah berkurang.');
 
         $this->actingAs($this->admin)->post(route('admin.disposals.submit', $disposal));
 
         $this->actingAs($this->admin)
             ->get(route('admin.disposals.show', $disposal))
-            ->assertSee('Stok rusak sudah berkurang.');
+            ->assertSee('Stok karantina sudah berkurang.');
     }
 
     protected function receiveReturn(int $good, int $damaged): ReturnReceipt

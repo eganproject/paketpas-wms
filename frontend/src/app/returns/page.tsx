@@ -142,6 +142,10 @@ export default function ReturnsPage() {
             <Badge tone="neutral">
               <Icons.key className="size-3" aria-hidden="true" /> Perlu scan resi
             </Badge>
+          ) : r.is_editable && r.condition_pending ? (
+            <Badge tone="warning" title="Isi kondisi tiap barang (layak jual, karantina, hilang) sebelum diproses">
+              <Icons.warning className="size-3" aria-hidden="true" /> Periksa kondisi
+            </Badge>
           ) : (
             <StatusBadge doc={r} />
           )}
