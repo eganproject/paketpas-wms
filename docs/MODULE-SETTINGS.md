@@ -106,3 +106,6 @@ bila prasyaratnya tidak ada (Super Admin selalu lolos). Modul baru boleh menamba
 | `attendance.*` | Selfie, luar radius, metode absen bawaan | — |
 | `hr.*` | Pengajuan mandiri, slip gaji mandiri, batas hari koreksi, alur persetujuan per jenis (`hr.flow_<jenis>`) | lihat `docs/HRIS.md` |
 | `leave.*`, `overtime.*` | Kebijakan saldo cuti dan aturan lembur | lihat `docs/HRIS.md` |
+| `auto_restock.*`, `production_planning.*`, `daily_report.*`, `ship_sla.*` | Otomatisasi opsional, lihat docs/OTOMATISASI.md | mati |
+
+Setelan teks boleh diberi aturan validasi tambahan: `Setting::text(...)->validateWith([EmailList::rule()])`.

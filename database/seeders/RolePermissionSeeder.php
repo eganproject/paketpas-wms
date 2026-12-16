@@ -110,6 +110,7 @@ class RolePermissionSeeder extends Seeder
             'imports.view' => 'Melihat pesanan marketplace, packing list, dan laporan resi',
             'imports.create' => 'Mengurus pesanan: atur kirim, batas kirim, cocokkan SKU',
             'imports.cancel' => 'Menandai pesanan dibatalkan pembeli',
+            'imports.sla_alerts' => 'Menerima email pengingat batas kirim pesanan',
         ],
         'Pengguna' => [
             'users.view' => 'Melihat daftar pengguna',

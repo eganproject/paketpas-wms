@@ -109,6 +109,31 @@ describe("halaman Tabel Pajak", () => {
     },
   };
 
+  it("tombol Ubah hanya membuka mode ubah, tidak langsung menyimpan", async () => {
+    const { calls } = mockApi({
+      "/admin/payroll-tax": tax,
+      "PUT /admin/payroll-tax/ter_a": { redirect: "/admin/payroll-tax", flash: [] },
+    });
+    const user = userEvent.setup();
+    renderPage(<PayrollTaxPage />, { url: "/payroll-tax" });
+    await screen.findByText(/PP 58\/2023/);
+
+    // Di Chromium, bila React memakai ulang elemen tombol "Ubah" sebagai tombol
+    // submit di tengah klik, form langsung terkirim. jsdom tidak meniru itu,
+    // jadi dicek bahwa elemennya memang diganti, bukan dipakai ulang.
+    const edit = screen.getAllByRole("button", { name: /Ubah/ })[0];
+    await user.click(edit);
+    expect(await screen.findByRole("spinbutton", { name: "Tarif baris 1" })).toBeInTheDocument();
+    expect(edit.isConnected && edit.getAttribute("type") === "submit").toBe(false);
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+
+    await user.clear(screen.getByRole("spinbutton", { name: "Tarif baris 1" }));
+    await user.type(screen.getByRole("spinbutton", { name: "Tarif baris 1" }), "0.5");
+    await user.click(screen.getByRole("button", { name: /Simpan tabel/ }));
+    await waitFor(() => expect(calls.filter((c) => c.method === "PUT")).toHaveLength(1));
+    expect((calls.find((c) => c.method === "PUT")?.body as { rows: Array<{ rate: string }> }).rows[0].rate).toBe("0.5");
+  });
+
   it("menyimpan baris tabel yang diubah", async () => {
     const { calls } = mockApi({
       "/admin/payroll-tax": tax,

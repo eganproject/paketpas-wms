@@ -7,6 +7,7 @@ use App\Models\EmployeePayroll;
 use App\Models\PayrollComponent;
 use App\Models\PayrollRun;
 use App\Models\Payslip;
+use App\Models\PayslipLine;
 use App\Models\User;
 use App\Services\Attendance\AttendanceCalculator;
 use App\Services\Attendance\AttendanceDay;
@@ -331,7 +332,24 @@ class PayrollRunner
         $payslip->save();
 
         $payslip->lines()->delete();
-        $payslip->lines()->createMany(collect($result->lines)->values()->map(fn (array $line, int $index) => $line + ['sort' => $index])->all());
+        // Satu INSERT untuk semua baris slip (dulu satu INSERT per baris,
+        // ~9 per karyawan), supaya hitung ulang gaji tetap cepat untuk
+        // ratusan karyawan.
+        $now = now();
+        PayslipLine::query()->insert(collect($result->lines)->values()->map(fn (array $line, int $index) => [
+            'tenant_id' => $payslip->tenant_id,
+            'payslip_id' => $payslip->id,
+            'group' => $line['group'],
+            'code' => $line['code'],
+            'label' => $line['label'],
+            'line_amount' => $line['line_amount'],
+            'quantity' => $line['quantity'] ?? null,
+            'is_taxable' => (bool) ($line['is_taxable'] ?? false),
+            'note' => $line['note'] ?? null,
+            'sort' => $index,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ])->all());
     }
 
     /**

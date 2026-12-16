@@ -99,7 +99,7 @@ function TaxTableEditor({ table }: { table: TaxTable }) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     action.mutate(
-      { method: "PUT", path: `/admin/payroll-tax/${table.code}`, body: { rows: rows.map((r) => ({ upper_limit: r.upper_limit === "" ? null : r.upper_limit, rate: r.rate })) } },
+      { method: "PUT", path: `/admin/payroll-tax/${table.code}`, body: { rows: rows.map((r, i) => ({ upper_limit: r.upper_limit === "" || i === rows.length - 1 ? null : r.upper_limit, rate: r.rate })) } },
       { onError: (e) => form.setErrors(e.errors), onSuccess: (r) => (r.flash?.error ? null : setEditing(false)) },
     );
   };
@@ -119,21 +119,23 @@ function TaxTableEditor({ table }: { table: TaxTable }) {
           can("payroll.settings") ? (
             editing ? (
               <>
-                <Button variant="secondary" size="sm" onClick={() => { form.reset(); setEditing(false); }}>
+                {/* key berbeda: tanpa itu React memakai ulang tombol "Ubah" sebagai tombol submit
+                    di tengah klik, sehingga klik "Ubah" langsung menyimpan tabel. */}
+                <Button key="cancel" variant="secondary" size="sm" onClick={() => { form.reset(); setEditing(false); }}>
                   Batal
                 </Button>
-                <Button variant="primary" size="sm" type="submit" loading={action.isPending}>
+                <Button key="save" variant="primary" size="sm" type="submit" loading={action.isPending}>
                   Simpan tabel
                 </Button>
               </>
             ) : (
               <>
                 {table.is_custom ? (
-                  <Button variant="secondary" size="sm" onClick={restore} loading={reset.isPending}>
+                  <Button key="restore" variant="secondary" size="sm" onClick={restore} loading={reset.isPending}>
                     <Icons.refresh /> Kembalikan bawaan
                   </Button>
                 ) : null}
-                <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
+                <Button key="edit" variant="secondary" size="sm" onClick={() => setEditing(true)}>
                   <Icons.pencil /> Ubah
                 </Button>
               </>
