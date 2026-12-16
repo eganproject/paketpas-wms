@@ -611,7 +611,7 @@ class OwnerReportService
                 'product' => $product,
                 'stock' => (int) $product->stock,
                 'cost' => $product->cost !== null ? (float) $product->cost : null,
-                'value' => $product->cost !== null ? (float) $product->cost * $product->stock : null,
+                'stock_value' => $product->cost !== null ? (float) $product->cost * $product->stock : null,
                 'last_out' => $last,
                 'age' => $age,
                 'bucket' => $this->ageBucket($age),
@@ -623,7 +623,7 @@ class OwnerReportService
             'label' => $meta[2],
             'products' => $rows->where('bucket', $key)->count(),
             'units' => $rows->where('bucket', $key)->sum('stock'),
-            'value' => (float) $rows->where('bucket', $key)->sum('value'),
+            'stock_value' => (float) $rows->where('bucket', $key)->sum('stock_value'),
         ]);
 
         return [
@@ -637,8 +637,8 @@ class OwnerReportService
                 'units' => $rows->sum('stock'),
                 'damaged' => (int) Product::singles()->sum('damaged_stock'),
                 'idle_units' => $rows->whereIn('bucket', ['61-90', '90+', 'never'])->sum('stock'),
-                'value' => (float) $rows->sum('value'),
-                'idle_value' => (float) $rows->whereIn('bucket', ['61-90', '90+', 'never'])->sum('value'),
+                'stock_value' => (float) $rows->sum('stock_value'),
+                'idle_stock_value' => (float) $rows->whereIn('bucket', ['61-90', '90+', 'never'])->sum('stock_value'),
                 'missing_cost' => $rows->whereNull('cost')->count(),
             ],
         ];

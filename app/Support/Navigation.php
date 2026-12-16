@@ -247,6 +247,9 @@ class Navigation
                             // lama hanya mengarah ke sini.
                             'keywords' => 'role peran hak akses permission izin matriks'],
                     ]],
+                    ['label' => 'Pengaturan Modul', 'icon' => 'sliders', 'route' => 'admin.settings.index',
+                        'match' => 'admin.settings.*', 'can' => 'settings.view',
+                        'keywords' => 'pengaturan modul setelan konfigurasi opsi batas kirim selfie bpjs pajak aturan'],
                     ['label' => 'Akses API Stok', 'icon' => 'api', 'route' => 'admin.stock-api-access.index',
                         'match' => 'admin.stock-api-access.*', 'can' => 'stock-api-access.view',
                         'keywords' => 'api ip whitelist integrasi'],

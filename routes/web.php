@@ -345,8 +345,14 @@ Route::middleware('auth')
             Route::delete('attendance-settings/devices/{device}', [AttendanceSettingController::class, 'destroyDevice'])->name('attendance-settings.devices.destroy');
         });
 
+        Route::put('users/{user}/permissions', [UserController::class, 'updatePermissions'])->name('users.permissions.update');
         Route::resource('users', UserController::class);
         Route::resource('roles', RoleController::class)->except('show');
+
+        // Pengaturan Modul: izinnya diperiksa per modul di controller.
+        Route::get('settings', [\App\Http\Controllers\Admin\ModuleSettingController::class, 'index'])->name('settings.index');
+        Route::put('settings/{module}', [\App\Http\Controllers\Admin\ModuleSettingController::class, 'update'])
+            ->where('module', '[a-z0-9_-]+')->name('settings.update');
     });
 
 Route::middleware('auth')->group(function () {

@@ -23,7 +23,8 @@ class UserController extends Controller implements HasMiddleware
         return [
             new Middleware('can:users.view', only: ['index', 'show']),
             new Middleware('can:users.create', only: ['create', 'store']),
-            new Middleware('can:users.update', only: ['edit', 'update']),
+            new Middleware('can:users.update', only: ['edit', 'update', 'updatePermissions']),
+            new Middleware('can:permissions.update', only: ['updatePermissions']),
             new Middleware('can:users.delete', only: ['destroy']),
         ];
     }
@@ -89,7 +90,7 @@ class UserController extends Controller implements HasMiddleware
 
     public function show(User $user): View
     {
-        $user->load('role.permissions');
+        $user->load('role.permissions', 'permissionOverrides');
 
         return view('admin.users.show', compact('user'));
     }
@@ -105,7 +106,68 @@ class UserController extends Controller implements HasMiddleware
             'roles' => $this->assignableRoles(),
             'employees' => $this->linkableEmployees($user),
             'linkEmployees' => $this->employeesEnabled(),
+            ...$this->permissionOverrideData($user),
         ]);
+    }
+
+    /**
+     * Izin per pengguna: tambahan atau pencabutan di atas izin perannya,
+     * mis. satu staf boleh mengatur harga walau perannya tidak.
+     */
+    public function updatePermissions(Request $request, User $user): RedirectResponse
+    {
+        $actor = $request->user();
+        abort_unless(\App\Support\AccessGuard::mayManage($actor, $user), 403);
+
+        $back = redirect()->route('admin.users.edit', $user);
+
+        if ($user->isSuperAdmin()) {
+            return $back->with('error', 'Super admin selalu memiliki semua hak akses; pengecualian tidak berlaku.');
+        }
+
+        $validated = $request->validate([
+            'overrides' => ['present', 'array'],
+            'overrides.*.permission_id' => ['required', 'integer', 'distinct', 'exists:permissions,id'],
+            'overrides.*.allowed' => ['required', 'boolean'],
+        ]);
+
+        $new = collect($validated['overrides'])
+            ->mapWithKeys(fn (array $row) => [(int) $row['permission_id'] => (bool) $row['allowed']]);
+        $old = $user->permissionOverrides()->get()
+            ->mapWithKeys(fn ($permission) => [(int) $permission->id => (bool) $permission->pivot->allowed]);
+
+        $touched = $new->keys()->merge($old->keys())->unique()
+            ->filter(fn (int $id) => $new->get($id) !== $old->get($id))
+            ->values()->all();
+
+        if (\App\Support\AccessGuard::unheldOverrides($actor, $touched)) {
+            return $back->with('error', 'Anda hanya bisa memberi atau mencabut hak akses yang Anda miliki sendiri.');
+        }
+
+        $user->permissionOverrides()->sync(
+            $new->map(fn (bool $allowed) => ['allowed' => $allowed])->all(),
+        );
+
+        return $back->with('success', "Hak akses khusus {$user->name} disimpan.");
+    }
+
+    /** @return array<string, mixed> */
+    protected function permissionOverrideData(User $user): array
+    {
+        $actor = request()->user();
+        $user->loadMissing('role.permissions', 'permissionOverrides');
+
+        return [
+            'permissionGroups' => \App\Models\Permission::orderBy('id')->get()->groupBy('group'),
+            'rolePermissionIds' => $user->role?->is_super_admin
+                ? \App\Models\Permission::pluck('id')->all()
+                : ($user->role?->permissions->pluck('id')->all() ?? []),
+            'overrides' => $user->permissionOverrides
+                ->map(fn ($permission) => ['permission_id' => $permission->id, 'allowed' => (bool) $permission->pivot->allowed])
+                ->values(),
+            'canManagePermissions' => $actor->can('permissions.update') && ! $user->isSuperAdmin(),
+            'grantablePermissionIds' => $actor->isSuperAdmin() ? null : \App\Support\AccessGuard::heldPermissionIds($actor),
+        ];
     }
 
     public function update(UpdateUserRequest $request, User $user): RedirectResponse

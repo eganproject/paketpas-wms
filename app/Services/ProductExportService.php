@@ -49,8 +49,8 @@ class ProductExportService
 
     public function download(Builder $query, string $filename): StreamedResponse
     {
-        // HPP hanya ikut bagi yang boleh membuka Ringkasan Bisnis.
-        if (! auth()->user()?->can('owner-reports.view')) {
+        // HPP hanya ikut bagi pemegang izin data sensitif HPP (fields.cost).
+        if (! \App\Access\FieldAccess::allows(auth()->user(), 'cost')) {
             $this->columns = array_values(array_filter($this->columns, fn (array $column) => $column[1] !== 'cost'));
         }
 

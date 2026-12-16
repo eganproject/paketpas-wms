@@ -17,6 +17,7 @@ import { useForm } from "@/hooks/use-form";
 import { formatDate, formatRelative } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { roleAbilities, type RoleData, type UserData } from "./shared";
+import { UserPermissionOverrides, type PermissionOverrideData } from "./user-permissions";
 
 interface LinkableEmployee {
   id: number;
@@ -29,7 +30,7 @@ interface LinkableEmployee {
   job_position: { id: number; name: string; role_id: number | null } | null;
 }
 
-interface UserFormData {
+interface UserFormData extends Partial<PermissionOverrideData> {
   user?: UserData | null;
   roles: RoleData[];
   employees: LinkableEmployee[];
@@ -72,7 +73,16 @@ export function UserFormPage({ id }: { id: string | null }) {
       ) : isEdit && !data.user ? (
         <EmptyState title="Pengguna tidak ditemukan" />
       ) : (
-        <UserForm key={data.user?.id ?? "new"} data={data} />
+        <>
+          <UserForm key={data.user?.id ?? "new"} data={data} />
+          {data.user && data.canManagePermissions && data.permissionGroups ? (
+            <UserPermissionOverrides
+              key={`perm-${data.user.id}-${JSON.stringify(data.overrides)}`}
+              userId={data.user.id}
+              data={data as PermissionOverrideData}
+            />
+          ) : null}
+        </>
       )}
     </div>
   );

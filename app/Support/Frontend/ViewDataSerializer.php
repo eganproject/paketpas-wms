@@ -28,8 +28,8 @@ use UnitEnum;
  *
  *  - $hidden pada model tetap berlaku (password, token, kredensial toko);
  *  - nama kolom yang tampak seperti rahasia selalu dibuang;
- *  - HPP dan angka laba hanya dikirim ke pengguna yang boleh melihatnya,
- *    sama seperti halaman Blade.
+ *  - data sensitif (HPP, laba, harga jual, gaji, ...) hanya dikirim ke
+ *    pemegang izin fields.<grup>, lihat App\Access\FieldAccess.
  */
 class ViewDataSerializer
 {
@@ -41,43 +41,29 @@ class ViewDataSerializer
         'two_factor_recovery_codes',
     ];
 
-    /** HPP barang: terlihat di form barang dan halaman harga. */
-    protected const COST_KEYS = ['cost', 'hpp'];
-
-    /** Angka laba dan potongan marketplace: hanya prices.view_cost. */
-    protected const PROFIT_KEYS = [
-        'unit_cost', 'profit', 'profit_amount', 'margin', 'margin_percent',
-        'gross_profit', 'net_profit', 'fee_amount', 'settlement_amount',
-        'finance_breakdown', 'shipping_cost_amount', 'manual_other_cost',
-        'min_margin_percent', 'cost_total', 'total_cost',
-    ];
-
     /** Variabel bersama Blade yang tidak berguna bagi tampilan baru. */
     protected const SKIPPED_VIEW_KEYS = ['__env', 'app', 'errors', 'slot', 'attributes', 'component'];
 
     protected const MAX_DEPTH = 12;
 
-    protected bool $canSeeCost;
+    /**
+     * Kunci data sensitif yang tidak boleh dilihat pengguna ini (HPP, laba,
+     * harga jual, gaji, ...), dari App\Access\FieldAccess.
+     *
+     * @var array<string, string>
+     */
+    protected array $hiddenFields;
 
-    protected bool $canSeeProfit;
-
-    /** Batas margin minimum aturan harga: halaman Blade menampilkannya ke prices.update. */
+    /** Batas margin minimum aturan harga: tampil untuk prices.update di halaman harga. */
     protected bool $canSeeMinMargin;
 
     /**
-     * @param  string|null  $routeName  Nama rute yang sedang dibuka. Halaman
-     *   Ringkasan Bisnis menampilkan laba ke siapa pun yang boleh membukanya
-     *   (owner-reports.view), jadi JSON-nya ikut aturan yang sama.
+     * @param  string|null  $routeName  Nama rute yang sedang dibuka.
      */
     public function __construct(?\App\Models\User $user = null, ?string $routeName = null)
     {
-        $ownerReport = $routeName !== null && str_starts_with($routeName, 'admin.reports.owner')
-            && (bool) $user?->can('owner-reports.view');
-
-        $this->canSeeProfit = $ownerReport || (bool) $user?->can('prices.view_cost');
-        $this->canSeeCost = $this->canSeeProfit
-            || (bool) $user?->can('products.update');
-        $this->canSeeMinMargin = $this->canSeeProfit
+        $this->hiddenFields = \App\Access\FieldAccess::hiddenKeys($user);
+        $this->canSeeMinMargin = \App\Access\FieldAccess::allows($user, 'profit')
             || ($routeName !== null && str_starts_with($routeName, 'admin.channels.prices')
                 && (bool) $user?->can('prices.update'));
     }
@@ -274,10 +260,6 @@ class ViewDataSerializer
             return ! $this->canSeeMinMargin;
         }
 
-        if (! $this->canSeeProfit && in_array($lower, self::PROFIT_KEYS, true)) {
-            return true;
-        }
-
-        return ! $this->canSeeCost && in_array($lower, self::COST_KEYS, true);
+        return isset($this->hiddenFields[$lower]);
     }
 }
