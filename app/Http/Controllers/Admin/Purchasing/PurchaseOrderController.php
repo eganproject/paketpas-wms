@@ -11,6 +11,7 @@ use App\Models\PurchaseBill;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\Supplier;
+use App\Models\Warehouse;
 use App\Purchasing\Purchasing;
 use App\Support\Listing;
 use App\Tenancy\TenantContext;
@@ -42,11 +43,12 @@ class PurchaseOrderController extends Controller implements HasMiddleware
             ->search($request->string('search')->trim()->value())
             ->when($request->filled('status'), fn ($query) => $query->where('status', $request->input('status')))
             ->when($request->filled('supplier'), fn ($query) => $query->where('supplier_id', $request->integer('supplier')))
+            ->inWarehouse($request->input('warehouse'))
             ->when($request->filled('from'), fn ($query) => $query->whereDate('date', '>=', $request->input('from')))
             ->when($request->filled('to'), fn ($query) => $query->whereDate('date', '<=', $request->input('to')));
 
         $orders = (clone $base)
-            ->with('supplier:id,code,name')
+            ->with(['supplier:id,code,name', 'warehouse:id,name'])
             ->withCount('items')
             ->latest('date')->latest('id')
             ->tap(fn ($query) => Listing::sort($query, $request, [
@@ -66,6 +68,7 @@ class PurchaseOrderController extends Controller implements HasMiddleware
             ],
             'statuses' => MaterialAdjustmentController::options(PurchaseOrder::STATUSES),
             'suppliers' => Supplier::query()->orderBy('name')->get(['id', 'code', 'name']),
+            'warehouses' => Warehouse::options(),
         ]);
     }
 
@@ -90,9 +93,9 @@ class PurchaseOrderController extends Controller implements HasMiddleware
     public function show(PurchaseOrder $purchaseOrder): View
     {
         $purchaseOrder->load([
-            'supplier', 'user:id,name',
+            'supplier', 'user:id,name', 'warehouse:id,name',
             'items.material:id,code,name,unit', 'items.product:id,sku,name,unit',
-            'receipts' => fn ($query) => $query->with(['user:id,name', 'inbound:id,code,purchase_receipt_id', 'items'])->latest('id'),
+            'receipts' => fn ($query) => $query->with(['user:id,name', 'warehouse:id,name', 'inbound:id,code,purchase_receipt_id', 'items'])->latest('id'),
             'bills' => fn ($query) => $query->latest('id'),
         ]);
 
@@ -160,7 +163,7 @@ class PurchaseOrderController extends Controller implements HasMiddleware
 
         $purchaseOrder->load(['supplier:id,code,name', 'items.material:id,code,name,unit', 'items.product:id,sku,name,unit']);
 
-        return view('admin.purchase-orders.receive', ['order' => $purchaseOrder]);
+        return view('admin.purchase-orders.receive', ['order' => $purchaseOrder, 'warehouses' => Warehouse::options()]);
     }
 
     public function receive(Request $request, PurchaseOrder $purchaseOrder): RedirectResponse
@@ -169,11 +172,12 @@ class PurchaseOrderController extends Controller implements HasMiddleware
             'date' => ['required', 'date', 'before_or_equal:today'],
             'delivery_note' => ['nullable', 'string', 'max:100'],
             'note' => ['nullable', 'string', 'max:255'],
+            'warehouse_id' => Warehouse::rule(),
             'items' => ['required', 'array'],
             'items.*' => ['nullable', 'numeric', 'min:0', 'max:9999999999'],
         ], ['items.required' => 'Isi jumlah yang diterima minimal untuk satu baris.'], ['date' => 'tanggal terima']);
 
-        $receipt = $this->purchasing->receive($purchaseOrder, $data['date'], $data['delivery_note'] ?? null, $data['note'] ?? null, array_map('floatval', array_filter($data['items'], fn ($value) => $value !== null && $value !== '')));
+        $receipt = $this->purchasing->receive($purchaseOrder, $data['date'], $data['delivery_note'] ?? null, $data['note'] ?? null, array_map('floatval', array_filter($data['items'], fn ($value) => $value !== null && $value !== '')), isset($data['warehouse_id']) ? (int) $data['warehouse_id'] : null);
 
         return redirect()->route('admin.purchase-orders.show', $purchaseOrder)
             ->with('success', "Penerimaan {$receipt->code} tercatat dan stok sudah bertambah.");
@@ -232,6 +236,7 @@ class PurchaseOrderController extends Controller implements HasMiddleware
             'products' => Product::query()->where('is_active', true)->where('type', Product::TYPE_SINGLE)->orderBy('name')
                 ->get(['id', 'sku', 'name', 'unit', 'cost']),
             'materials_enabled' => ModuleAccess::active(ModuleAccess::MATERIALS),
+            'warehouses' => Warehouse::options(),
         ];
     }
 
@@ -241,6 +246,7 @@ class PurchaseOrderController extends Controller implements HasMiddleware
         $tenant = TenantContext::current()->require();
         $data = $request->validate([
             'supplier_id' => ['required', 'integer', Rule::exists('suppliers', 'id')->where('tenant_id', $tenant)],
+            'warehouse_id' => Warehouse::rule(),
             'date' => ['required', 'date'],
             'expected_date' => ['nullable', 'date', 'after_or_equal:date'],
             'reference' => ['nullable', 'string', 'max:100'],
@@ -257,7 +263,7 @@ class PurchaseOrderController extends Controller implements HasMiddleware
             'items.*.material_id.required_if' => 'Pilih bahan.',
             'items.*.product_id.required_if' => 'Pilih barang.',
             'items.*.quantity.gt' => 'Jumlah harus lebih dari nol.',
-        ], ['supplier_id' => 'pemasok', 'date' => 'tanggal PO', 'expected_date' => 'perkiraan datang', 'items.*.quantity' => 'jumlah', 'items.*.unit_price' => 'harga']);
+        ], ['supplier_id' => 'pemasok', 'warehouse_id' => 'gudang', 'date' => 'tanggal PO', 'expected_date' => 'perkiraan datang', 'items.*.quantity' => 'jumlah', 'items.*.unit_price' => 'harga']);
 
         $errors = [];
         foreach ($data['items'] as $index => $line) {
@@ -274,7 +280,7 @@ class PurchaseOrderController extends Controller implements HasMiddleware
         }
 
         return [
-            collect($data)->only(['supplier_id', 'date', 'expected_date', 'reference', 'note'])->all(),
+            collect($data)->only(['supplier_id', 'warehouse_id', 'date', 'expected_date', 'reference', 'note'])->all(),
             array_values($data['items']),
         ];
     }

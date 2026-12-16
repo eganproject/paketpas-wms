@@ -31,7 +31,7 @@ final class TenantTables
         'subscriptions', 'subscription_events', 'invoices', 'invoice_items', 'payments',
         'module_setting_changes',
         // Bahan Baku, Pembelian, Produksi, Akuntansi
-        'materials', 'material_movements', 'material_adjustments', 'material_adjustment_items',
+        'materials', 'material_stocks', 'material_movements', 'material_adjustments', 'material_adjustment_items',
         'purchase_orders', 'purchase_order_items', 'purchase_receipts', 'purchase_receipt_items',
         'purchase_bills', 'purchase_bill_items', 'purchase_payments',
         'boms', 'bom_items', 'production_orders', 'production_order_outputs', 'production_order_materials',

@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class PurchaseOrder extends Model
 {
+    use \App\Models\Concerns\BelongsToWarehouse;
     use \App\Tenancy\BelongsToTenant;
     use GeneratesDocumentCode;
 

@@ -10,14 +10,15 @@ import { Field } from "@/components/ui/field";
 import { DateInput, Input } from "@/components/ui/input";
 import { NumberInput, PageShell, formatQty } from "@/components/manufacturing/kit";
 import type { PurchaseOrderRow } from "@/components/manufacturing/types";
+import { WarehouseField, defaultWarehouseId, type WarehouseOption } from "@/components/domain/warehouse";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { useForm } from "@/hooks/use-form";
 import { useQueryState } from "@/hooks/use-query-state";
 import { todayIso } from "@/lib/format";
 
-function ReceiveForm({ order }: { order: PurchaseOrderRow }) {
+function ReceiveForm({ order, warehouses }: { order: PurchaseOrderRow; warehouses: WarehouseOption[] }) {
   const action = useAdminAction();
-  const form = useForm({ date: todayIso(), delivery_note: "", note: "" });
+  const form = useForm({ date: todayIso(), delivery_note: "", note: "", warehouse_id: order.warehouse_id ? String(order.warehouse_id) : defaultWarehouseId(warehouses) });
   const open = (order.items ?? []).filter((item) => item.remaining_quantity > 0);
   const [qty, setQty] = useState<Record<number, string>>(() => Object.fromEntries(open.map((item) => [item.id, String(item.remaining_quantity)])));
 
@@ -42,6 +43,7 @@ function ReceiveForm({ order }: { order: PurchaseOrderRow }) {
           <Field label="Catatan" error={form.error("note")}>
             <Input value={form.values.note} onChange={(e) => form.set("note", e.target.value)} maxLength={255} />
           </Field>
+          <WarehouseField warehouses={warehouses} value={form.values.warehouse_id} onChange={(v) => form.set("warehouse_id", v)} error={form.error("warehouse_id")} label="Masuk ke gudang" />
         </CardBody>
       </Card>
       <Card className="overflow-hidden">
@@ -79,8 +81,8 @@ function ReceiveForm({ order }: { order: PurchaseOrderRow }) {
 export default function PurchaseReceivePage() {
   const { id } = useQueryState();
   return (
-    <PageShell<{ order: PurchaseOrderRow }> path={id ? `/admin/purchase-orders/${id}/receive` : null} back={`/purchase-orders/detail?id=${id}`} backLabel="Detail PO" title={(d) => (d ? `Terima Barang ${d.order.code}` : "Terima Barang")} summary={(d) => d.order.supplier?.name ?? ""}>
-      {(d) => <ReceiveForm order={d.order} />}
+    <PageShell<{ order: PurchaseOrderRow; warehouses: WarehouseOption[] }> path={id ? `/admin/purchase-orders/${id}/receive` : null} back={`/purchase-orders/detail?id=${id}`} backLabel="Detail PO" title={(d) => (d ? `Terima Barang ${d.order.code}` : "Terima Barang")} summary={(d) => d.order.supplier?.name ?? ""}>
+      {(d) => <ReceiveForm order={d.order} warehouses={d.warehouses} />}
     </PageShell>
   );
 }

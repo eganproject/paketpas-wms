@@ -10,6 +10,7 @@ import { DateInput, Input, Select, Textarea } from "@/components/ui/input";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { useForm } from "@/hooks/use-form";
 import { dateInputValue, formatRupiah, todayIso } from "@/lib/format";
+import { WarehouseField, defaultWarehouseId, type WarehouseOption } from "@/components/domain/warehouse";
 import { ItemPicker } from "./item-picker";
 import { NumberInput, TotalRow, num, rowError } from "./kit";
 import type { MaterialOption, PurchaseOrderRow, SupplierRef } from "./types";
@@ -21,6 +22,7 @@ export interface PurchaseOrderFormData {
   materials: MaterialOption[];
   products: Array<{ id: number; sku: string; name: string; unit: string; cost?: number | null }>;
   materials_enabled: boolean;
+  warehouses: WarehouseOption[];
 }
 
 interface Row {
@@ -42,6 +44,7 @@ export function PurchaseOrderForm({ data }: { data: PurchaseOrderFormData }) {
   const newRow = (): Row => ({ key: ++seq, item_type: defaultType, material_id: "", product_id: "", quantity: "", unit_price: "", note: "" });
   const form = useForm({
     supplier_id: order ? String(order.supplier_id) : "",
+    warehouse_id: order?.warehouse_id ? String(order.warehouse_id) : defaultWarehouseId(data.warehouses),
     date: order ? dateInputValue(order.date) : todayIso(),
     expected_date: order?.expected_date ? dateInputValue(order.expected_date) : "",
     reference: order?.reference ?? "",
@@ -94,6 +97,7 @@ export function PurchaseOrderForm({ data }: { data: PurchaseOrderFormData }) {
           <Field label="Perkiraan Datang" error={form.error("expected_date")}>
             <DateInput value={form.values.expected_date} min={form.values.date} onChange={(e) => form.set("expected_date", e.target.value)} />
           </Field>
+          <WarehouseField warehouses={data.warehouses} value={form.values.warehouse_id} onChange={(v) => form.set("warehouse_id", v)} error={form.error("warehouse_id")} label="Gudang tujuan" hint="Bawaan saat terima barang; bisa diganti per penerimaan." className="lg:col-span-2" />
           <Field label="Referensi" hint="Nomor penawaran / pesanan di pemasok." error={form.error("reference")} className="lg:col-span-2">
             <Input value={form.values.reference} onChange={(e) => form.set("reference", e.target.value)} maxLength={100} />
           </Field>

@@ -45,6 +45,8 @@ return new class extends Migration
             $table->id();
             $table->foreignId('tenant_id')->constrained()->restrictOnDelete();
             $table->string('code', 50);
+            // Gudang produksi: bahan keluar dari sini dan hasil masuk ke sini.
+            $table->foreignId('warehouse_id')->nullable()->constrained()->nullOnDelete();
             $table->date('date');
             $table->date('target_date')->nullable();
             $table->string('status', 20)->default('draft'); // draft|in_progress|completed|cancelled

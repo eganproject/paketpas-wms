@@ -22,7 +22,7 @@ function StartForm({ order }: { order: ProductionOrderRow }) {
   const action = useAdminAction();
   const form = useForm({ date: todayIso() });
   const [issues, setIssues] = useState<Record<number, string>>(() => Object.fromEntries((order.materials ?? []).map((m) => [m.id, String(m.planned_quantity)])));
-  const short = (order.materials ?? []).filter((m) => num(issues[m.id]) > num(m.material?.stock));
+  const short = (order.materials ?? []).filter((m) => num(issues[m.id]) > num(m.material?.available));
 
   return (
     <Card className="overflow-hidden">
@@ -39,8 +39,8 @@ function StartForm({ order }: { order: ProductionOrderRow }) {
             <div key={m.id} className="grid grid-cols-1 items-center gap-3 px-4 py-3 sm:grid-cols-12 sm:px-5">
               <div className="sm:col-span-7">
                 <p className="font-medium text-ink">{m.material?.name}</p>
-                <p className={num(issues[m.id]) > num(m.material?.stock) ? "text-xs font-medium text-red-600" : "text-xs text-stone-500"}>
-                  Rencana {formatQty(m.planned_quantity, m.material?.unit)} · stok {formatQty(m.material?.stock, m.material?.unit)}
+                <p className={num(issues[m.id]) > num(m.material?.available) ? "text-xs font-medium text-red-600" : "text-xs text-stone-500"}>
+                  Rencana {formatQty(m.planned_quantity, m.material?.unit)} · stok di gudang {formatQty(m.material?.available, m.material?.unit)}
                 </p>
               </div>
               <div className="flex items-center gap-2 sm:col-span-5">
@@ -86,7 +86,7 @@ function IssueForm({ order, materials }: { order: ProductionOrderRow; materials:
           <Field label="Bahan" required error={form.error("material_id")}>
             <ItemPicker items={materials} value={form.values.material_id} onChange={(id) => form.set("material_id", id)} placeholder="Pilih bahan…" invalid={!!form.error("material_id")} />
           </Field>
-          <Field label="Jumlah" required hint={material ? `Stok ${formatQty(material.stock, material.unit)}` : undefined} error={form.error("quantity")}>
+          <Field label="Jumlah" required hint={material ? `Stok di gudang ${formatQty(material.available, material.unit)}` : undefined} error={form.error("quantity")}>
             <NumberInput value={form.values.quantity} onChange={(v) => form.set("quantity", v)} />
           </Field>
           <Field label="Tanggal" required error={form.error("date")}>
@@ -104,7 +104,7 @@ function IssueForm({ order, materials }: { order: ProductionOrderRow; materials:
 export default function ProductionDetailPage() {
   const { id } = useQueryState();
   return (
-    <PageShell<{ order: ProductionOrderRow; materials: MaterialOption[] }>
+    <PageShell<{ order: ProductionOrderRow; materials: MaterialOption[]; warehouse_name: string | null }>
       path={id ? `/admin/production-orders/${id}` : null}
       back="/production-orders"
       backLabel="Perintah Produksi"
@@ -148,7 +148,7 @@ export default function ProductionDetailPage() {
         </>
       )}
     >
-      {({ order, materials }) => {
+      {({ order, materials, warehouse_name }) => {
         const done = order.status === "completed";
         const showCost = order.materials?.some((m) => m.issued_cost !== undefined);
         return (
@@ -241,6 +241,7 @@ export default function ProductionDetailPage() {
                   ) : null}
                   <DescriptionList
                     items={[
+                      ...(warehouse_name ? [{ label: "Gudang produksi", value: warehouse_name }] : []),
                       { label: "Tanggal rencana", value: formatDate(order.date) },
                       { label: "Target selesai", value: formatDate(order.target_date) },
                       { label: "Mulai", value: formatDateTime(order.started_at) },

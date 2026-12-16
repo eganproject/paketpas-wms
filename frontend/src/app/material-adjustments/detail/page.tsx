@@ -26,6 +26,7 @@ export default function MaterialAdjustmentDetailPage() {
               caption="Mutasi bahan"
               columns={[
                 { key: "material", header: "Bahan", primary: true, cell: (m) => <span>{m.material?.code} · {m.material?.name}</span> },
+                ...(d.adjustment.to_warehouse ? [{ key: "warehouse", header: "Gudang", cell: (m: MaterialMovementRow) => m.warehouse?.name ?? "-" }] : []),
                 { key: "qty", header: "Jumlah", align: "right", cell: (m) => <span className={m.type === "in" ? "text-emerald-700" : "text-red-600"}>{m.type === "in" ? "+" : "−"}{formatQty(m.quantity, m.material?.unit)}</span> },
                 { key: "cost", header: "Nilai", align: "right", cell: (m) => (m.total_cost !== undefined ? formatRupiah(m.total_cost) : "-") },
                 { key: "balance", header: "Saldo sesudah", align: "right", cell: (m) => formatQty(m.balance_after, m.material?.unit) },
@@ -38,6 +39,14 @@ export default function MaterialAdjustmentDetailPage() {
               <DescriptionList
                 items={[
                   { label: "Alasan", value: d.adjustment.reason_label },
+                  ...(d.adjustment.to_warehouse
+                    ? [
+                        { label: "Dari gudang", value: d.adjustment.warehouse?.name ?? "-" },
+                        { label: "Ke gudang", value: d.adjustment.to_warehouse.name },
+                      ]
+                    : d.adjustment.warehouse
+                      ? [{ label: "Gudang", value: d.adjustment.warehouse.name }]
+                      : []),
                   { label: "Tanggal", value: formatDate(d.adjustment.date) },
                   { label: "Catatan", value: d.adjustment.note ?? "-" },
                   { label: "Dibuat oleh", value: d.adjustment.user?.name ?? "-" },

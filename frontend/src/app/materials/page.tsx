@@ -3,6 +3,7 @@
 import { Badge } from "@/components/ui/badge";
 import { StatCard, StatGrid } from "@/components/ui/stat";
 import { Select } from "@/components/ui/input";
+import { WarehouseFilter } from "@/components/domain/warehouse";
 import { ListPage, formatQty } from "@/components/manufacturing/kit";
 import type { MaterialRow, MaterialsIndex } from "@/components/manufacturing/types";
 import { formatNumber, formatRupiah } from "@/lib/format";
@@ -26,11 +27,14 @@ export default function MaterialsPage() {
         { value: "low", label: "Menipis" },
         { value: "inactive", label: "Nonaktif" },
       ]}
-      extraFilters={({ get, update }, data) =>
-        data?.categories.length ? (
-          <Select className="w-44" value={get("category")} onChange={(e) => update({ category: e.target.value })} placeholder="Semua kategori" options={data.categories.map((c) => ({ value: c, label: c }))} aria-label="Kategori" />
-        ) : null
-      }
+      extraFilters={({ get, update }, data) => (
+        <>
+          <WarehouseFilter warehouses={data?.warehouses} value={get("warehouse")} onChange={(warehouse) => update({ warehouse })} />
+          {data?.categories.length ? (
+            <Select className="w-44" value={get("category")} onChange={(e) => update({ category: e.target.value })} placeholder="Semua kategori" options={data.categories.map((c) => ({ value: c, label: c }))} aria-label="Kategori" />
+          ) : null}
+        </>
+      )}
       stats={(data) => (
         <StatGrid className="lg:grid-cols-3">
           <StatCard label="Jenis bahan" value={formatNumber(data.summary.count)} />
@@ -60,7 +64,10 @@ export default function MaterialsPage() {
           cell: (m) => (
             <span className="inline-flex items-center gap-2">
               {m.is_low ? <Badge tone="warning">Menipis</Badge> : null}
-              <span className="tabular font-medium">{formatQty(m.stock, m.unit)}</span>
+              <span className="text-right">
+                <span className="tabular block font-medium">{formatQty(m.warehouse_stock ?? m.stock, m.unit)}</span>
+                {m.warehouse_stock !== undefined ? <span className="block text-xs text-stone-500">total {formatQty(m.stock)}</span> : null}
+              </span>
             </span>
           ),
         },

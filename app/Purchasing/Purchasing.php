@@ -115,9 +115,9 @@ class Purchasing
      *
      * @param  array<int, float>  $quantities
      */
-    public function receive(PurchaseOrder $order, string $date, ?string $deliveryNote, ?string $note, array $quantities): PurchaseReceipt
+    public function receive(PurchaseOrder $order, string $date, ?string $deliveryNote, ?string $note, array $quantities, ?int $warehouseId = null): PurchaseReceipt
     {
-        $receipt = DB::transaction(function () use ($order, $date, $deliveryNote, $note, $quantities) {
+        $receipt = DB::transaction(function () use ($order, $date, $deliveryNote, $note, $quantities, $warehouseId) {
             $order = PurchaseOrder::query()->lockForUpdate()->findOrFail($order->id);
 
             if (! $order->canReceive()) {
@@ -159,6 +159,8 @@ class Purchasing
             $receipt = PurchaseReceipt::create([
                 'code' => PurchaseReceipt::nextCode(),
                 'purchase_order_id' => $order->id,
+                // Bawaan: gudang tujuan PO; boleh diterima di gudang lain.
+                'warehouse_id' => $warehouseId ?? $order->warehouseId(),
                 'date' => $date,
                 'delivery_note' => $deliveryNote,
                 'note' => $note,
@@ -212,6 +214,7 @@ class Purchasing
             'code' => Inbound::nextCode(),
             'date' => $date,
             'supplier_id' => $order->supplier_id,
+            'warehouse_id' => $receipt->warehouseId(),
             'reference' => $order->code,
             'note' => "Otomatis dari penerimaan {$receipt->code}",
             'status' => Inbound::STATUS_DRAFT,

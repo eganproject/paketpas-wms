@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  */
 class PurchaseReceipt extends Model
 {
+    use \App\Models\Concerns\BelongsToWarehouse;
     use \App\Tenancy\BelongsToTenant;
     use GeneratesDocumentCode;
 

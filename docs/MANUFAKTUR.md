@@ -18,6 +18,14 @@ Menutup modul tidak menghapus data. Begitu dibuka lagi, semuanya kembali.
 - Stok awal, opname, rusak, hilang lewat **Penyesuaian Bahan**. Stok tidak boleh minus.
 - HPP bahan = rata-rata bergerak (`materials.cost`), diperbarui setiap bahan masuk dengan harga.
 
+## Multi gudang
+Mengikuti `docs/MULTI-GUDANG.md`:
+- Saldo bahan per gudang di `material_stocks`; `materials.stock` = jumlah semua gudang. Harga rata-rata satu untuk semua gudang. Selisih total vs jumlah gudang dibukukan ke gudang default (sama seperti barang jadi).
+- Penyesuaian Bahan memilih gudang. Alasan **Pindah gudang** (`to_warehouse_id`) memindah bahan antar gudang dengan harga rata-rata yang sama (tanpa jurnal karena nilainya tetap).
+- PO punya **gudang tujuan**; tiap penerimaan boleh ke gudang lain. Barang Masuk otomatis memakai gudang penerimaan.
+- Perintah produksi punya **gudang produksi**: bahan diambil dari gudang itu (stok gudang lain tidak dihitung) dan hasil bagus/reject masuk ke gudang itu.
+- Pilihan gudang hanya tampil bila ada lebih dari satu gudang aktif; modul Multi Gudang mati = semuanya di gudang default.
+
 ## Pembelian
 `Draft → Dipesan → Diterima sebagian → Diterima` (atau `Ditutup` bila sisa tidak ditunggu, `Batal` bila belum ada penerimaan).
 

@@ -2,6 +2,7 @@
 
 import { Select } from "@/components/ui/input";
 import { StatCard, StatGrid } from "@/components/ui/stat";
+import { WarehouseFilter, type WarehouseOption } from "@/components/domain/warehouse";
 import { ListPage, StatusBadge } from "@/components/manufacturing/kit";
 import type { OptionRowList, PurchaseOrderRow, SupplierRef } from "@/components/manufacturing/types";
 import { formatDate, formatNumber, formatRupiah } from "@/lib/format";
@@ -12,6 +13,7 @@ interface Data {
   summary: { open: number; open_value?: number; late: number; draft: number };
   statuses: OptionRowList;
   suppliers: SupplierRef[];
+  warehouses: WarehouseOption[];
 }
 
 export default function PurchaseOrdersPage() {
@@ -36,9 +38,12 @@ export default function PurchaseOrdersPage() {
       detailHref={(row) => `/admin/purchase-orders/${row.id}`}
       emptyTitle="Belum ada PO"
       emptyDescription="Buat PO ke pemasok untuk bahan baku atau barang jadi."
-      extraFilters={({ get, update }, data) =>
-        data?.suppliers.length ? <Select className="w-48" value={get("supplier")} onChange={(e) => update({ supplier: e.target.value })} placeholder="Semua pemasok" options={data.suppliers.map((s) => ({ value: s.id, label: s.name }))} aria-label="Pemasok" /> : null
-      }
+      extraFilters={({ get, update }, data) => (
+        <>
+          <WarehouseFilter warehouses={data?.warehouses} value={get("warehouse")} onChange={(warehouse) => update({ warehouse })} />
+          {data?.suppliers.length ? <Select className="w-48" value={get("supplier")} onChange={(e) => update({ supplier: e.target.value })} placeholder="Semua pemasok" options={data.suppliers.map((s) => ({ value: s.id, label: s.name }))} aria-label="Pemasok" /> : null}
+        </>
+      )}
       stats={(d) => (
         <StatGrid>
           <StatCard label="PO berjalan" value={formatNumber(d.summary.open)} hint="Dipesan atau diterima sebagian" />

@@ -10,6 +10,7 @@ import { DateInput, Input } from "@/components/ui/input";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { useForm } from "@/hooks/use-form";
 import { formatRupiah, todayIso } from "@/lib/format";
+import { WarehouseField, defaultWarehouseId, hasManyWarehouses } from "@/components/domain/warehouse";
 import { ItemPicker } from "./item-picker";
 import { NumberInput, TotalRow, formatQty, num, rowError } from "./kit";
 import type { ProductionFormData } from "./types";
@@ -46,7 +47,14 @@ function fromBoms(data: ProductionFormData, outputs: OutputLine[]): MaterialLine
 export function ProductionForm({ data, product }: { data: ProductionFormData; product?: string }) {
   const order = data.order;
   const action = useAdminAction();
-  const form = useForm({ date: order?.date?.slice(0, 10) ?? todayIso(), target_date: order?.target_date?.slice(0, 10) ?? "", note: order?.note ?? "" });
+  const form = useForm({
+    warehouse_id: order?.warehouse_id ? String(order.warehouse_id) : defaultWarehouseId(data.warehouses),
+    date: order?.date?.slice(0, 10) ?? todayIso(),
+    target_date: order?.target_date?.slice(0, 10) ?? "",
+    note: order?.note ?? "",
+  });
+  const multi = hasManyWarehouses(data.warehouses);
+  const stockOf = (id: string) => data.warehouse_stocks[id]?.[form.values.warehouse_id] ?? 0;
   const [outputs, setOutputs] = useState<OutputLine[]>(() =>
     order?.outputs?.length
       ? order.outputs.map((o) => ({ key: nextKey++, product_id: String(o.product_id), planned_quantity: String(o.planned_quantity) }))
@@ -101,6 +109,7 @@ export function ProductionForm({ data, product }: { data: ProductionFormData; pr
             <Field label="Target selesai" error={form.error("target_date")}>
               <DateInput value={form.values.target_date} min={form.values.date} onChange={(e) => form.set("target_date", e.target.value)} />
             </Field>
+            <WarehouseField warehouses={data.warehouses} value={form.values.warehouse_id} onChange={(v) => form.set("warehouse_id", v)} error={form.error("warehouse_id")} label="Gudang produksi" hint="Bahan diambil dari gudang ini dan hasil masuk ke sini." className="sm:col-span-2" />
             <Field label="Catatan" className="sm:col-span-2" hint="Mis. nama penjahit atau vendor maklon." error={form.error("note")}>
               <Input value={form.values.note} onChange={(e) => form.set("note", e.target.value)} maxLength={1000} />
             </Field>
@@ -159,12 +168,19 @@ export function ProductionForm({ data, product }: { data: ProductionFormData; pr
           <div className="divide-y divide-line">
             {lines.map((line, index) => {
               const material = materialMap.get(line.material_id);
-              const short = material && material.stock !== undefined && num(material.stock) < num(line.planned_quantity);
+              const stock = material ? stockOf(line.material_id) : 0;
+              const short = !!material && stock < num(line.planned_quantity);
               return (
                 <div key={line.key} className="grid grid-cols-1 items-start gap-3 px-4 py-3 sm:grid-cols-12 sm:px-5">
                   <div className="sm:col-span-7">
                     <ItemPicker items={data.materials} value={line.material_id} onChange={(id) => updateMaterial(line.key, { material_id: id })} placeholder="Pilih bahan…" label={`Bahan ${index + 1}`} invalid={!!rowError(form.errors, `materials.${index}.material_id`)} />
-                    {material ? <p className={short ? "mt-1 text-xs font-medium text-red-600" : "mt-1 text-xs text-stone-500"}>Stok {formatQty(material.stock, material.unit)}{short ? " · kurang" : ""}</p> : null}
+                    {material ? (
+                      <p className={short ? "mt-1 text-xs font-medium text-red-600" : "mt-1 text-xs text-stone-500"}>
+                        Stok {formatQty(stock, material.unit)}
+                        {multi ? " di gudang ini" : ""}
+                        {short ? " · kurang" : ""}
+                      </p>
+                    ) : null}
                   </div>
                   <div className="sm:col-span-4">
                     <div className="flex items-center gap-2">

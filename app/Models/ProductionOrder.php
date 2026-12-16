@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class ProductionOrder extends Model
 {
+    use \App\Models\Concerns\BelongsToWarehouse;
     use \App\Tenancy\BelongsToTenant;
     use GeneratesDocumentCode;
 

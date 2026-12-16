@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin\Manufacturing;
 use App\Http\Controllers\Controller;
 use App\Models\Bom;
 use App\Models\Material;
+use App\Models\MaterialWarehouseStock;
+use App\Models\Warehouse;
 use App\Models\Product;
 use App\Models\ProductionOrder;
 use App\Production\Production;
@@ -33,8 +35,9 @@ class ProductionOrderController extends Controller implements HasMiddleware
     public function index(Request $request): View
     {
         $orders = ProductionOrder::query()
-            ->with(['outputs.product:id,sku,name', 'materials'])
+            ->with(['outputs.product:id,sku,name', 'materials', 'warehouse:id,name'])
             ->search($request->string('search')->trim()->value())
+            ->inWarehouse($request->input('warehouse'))
             ->when($request->filled('status'), fn ($query) => $query->where('status', $request->input('status')))
             ->when($request->filled('from'), fn ($query) => $query->whereDate('date', '>=', $request->input('from')))
             ->when($request->filled('to'), fn ($query) => $query->whereDate('date', '<=', $request->input('to')))
@@ -54,6 +57,7 @@ class ProductionOrderController extends Controller implements HasMiddleware
                     ->whereDate('completed_date', '>=', today()->startOfMonth())->count(),
             ],
             'statuses' => MaterialAdjustmentController::options(ProductionOrder::STATUSES),
+            'warehouses' => Warehouse::options(),
         ]);
     }
 
@@ -75,14 +79,23 @@ class ProductionOrderController extends Controller implements HasMiddleware
         $productionOrder->load([
             'outputs.product:id,sku,name,unit,stock,cost',
             'materials.material:id,code,name,unit,stock,cost',
-            'user:id,name',
+            'user:id,name', 'warehouse:id,name',
         ]);
+
+        $options = $productionOrder->isInProgress()
+            ? Material::query()->where('is_active', true)->orderBy('name')->get(['id', 'code', 'name', 'unit', 'stock'])
+            : collect();
+
+        // "available" = saldo di gudang produksi ini (stock = total semua gudang).
+        $warehouseId = $productionOrder->warehouseId();
+        $materials = $productionOrder->materials->pluck('material')->filter()->concat($options);
+        $levels = MaterialWarehouseStock::breakdown($materials->pluck('id'));
+        $materials->each(fn (Material $m) => $m->setAttribute('available', (float) ($levels[$m->id][$warehouseId] ?? 0)));
 
         return view('admin.production-orders.show', [
             'order' => $productionOrder,
-            'materials' => $productionOrder->isInProgress()
-                ? Material::query()->where('is_active', true)->orderBy('name')->get(['id', 'code', 'name', 'unit', 'stock'])
-                : [],
+            'materials' => $options,
+            'warehouse_name' => \App\Models\Warehouse::isMulti() ? $productionOrder->warehouse?->name : null,
         ]);
     }
 
@@ -193,6 +206,9 @@ class ProductionOrderController extends Controller implements HasMiddleware
             'products' => Product::query()->where('type', Product::TYPE_SINGLE)->where('is_active', true)->orderBy('name')->get(['id', 'sku', 'name', 'unit']),
             'materials' => Material::query()->where('is_active', true)->orderBy('name')->get(['id', 'code', 'name', 'unit', 'stock', 'cost']),
             'boms' => Bom::query()->with('items:id,bom_id,material_id,quantity')->get(['id', 'product_id', 'output_quantity', 'extra_cost']),
+            'warehouses' => Warehouse::options(),
+            // material_id => warehouse_id => saldo: stok bahan di gudang produksi terpilih.
+            'warehouse_stocks' => MaterialWarehouseStock::breakdown(Material::query()->where('is_active', true)->pluck('id')),
         ];
     }
 
@@ -201,6 +217,7 @@ class ProductionOrderController extends Controller implements HasMiddleware
     {
         $tenant = TenantContext::current()->require();
         $data = $request->validate([
+            'warehouse_id' => Warehouse::rule(),
             'date' => ['required', 'date'],
             'target_date' => ['nullable', 'date', 'after_or_equal:date'],
             'note' => ['nullable', 'string', 'max:1000'],
@@ -217,7 +234,7 @@ class ProductionOrderController extends Controller implements HasMiddleware
         ], ['date' => 'tanggal', 'target_date' => 'target selesai', 'outputs.*.planned_quantity' => 'jumlah rencana', 'materials.*.planned_quantity' => 'jumlah bahan']);
 
         return [
-            collect($data)->only(['date', 'target_date', 'note'])->all(),
+            collect($data)->only(['warehouse_id', 'date', 'target_date', 'note'])->all(),
             collect($data['outputs'])->map(fn ($line) => ['product_id' => (int) $line['product_id'], 'planned_quantity' => (int) $line['planned_quantity']])->values()->all(),
             collect($data['materials'] ?? [])->map(fn ($line) => ['material_id' => (int) $line['material_id'], 'planned_quantity' => (float) $line['planned_quantity']])->values()->all(),
         ];

@@ -132,7 +132,7 @@ class Production
                     $needs[$line->material_id] = ($needs[$line->material_id] ?? 0) + $quantities[$line->id];
                 }
             }
-            $this->materials->assertAvailable($needs, 'materials');
+            $this->materials->assertAvailable($needs, 'materials', $order->warehouseId());
 
             foreach ($lines as $line) {
                 $this->issueLine($order, $line, $quantities[$line->id], $date);
@@ -154,7 +154,7 @@ class Production
                 throw ValidationException::withMessages(['status' => 'Bahan hanya bisa ditambah saat produksi berjalan.']);
             }
 
-            $this->materials->assertAvailable([$materialId => $quantity], 'quantity');
+            $this->materials->assertAvailable([$materialId => $quantity], 'quantity', $order->warehouseId());
             $line = $order->materials()->firstOrCreate(['material_id' => $materialId], ['planned_quantity' => 0]);
             $this->issueLine($order, $line, $quantity, $date);
         });

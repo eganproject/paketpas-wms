@@ -1,3 +1,4 @@
+import type { WarehouseOption } from "@/components/domain/warehouse";
 import type { Paginated } from "@/lib/types";
 import type { OptionRow } from "./kit";
 
@@ -19,6 +20,8 @@ export interface MaterialRow {
   note: string | null;
   is_active: boolean;
   is_low: boolean;
+  /** Saldo di gudang yang disaring (hanya bila saringan gudang aktif). */
+  warehouse_stock?: number;
 }
 
 export interface MaterialMovementRow {
@@ -33,6 +36,9 @@ export interface MaterialMovementRow {
   source_label: string | null;
   source_url: string | null;
   signed_quantity: number;
+  warehouse_id?: number | null;
+  warehouse_balance_after?: number | null;
+  warehouse?: { id: number; name: string } | null;
   user?: UserRef | null;
   material?: { id: number; code: string; name: string; unit: string } | null;
 }
@@ -41,10 +47,13 @@ export interface MaterialsIndex {
   materials: Paginated<MaterialRow>;
   summary: { count: number; stock_value?: number; low: number };
   categories: string[];
+  warehouses: WarehouseOption[];
 }
 
 export interface MaterialShow {
   material: MaterialRow;
+  stocks: Array<{ warehouse_id: number; name: string; stock: number }>;
+  warehouses: WarehouseOption[];
   movements: Paginated<MaterialMovementRow>;
 }
 
@@ -62,6 +71,8 @@ export interface MaterialAdjustmentRow {
   reason: string;
   reason_label: string;
   note: string | null;
+  warehouse?: { id: number; name: string } | null;
+  to_warehouse?: { id: number; name: string } | null;
   items_count?: number;
   user?: UserRef | null;
   items?: Array<{ id: number; material_id: number; direction: "in" | "out"; quantity: number; unit_cost?: number | null; note: string | null; material?: { id: number; code: string; name: string; unit: string } }>;
@@ -73,6 +84,8 @@ export interface MaterialOption {
   name: string;
   unit: string;
   stock?: number;
+  /** Saldo di gudang dokumen (produksi). */
+  available?: number;
   cost?: number;
 }
 
@@ -112,6 +125,8 @@ export interface PurchaseOrderRow {
   note: string | null;
   total?: number;
   supplier_id: number;
+  warehouse_id?: number | null;
+  warehouse?: { id: number; name: string } | null;
   supplier?: SupplierRef & { phone?: string | null; address?: string | null };
   items_count?: number;
   items?: PurchaseOrderItemRow[];
@@ -119,7 +134,7 @@ export interface PurchaseOrderRow {
   can_bill: boolean;
   user?: UserRef | null;
   ordered_at?: string | null;
-  receipts?: Array<{ id: number; code: string; date: string; delivery_note: string | null; total?: number; user?: UserRef | null; inbound?: { id: number; code: string } | null; items: Array<{ id: number; purchase_order_item_id: number; quantity: number }> }>;
+  receipts?: Array<{ id: number; code: string; date: string; delivery_note: string | null; total?: number; user?: UserRef | null; warehouse?: { id: number; name: string } | null; inbound?: { id: number; code: string } | null; items: Array<{ id: number; purchase_order_item_id: number; quantity: number }> }>;
   bills?: PurchaseBillRow[];
 }
 
@@ -224,6 +239,8 @@ export interface ProductionOrderRow {
   cancelled_at: string | null;
   wip_value?: number | null;
   is_late: boolean;
+  warehouse_id?: number | null;
+  warehouse?: { id: number; name: string } | null;
   outputs?: ProductionOutputRow[];
   materials?: ProductionMaterialRow[];
   user?: UserRef | null;
@@ -235,6 +252,9 @@ export interface ProductionFormData {
   products: ProductRef[];
   materials: MaterialOption[];
   boms: Array<{ id: number; product_id: number; output_quantity: number; extra_cost?: number; items: Array<{ id: number; material_id: number; quantity: number }> }>;
+  warehouses: WarehouseOption[];
+  /** material_id => warehouse_id => saldo */
+  warehouse_stocks: Record<string, Record<string, number>>;
 }
 
 export interface AccountBalanceRow {

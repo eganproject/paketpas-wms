@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin\Manufacturing;
 
 use App\Http\Controllers\Controller;
 use App\Models\Material;
+use App\Models\MaterialWarehouseStock;
+use App\Models\Warehouse;
 use App\Support\Listing;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -50,9 +52,18 @@ class MaterialController extends Controller implements HasMiddleware
             ->paginate(Listing::perPage($request))
             ->withQueryString();
 
+        // Saringan gudang: saldo di gudang itu ditampilkan di samping total.
+        if ($warehouseId = $request->integer('warehouse')) {
+            $levels = MaterialWarehouseStock::breakdown($materials->getCollection()->pluck('id'));
+            $materials->getCollection()->each(fn (Material $material) => $material->setAttribute(
+                'warehouse_stock', (float) ($levels[$material->id][$warehouseId] ?? 0),
+            ));
+        }
+
         return view('admin.materials.index', [
             'materials' => $materials,
             'summary' => $summary,
+            'warehouses' => Warehouse::options(),
             'categories' => Material::query()->whereNotNull('category')->distinct()->orderBy('category')->pluck('category'),
         ]);
     }
@@ -73,9 +84,19 @@ class MaterialController extends Controller implements HasMiddleware
 
     public function show(Request $request, Material $material): View
     {
+        $levels = MaterialWarehouseStock::breakdown([$material->id])[$material->id] ?? [];
+        $warehouses = Warehouse::query()->ordered()->get(['id', 'name', 'is_default', 'is_active']);
+
         return view('admin.materials.show', [
             'material' => $material,
-            'movements' => $material->movements()->with('user:id,name')
+            // Saldo per gudang; gudang nonaktif hanya tampil bila masih ada saldo.
+            'stocks' => $warehouses
+                ->filter(fn (Warehouse $w) => $w->is_active || abs($levels[$w->id] ?? 0) > 0.0005)
+                ->map(fn (Warehouse $w) => ['warehouse_id' => $w->id, 'name' => $w->name, 'stock' => (float) ($levels[$w->id] ?? 0)])
+                ->values(),
+            'warehouses' => Warehouse::options(),
+            'movements' => $material->movements()->with(['user:id,name', 'warehouse:id,name', 'reference'])
+                ->inWarehouse($request->input('warehouse'))
                 ->paginate(Listing::perPage($request))->withQueryString(),
         ]);
     }

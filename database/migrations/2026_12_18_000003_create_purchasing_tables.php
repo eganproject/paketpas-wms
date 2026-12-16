@@ -22,6 +22,8 @@ return new class extends Migration
             $table->foreignId('tenant_id')->constrained()->restrictOnDelete();
             $table->string('code', 50);
             $table->foreignId('supplier_id')->constrained()->restrictOnDelete();
+            // Gudang tujuan; penerimaan boleh ke gudang lain.
+            $table->foreignId('warehouse_id')->nullable()->constrained()->nullOnDelete();
             $table->date('date');
             $table->date('expected_date')->nullable();
             $table->string('status', 20)->default('draft'); // draft|ordered|partial|received|closed|cancelled
@@ -60,6 +62,7 @@ return new class extends Migration
             $table->foreignId('tenant_id')->constrained()->restrictOnDelete();
             $table->string('code', 50);
             $table->foreignId('purchase_order_id')->constrained()->restrictOnDelete();
+            $table->foreignId('warehouse_id')->nullable()->constrained()->nullOnDelete();
             $table->date('date');
             $table->string('delivery_note', 100)->nullable(); // no. surat jalan pemasok
             $table->string('note')->nullable();

@@ -124,6 +124,7 @@ export default function PurchaseOrderDetailPage() {
                   { key: "code", header: "Nomor", primary: true, cell: (r) => <span className="font-mono text-sm">{r.code}</span> },
                   { key: "date", header: "Tanggal", cell: (r) => formatDate(r.date) },
                   { key: "note", header: "Surat jalan", cell: (r) => r.delivery_note ?? "-", hideOnMobile: true },
+                  { key: "warehouse", header: "Gudang", cell: (r) => r.warehouse?.name ?? "-", hideOnMobile: true },
                   { key: "inbound", header: "Barang Masuk", cell: (r) => (r.inbound ? <Link className="text-brand-700 hover:underline" href={linkHref(`/admin/inbounds/${r.inbound.id}`)}>{r.inbound.code}</Link> : "-") },
                   { key: "total", header: "Nilai", align: "right", cell: (r) => (r.total !== undefined ? formatRupiah(r.total) : "-") },
                 ]}
@@ -154,6 +155,7 @@ export default function PurchaseOrderDetailPage() {
               <DescriptionList
                 items={[
                   { label: "Pemasok", value: order.supplier?.name ?? "-" },
+                  { label: "Gudang tujuan", value: order.warehouse?.name ?? "-" },
                   { label: "Tanggal PO", value: formatDate(order.date) },
                   { label: "Perkiraan datang", value: formatDate(order.expected_date) },
                   { label: "Referensi", value: order.reference ?? "-" },

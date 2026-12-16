@@ -22,12 +22,17 @@ class MaterialMovement extends Model
         'adjustment' => ['model' => MaterialAdjustment::class, 'label' => 'Penyesuaian Bahan', 'path' => '/admin/material-adjustments/'],
     ];
 
+    /** Dokumen asal hanya dipakai untuk menyusun source_url. */
+    protected $hidden = ['reference'];
+
     protected $fillable = [
         'material_id',
         'date',
         'type',
         'quantity',
         'balance_after',
+        'warehouse_id',
+        'warehouse_balance_after',
         'unit_cost',
         'total_cost',
         'cost_after',
@@ -43,6 +48,7 @@ class MaterialMovement extends Model
             'date' => 'date',
             'quantity' => 'float',
             'balance_after' => 'float',
+            'warehouse_balance_after' => 'float',
             'unit_cost' => 'float',
             'total_cost' => 'float',
             'cost_after' => 'float',
@@ -53,7 +59,8 @@ class MaterialMovement extends Model
     public static function sources(): array
     {
         return self::SOURCES + [
-            'purchase' => ['model' => PurchaseReceipt::class, 'label' => 'Penerimaan Pembelian', 'path' => '/admin/purchase-receipts/'],
+            // Penerimaan tidak punya halaman sendiri: tautan ke PO-nya.
+            'purchase' => ['model' => PurchaseReceipt::class, 'label' => 'Penerimaan Pembelian', 'path' => '/admin/purchase-orders/'],
             'production' => ['model' => ProductionOrder::class, 'label' => 'Produksi', 'path' => '/admin/production-orders/'],
         ];
     }
@@ -61,6 +68,16 @@ class MaterialMovement extends Model
     public function material(): BelongsTo
     {
         return $this->belongsTo(Material::class);
+    }
+
+    public function warehouse(): BelongsTo
+    {
+        return $this->belongsTo(Warehouse::class);
+    }
+
+    public function scopeInWarehouse(\Illuminate\Database\Eloquent\Builder $query, $warehouseId): \Illuminate\Database\Eloquent\Builder
+    {
+        return $query->when(filled($warehouseId) && (int) $warehouseId > 0, fn ($q) => $q->where('warehouse_id', (int) $warehouseId));
     }
 
     public function reference(): MorphTo
@@ -92,8 +109,24 @@ class MaterialMovement extends Model
 
         return [
             'source_label' => $source['label'] ?? null,
-            'source_url' => $source && $this->reference_id ? $source['path'].$this->reference_id : null,
+            'source_url' => $this->sourceUrl($key, $source),
             'signed_quantity' => $this->type === 'out' ? -$this->quantity : $this->quantity,
         ];
+    }
+
+    /** @param  array{path: string}|null  $source */
+    protected function sourceUrl(?string $key, ?array $source): ?string
+    {
+        if (! $source || ! $this->reference_id) {
+            return null;
+        }
+
+        if ($key === 'purchase') {
+            $orderId = $this->relationLoaded('reference') ? $this->reference?->purchase_order_id : null;
+
+            return $orderId ? $source['path'].$orderId : null;
+        }
+
+        return $source['path'].$this->reference_id;
     }
 }

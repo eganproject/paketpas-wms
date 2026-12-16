@@ -10,6 +10,7 @@ import { DateInput, Input, Select } from "@/components/ui/input";
 import { ItemPicker } from "@/components/manufacturing/item-picker";
 import { NumberInput, PageShell, formatQty, rowError } from "@/components/manufacturing/kit";
 import type { MaterialOption, OptionRowList } from "@/components/manufacturing/types";
+import { WarehouseField, defaultWarehouseId, hasManyWarehouses, type WarehouseOption } from "@/components/domain/warehouse";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { useForm } from "@/hooks/use-form";
 import { formatRupiah, todayIso } from "@/lib/format";
@@ -18,6 +19,9 @@ interface Data {
   code: string;
   reasons: OptionRowList;
   materials: MaterialOption[];
+  warehouses: WarehouseOption[];
+  /** material_id => warehouse_id => saldo */
+  warehouse_stocks: Record<string, Record<string, number>>;
   selected: number | null;
 }
 
@@ -35,7 +39,10 @@ const newRow = (material?: number | null): Row => ({ key: ++seq, material_id: ma
 
 function AdjustmentForm({ data }: { data: Data }) {
   const action = useAdminAction();
-  const form = useForm({ date: todayIso(), reason: "opening", note: "" });
+  const form = useForm({ date: todayIso(), reason: "opening", warehouse_id: defaultWarehouseId(data.warehouses), to_warehouse_id: "", note: "" });
+  const transfer = form.values.reason === "transfer";
+  const multi = hasManyWarehouses(data.warehouses);
+  const inWarehouse = (m: MaterialOption) => data.warehouse_stocks[String(m.id)]?.[form.values.warehouse_id] ?? 0;
   const [rows, setRows] = useState<Row[]>([newRow(data.selected)]);
   const update = (i: number, change: Partial<Row>) => setRows(rows.map((r, idx) => (idx === i ? { ...r, ...change } : r)));
   const material = (row: Row) => data.materials.find((m) => String(m.id) === row.material_id);
@@ -64,6 +71,10 @@ function AdjustmentForm({ data }: { data: Data }) {
           <Field label="Alasan" required error={form.error("reason")}>
             <Select value={form.values.reason} onChange={(e) => form.set("reason", e.target.value)} options={data.reasons} />
           </Field>
+          <WarehouseField warehouses={data.warehouses} value={form.values.warehouse_id} onChange={(v) => form.set("warehouse_id", v)} error={form.error("warehouse_id")} label={transfer ? "Dari gudang" : "Gudang"} />
+          {transfer ? (
+            <WarehouseField warehouses={data.warehouses.filter((w) => String(w.id) !== form.values.warehouse_id)} value={form.values.to_warehouse_id} onChange={(v) => form.set("to_warehouse_id", v)} error={form.error("to_warehouse_id")} label="Ke gudang" />
+          ) : null}
           <Field label="Catatan" error={form.error("note")}>
             <Input value={form.values.note} onChange={(e) => form.set("note", e.target.value)} maxLength={255} />
           </Field>
@@ -73,7 +84,11 @@ function AdjustmentForm({ data }: { data: Data }) {
       <Card className="overflow-hidden">
         <CardHeader
           title="Bahan"
-          description="Tambah untuk stok awal atau bahan ditemukan; kurangi untuk rusak, hilang, atau terpakai. Harga per satuan hanya untuk penambahan (kosong = harga rata-rata sekarang)."
+          description={
+            transfer
+              ? "Bahan keluar dari gudang asal dan masuk ke gudang tujuan dengan harga rata-rata yang sama."
+              : "Tambah untuk stok awal atau bahan ditemukan; kurangi untuk rusak, hilang, atau terpakai. Harga per satuan hanya untuk penambahan (kosong = harga rata-rata sekarang)."
+          }
           action={
             <Button type="button" size="sm" variant="secondary" onClick={() => setRows([...rows, newRow()])}>
               <Icons.plus /> Tambah Baris
@@ -88,10 +103,16 @@ function AdjustmentForm({ data }: { data: Data }) {
               <div key={row.key} className="grid grid-cols-1 gap-3 px-4 py-3 sm:grid-cols-12 sm:items-start sm:px-5">
                 <div className="sm:col-span-4">
                   <ItemPicker items={data.materials} value={row.material_id} onChange={(v) => update(i, { material_id: v })} placeholder="Pilih bahan…" label={`Bahan baris ${i + 1}`} invalid={!!rowError(form.errors, `items.${i}.material_id`)} />
-                  {m ? <p className="mt-1 text-xs text-stone-500">Saldo {formatQty(m.stock, m.unit)}{m.cost !== undefined ? ` · rata-rata ${formatRupiah(m.cost)}` : ""}</p> : null}
+                  {m ? (
+                    <p className="mt-1 text-xs text-stone-500">
+                      Saldo {formatQty(multi ? inWarehouse(m) : m.stock, m.unit)}
+                      {multi ? " di gudang ini" : ""}
+                      {m.cost !== undefined ? ` · rata-rata ${formatRupiah(m.cost)}` : ""}
+                    </p>
+                  ) : null}
                   {rowError(form.errors, `items.${i}.material_id`) ? <p className="mt-1 text-xs text-red-600">{rowError(form.errors, `items.${i}.material_id`)}</p> : null}
                 </div>
-                <div className="sm:col-span-2">
+                <div className={transfer ? "hidden" : "sm:col-span-2"}>
                   <Select value={row.direction} onChange={(e) => update(i, { direction: e.target.value as Row["direction"] })} options={[{ value: "in", label: "Tambah (+)" }, { value: "out", label: "Kurangi (−)" }]} aria-label="Arah" />
                 </div>
                 <div className="sm:col-span-2">
@@ -99,7 +120,7 @@ function AdjustmentForm({ data }: { data: Data }) {
                   {rowError(form.errors, `items.${i}.quantity`) ? <p className="mt-1 text-xs text-red-600">{rowError(form.errors, `items.${i}.quantity`)}</p> : null}
                 </div>
                 <div className="sm:col-span-2">
-                  <NumberInput value={row.unit_cost} onChange={(v) => update(i, { unit_cost: v })} placeholder="Harga/satuan" aria-label="Harga per satuan" disabled={row.direction === "out"} />
+                  <NumberInput value={row.unit_cost} onChange={(v) => update(i, { unit_cost: v })} placeholder="Harga/satuan" aria-label="Harga per satuan" disabled={transfer || row.direction === "out"} />
                 </div>
                 <div className="flex gap-2 sm:col-span-2">
                   <Input value={row.note} onChange={(e) => update(i, { note: e.target.value })} placeholder="Catatan" aria-label="Catatan baris" />

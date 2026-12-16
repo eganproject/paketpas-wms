@@ -2,6 +2,7 @@
 
 import { DateRangePicker } from "@/components/ui/date-picker";
 import { StatCard, StatGrid } from "@/components/ui/stat";
+import { WarehouseFilter, type WarehouseOption } from "@/components/domain/warehouse";
 import { ListPage, StatusBadge, formatQty } from "@/components/manufacturing/kit";
 import type { ProductionOrderRow } from "@/components/manufacturing/types";
 import { formatDate, formatNumber, formatRupiah } from "@/lib/format";
@@ -10,6 +11,7 @@ import type { Paginated } from "@/lib/types";
 interface Data {
   orders: Paginated<ProductionOrderRow>;
   summary: { draft: number; in_progress: number; wip_value?: number; completed_month: number };
+  warehouses: WarehouseOption[];
 }
 
 export default function ProductionOrdersPage() {
@@ -32,7 +34,12 @@ export default function ProductionOrdersPage() {
       detailHref={(row) => `/admin/production-orders/${row.id}`}
       emptyTitle="Belum ada produksi"
       emptyDescription="Buat rencana produksi dari resep barang jadi."
-      extraFilters={({ get, update }) => <DateRangePicker from={get("from")} to={get("to")} all={!get("from") && !get("to")} onChange={(next) => update({ from: next.from ?? "", to: next.to ?? "" })} />}
+      extraFilters={({ get, update }, data) => (
+        <>
+          <WarehouseFilter warehouses={data?.warehouses} value={get("warehouse")} onChange={(warehouse) => update({ warehouse })} />
+          <DateRangePicker from={get("from")} to={get("to")} all={!get("from") && !get("to")} onChange={(next) => update({ from: next.from ?? "", to: next.to ?? "" })} />
+        </>
+      )}
       stats={(d) => (
         <StatGrid>
           <StatCard label="Rencana" value={formatNumber(d.summary.draft)} />

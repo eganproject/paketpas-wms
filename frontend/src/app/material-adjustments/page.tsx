@@ -1,5 +1,6 @@
 "use client";
 
+import { WarehouseFilter, type WarehouseOption } from "@/components/domain/warehouse";
 import { ListPage } from "@/components/manufacturing/kit";
 import type { MaterialAdjustmentRow, OptionRowList } from "@/components/manufacturing/types";
 import { formatDate, formatNumber } from "@/lib/format";
@@ -8,6 +9,7 @@ import type { Paginated } from "@/lib/types";
 interface Data {
   adjustments: Paginated<MaterialAdjustmentRow>;
   reasons: OptionRowList;
+  warehouses: WarehouseOption[];
 }
 
 export default function MaterialAdjustmentsPage() {
@@ -27,7 +29,9 @@ export default function MaterialAdjustmentsPage() {
         { value: "damaged", label: "Rusak" },
         { value: "lost", label: "Hilang" },
         { value: "usage", label: "Pemakaian lain" },
+        { value: "transfer", label: "Pindah gudang" },
       ]}
+      extraFilters={({ get, update }, data) => <WarehouseFilter warehouses={data?.warehouses} value={get("warehouse")} onChange={(warehouse) => update({ warehouse })} />}
       searchPlaceholder="Cari nomor atau catatan…"
       detailHref={(row) => `/admin/material-adjustments/${row.id}`}
       emptyTitle="Belum ada penyesuaian bahan"
@@ -36,6 +40,12 @@ export default function MaterialAdjustmentsPage() {
         { key: "code", header: "Nomor", primary: true, cell: (a) => <span className="font-mono text-sm">{a.code}</span> },
         { key: "date", header: "Tanggal", cell: (a) => formatDate(a.date) },
         { key: "reason", header: "Alasan", cell: (a) => a.reason_label },
+        {
+          key: "warehouse",
+          header: "Gudang",
+          cell: (a) => (a.to_warehouse ? `${a.warehouse?.name ?? "-"} → ${a.to_warehouse.name}` : (a.warehouse?.name ?? "-")),
+          hideOnMobile: true,
+        },
         { key: "items", header: "Baris", align: "right", cell: (a) => formatNumber(a.items_count) },
         { key: "user", header: "Oleh", cell: (a) => a.user?.name ?? "-", hideOnMobile: true },
       ]}

@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class MaterialAdjustment extends Model
 {
+    use \App\Models\Concerns\BelongsToWarehouse;
     use \App\Tenancy\BelongsToTenant;
     use GeneratesDocumentCode;
 
@@ -25,9 +26,12 @@ class MaterialAdjustment extends Model
         'lost' => 'Hilang',
         'usage' => 'Pemakaian lain (sampel, uji coba)',
         'other' => 'Lainnya',
+        'transfer' => 'Pindah gudang',
     ];
 
-    protected $fillable = ['code', 'date', 'reason', 'note', 'user_id'];
+    public const REASON_TRANSFER = 'transfer';
+
+    protected $fillable = ['code', 'date', 'reason', 'to_warehouse_id', 'note', 'user_id'];
 
     protected function casts(): array
     {
@@ -37,6 +41,17 @@ class MaterialAdjustment extends Model
     public function items(): HasMany
     {
         return $this->hasMany(MaterialAdjustmentItem::class);
+    }
+
+    /** Gudang tujuan, hanya untuk pindah gudang. */
+    public function toWarehouse(): BelongsTo
+    {
+        return $this->belongsTo(Warehouse::class, 'to_warehouse_id');
+    }
+
+    public function isTransfer(): bool
+    {
+        return $this->reason === self::REASON_TRANSFER;
     }
 
     public function user(): BelongsTo
