@@ -9,7 +9,9 @@ use App\Models\Outbound;
 use App\Models\ReturnReceipt;
 use App\Models\StockAdjustment;
 use App\Models\StockOpname;
+use App\Models\User;
 use App\Services\ApprovalService;
+use App\Support\DateRange;
 use App\Support\Listing;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
@@ -75,9 +77,7 @@ class ApprovalController extends Controller implements HasMiddleware
         ],
     ];
 
-    public function __construct(protected ApprovalService $approvals)
-    {
-    }
+    public function __construct(protected ApprovalService $approvals) {}
 
     public static function middleware(): array
     {
@@ -89,18 +89,25 @@ class ApprovalController extends Controller implements HasMiddleware
     public function index(Request $request): View
     {
         $filter = $request->string('type')->value();
+        $term = $request->string('search')->trim()->value();
+        $submitter = $request->integer('submitter');
+
+        // Saringan yang sama untuk daftar dan angka di chip jenis dokumen.
+        $pending = function (string $model) use ($request, $term, $submitter) {
+            return $model::query()
+                ->pending()
+                ->when($term, fn ($query) => $query->whereLike('code', "%{$term}%"))
+                ->when($submitter, fn ($query) => $query->where('submitted_by', $submitter))
+                ->tap(fn ($query) => DateRange::constrain($query, 'submitted_at', $request->input('from'), $request->input('to')));
+        };
 
         $groups = collect(self::TYPES)
             ->when($filter, fn ($types) => $types->only($filter))
-            ->map(function (array $config, string $key) use ($request) {
-                /** @var class-string<Model> $model */
-                $model = $config['model'];
-
+            ->map(function (array $config, string $key) use ($request, $pending) {
                 return $config + [
                     'key' => $key,
                     // Tiap jenis dokumen punya halamannya sendiri (?inbounds=2).
-                    'documents' => $model::query()
-                        ->pending()
+                    'documents' => $pending($config['model'])
                         ->with(['items.product', 'submitter'])
                         ->oldest('submitted_at')
                         ->paginate(Listing::perPage($request, 10, $key), ['*'], $key)
@@ -108,9 +115,23 @@ class ApprovalController extends Controller implements HasMiddleware
                 ];
             });
 
+        // Angka per jenis untuk chip: jenis yang sudah dimuat memakai total
+        // halamannya (tanpa kueri tambahan), sisanya dihitung.
+        $counts = collect(self::TYPES)->map(fn (array $config, string $key) => $groups->has($key)
+            ? $groups[$key]['documents']->total()
+            : $pending($config['model'])->count());
+
+        // Pengaju yang punya dokumen menunggu, untuk saringan Pengaju: satu
+        // kueri gabungan atas semua jenis dokumen.
+        $submitterIds = collect(self::TYPES)
+            ->map(fn (array $config) => $config['model']::query()->pending()->whereNotNull('submitted_by')->select('submitted_by')->toBase())
+            ->reduce(fn ($union, $query) => $union ? $union->union($query) : $query);
+
         $data = [
             'groups' => $groups,
             'total' => $groups->sum(fn (array $group) => $group['documents']->total()),
+            'counts' => $counts,
+            'submitters' => User::query()->whereIn('id', $submitterIds)->orderBy('name')->get(['id', 'name']),
         ];
 
         // Pilihan chip saringan per jenis dokumen.

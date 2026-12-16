@@ -1,24 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Icons, NavIcon } from "@/components/icons";
+import { useNavPrefs, samePage, type NavRef } from "@/lib/nav-prefs";
 import { linkHref } from "@/lib/routes";
-import type { NavSection, SessionData } from "@/lib/types";
+import type { NavItem, NavSection, SessionData } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import type { ActiveNav } from "./nav-utils";
 import { UserMenu } from "./user-menu";
-
-const STORAGE_KEY = "paketpas.nav.collapsed";
-
-function readCollapsed(): Record<string, boolean> {
-  if (typeof window === "undefined") return {};
-  try {
-    return JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}");
-  } catch {
-    return {};
-  }
-}
 
 export function Sidebar({
   session,
@@ -31,15 +21,33 @@ export function Sidebar({
   onSearch: () => void;
   onNavigate?: () => void;
 }) {
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>(readCollapsed);
+  // Menu lipat (akordeon): bawaannya hanya kelompok halaman yang sedang
+  // dibuka yang terbuka, supaya menu samping pendek dan tidak perlu digulir.
+  // Membuka kelompok lain menutup kelompok lain yang dibuka manual; pilihan
+  // ini kembali ke bawaan setiap pindah kelompok.
+  const activeKey = active.section?.key ?? null;
+  const [opened, setOpened] = useState<{ for: string | null; map: Record<string, boolean> }>({ for: activeKey, map: {} });
+  const map = opened.for === activeKey ? opened.map : {};
+  const prefs = useNavPrefs(session?.user.id);
 
-  const toggle = (key: string) => {
-    setCollapsed((prev) => {
-      const next = { ...prev, [key]: !prev[key] };
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      return next;
-    });
+  const toggle = (key: string, isOpen: boolean) => {
+    setOpened({ for: activeKey, map: isOpen ? { ...map, [key]: false } : { ...(activeKey && map[activeKey] === false ? { [activeKey]: false } : {}), [key]: true } });
   };
+
+  // Sematan hanya tampil bila halamannya masih boleh dibuka (modul yang
+  // dimatikan atau izin yang dicabut otomatis menghilangkan sematannya).
+  const allowed = useMemo(() => {
+    const out: NavRef[] = [];
+    for (const section of session?.navigation ?? []) {
+      for (const item of section.items) {
+        for (const page of item.tabs.length ? item.tabs : [item]) {
+          out.push({ href: page.href, label: page.label, icon: page.icon, group: section.label });
+        }
+      }
+    }
+    return out;
+  }, [session?.navigation]);
+  const pins = prefs.pins.map((pin) => allowed.find((a) => samePage(a.href, pin.href))).filter((p): p is NavRef => Boolean(p));
 
   return (
     <div className="flex h-full flex-col bg-canvas">
@@ -67,7 +75,10 @@ export function Sidebar({
 
       <nav className="min-h-0 flex-1 overflow-y-auto px-3 pb-3 scrollbar-thin" aria-label="Menu utama">
         {session ? (
-          <Sections sections={session.navigation} active={active} collapsed={collapsed} onToggle={toggle} onNavigate={onNavigate} />
+          <>
+            {pins.length ? <Pinned pins={pins} active={active} onUnpin={prefs.togglePin} onNavigate={onNavigate} /> : null}
+            <Sections sections={session.navigation} active={active} opened={map} onToggle={toggle} onNavigate={onNavigate} isPinned={prefs.isPinned} onTogglePin={prefs.togglePin} />
+          </>
         ) : (
           <div className="space-y-2 pt-2">
             {Array.from({ length: 9 }).map((_, i) => (
@@ -84,50 +95,110 @@ export function Sidebar({
   );
 }
 
+function Pinned({ pins, active, onUnpin, onNavigate }: { pins: NavRef[]; active: ActiveNav; onUnpin: (ref: NavRef) => void; onNavigate?: () => void }) {
+  const current = active.tab?.href ?? active.item?.href;
+  return (
+    <div className="mb-4">
+      <p className="mb-1 flex items-center gap-1.5 px-2 py-1 text-xs font-medium text-stone-500">
+        <Icons.pin className="size-3.5" aria-hidden="true" /> Disematkan
+      </p>
+      <ul className="space-y-0.5">
+        {pins.map((pin) => {
+          const isActive = current !== undefined && samePage(current, pin.href);
+          return (
+            <li key={pin.href} className="group/pin relative">
+              <Link
+                href={linkHref(pin.href)}
+                onClick={onNavigate}
+                aria-current={isActive ? "page" : undefined}
+                className={cn(
+                  "flex h-9 items-center gap-3 rounded-lg px-2.5 pr-9 text-[14px] transition-colors",
+                  isActive ? "bg-white font-medium text-ink shadow-[0_1px_2px_rgba(0,0,0,0.06)] ring-1 ring-line" : "text-stone-700 hover:bg-stone-200/50 hover:text-ink",
+                )}
+              >
+                <NavIcon name={pin.icon} className="size-[18px] shrink-0 text-stone-500" />
+                <span className="min-w-0 flex-1 truncate">{pin.label}</span>
+              </Link>
+              <PinButton pinned label={pin.label} onClick={() => onUnpin(pin)} />
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function PinButton({ pinned, label, onClick }: { pinned: boolean; label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={pinned ? `Lepas sematan ${label}` : `Sematkan ${label}`}
+      title={pinned ? "Lepas sematan" : "Sematkan di atas"}
+      className="absolute top-1/2 right-1.5 hidden size-7 -translate-y-1/2 items-center justify-center rounded-md text-stone-400 hover:bg-stone-200 hover:text-ink focus-visible:flex group-hover/pin:flex"
+    >
+      {pinned ? <Icons.unpin className="size-3.5" /> : <Icons.pin className="size-3.5" />}
+    </button>
+  );
+}
+
 function Sections({
   sections,
   active,
-  collapsed,
+  opened,
   onToggle,
   onNavigate,
+  isPinned,
+  onTogglePin,
 }: {
   sections: NavSection[];
   active: ActiveNav;
-  collapsed: Record<string, boolean>;
-  onToggle: (key: string) => void;
+  opened: Record<string, boolean>;
+  onToggle: (key: string, isOpen: boolean) => void;
   onNavigate?: () => void;
+  isPinned: (href: string) => boolean;
+  onTogglePin: (ref: NavRef) => void;
 }) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-1">
       {sections.map((section) => {
-        const isOpen = !section.label || !collapsed[section.key] || active.section?.key === section.key;
+        const isActiveSection = active.section?.key === section.key;
+        // Tanpa pilihan pengguna: hanya kelompok yang sedang dibuka yang terbuka.
+        const isOpen = !section.label || (opened[section.key] ?? isActiveSection);
         const listId = `nav-${section.key}`;
         return (
           <div key={section.key}>
             {section.label ? (
               <button
                 type="button"
-                onClick={() => onToggle(section.key)}
+                onClick={() => onToggle(section.key, isOpen)}
                 aria-expanded={isOpen}
                 aria-controls={listId}
-                className="mb-1 flex w-full items-center gap-1 px-2 py-1 text-xs font-medium text-stone-500 hover:text-ink"
+                className={cn(
+                  "flex h-9 w-full items-center gap-3 rounded-lg px-2.5 text-[13px] font-semibold transition-colors hover:bg-stone-200/50",
+                  isActiveSection ? "text-ink" : "text-stone-600 hover:text-ink",
+                )}
               >
-                {section.label}
-                <Icons.chevronDown className={cn("size-3.5 transition-transform", !isOpen && "-rotate-90")} aria-hidden="true" />
+                <NavIcon name={section.icon ?? undefined} className="size-[18px] shrink-0 text-stone-500" />
+                <span className="flex-1 text-left">{section.label}</span>
+                {!isOpen && sectionBadge(section.items) ? (
+                  <span className="rounded-md bg-brand-100 px-1.5 py-0.5 text-[11px] font-semibold tabular text-brand-700">{sectionBadge(section.items)}</span>
+                ) : null}
+                <Icons.chevronDown className={cn("size-3.5 text-stone-400 transition-transform", !isOpen && "-rotate-90")} aria-hidden="true" />
               </button>
             ) : null}
             {isOpen ? (
-              <ul id={listId} className="space-y-0.5">
+              <ul id={listId} className={cn("space-y-0.5", section.label && "mb-2 ml-3 border-l border-line pl-2")}>
                 {section.items.map((item) => {
                   const isActive = active.item === item;
                   return (
-                    <li key={`${item.label}-${item.href}`}>
+                    <li key={`${item.label}-${item.href}`} className="group/pin relative">
                       <Link
                         href={linkHref(item.href)}
                         onClick={onNavigate}
                         aria-current={isActive ? "page" : undefined}
                         className={cn(
-                          "group flex h-9 items-center gap-3 rounded-lg px-2.5 text-[14px] transition-colors",
+                          "group flex h-9 items-center gap-3 rounded-lg px-2.5 pr-9 text-[14px] transition-colors",
                           isActive ? "bg-white font-medium text-ink shadow-[0_1px_2px_rgba(0,0,0,0.06)] ring-1 ring-line" : "text-stone-700 hover:bg-stone-200/50 hover:text-ink",
                         )}
                       >
@@ -137,6 +208,13 @@ function Sections({
                           <span className="rounded-md bg-brand-100 px-1.5 py-0.5 text-[11px] font-semibold tabular text-brand-700">{item.badge > 999 ? "999+" : item.badge}</span>
                         ) : null}
                       </Link>
+                      {section.label ? (
+                        <PinButton
+                          pinned={isPinned(item.href)}
+                          label={item.label}
+                          onClick={() => onTogglePin({ href: item.href, label: item.label, icon: item.icon, group: section.label ?? undefined })}
+                        />
+                      ) : null}
                     </li>
                   );
                 })}
@@ -147,4 +225,9 @@ function Sections({
       })}
     </div>
   );
+}
+
+function sectionBadge(items: NavItem[]): string | null {
+  const total = items.reduce((sum, item) => sum + (item.badge ?? 0), 0);
+  return total ? (total > 999 ? "999+" : String(total)) : null;
 }

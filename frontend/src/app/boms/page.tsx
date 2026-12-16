@@ -1,5 +1,6 @@
 "use client";
 
+import { toOptions } from "@/components/ui/filter-bar";
 import { ListPage, formatQty } from "@/components/manufacturing/kit";
 import type { BomRow } from "@/components/manufacturing/types";
 import { formatRupiah } from "@/lib/format";
@@ -7,7 +8,7 @@ import type { Paginated } from "@/lib/types";
 
 export default function BomsPage() {
   return (
-    <ListPage<BomRow, { boms: Paginated<BomRow> }>
+    <ListPage<BomRow, { boms: Paginated<BomRow>; materials?: { id: number; code: string; name: string }[] }>
       title="Resep (BOM)"
       summary="Daftar bahan untuk membuat tiap barang jadi. Dipakai untuk menghitung kebutuhan bahan dan HPP produksi."
       path="/admin/boms"
@@ -16,6 +17,7 @@ export default function BomsPage() {
       createAbility="boms.update"
       createLabel="Buat Resep"
       searchPlaceholder="Cari SKU atau nama barang…"
+      filters={(data) => [{ kind: "select", key: "material", label: "Memakai bahan", placeholder: "Semua bahan", options: toOptions(data?.materials, (m) => `${m.code} · ${m.name}`), primary: true }]}
       detailHref={(row) => `/admin/boms/${row.id}`}
       emptyTitle="Belum ada resep"
       emptyDescription="Buat resep agar perintah produksi bisa menghitung bahan otomatis."

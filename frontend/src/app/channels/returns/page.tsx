@@ -1,16 +1,17 @@
 "use client";
 
+import { FilterBar, toOptions } from "@/components/ui/filter-bar";
+
 import Link from "next/link";
 import { Can, useSession } from "@/components/session";
 import { Icons } from "@/components/icons";
 import { Sku } from "@/components/domain/product";
-import { AccountSelect, type ChannelAccountRow } from "@/components/channels/shared";
+import { type ChannelAccountRow } from "@/components/channels/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/ui/feedback";
-import { FilterChips, SearchInput, Toolbar } from "@/components/ui/filters";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
 import { useAdminAction } from "@/hooks/use-admin-action";
@@ -146,15 +147,18 @@ export default function ChannelReturnsPage() {
       </Card>
 
       <Card className="space-y-3 p-3 sm:p-4">
-        <Toolbar>
-          <SearchInput value={get("search")} onChange={(search) => update({ search })} placeholder="No. retur, no. pesanan, atau resi retur" className="min-w-0 flex-1" />
-          <AccountSelect accounts={data.accounts} value={get("account")} onChange={(account) => update({ account })} className="sm:w-52" />
-        </Toolbar>
-        <FilterChips
-          label="Status dokumen gudang"
-          value={get("link")}
-          onChange={(link) => update({ link })}
-          chips={[{ value: "", label: "Semua status", count: total }, ...Object.entries(data.linkLabels).map(([value, label]) => ({ value, label, count: Number(counts[value] ?? 0) }))]}
+        <FilterBar
+          search="No. retur, no. pesanan, atau resi retur"
+          chips={{
+            key: "link",
+            label: "Status dokumen gudang",
+            all: false,
+            chips: [{ value: "", label: "Semua status", count: total }, ...Object.entries(data.linkLabels).map(([value, label]) => ({ value, label, count: Number(counts[value] ?? 0) }))],
+          }}
+          filters={[
+            { kind: "select", key: "account", label: "Toko", options: toOptions(data.accounts), primary: true },
+            { kind: "date", label: "Tanggal retur", primary: true },
+          ]}
         />
       </Card>
 
@@ -166,7 +170,7 @@ export default function ChannelReturnsPage() {
             description={filtered ? "Ubah pencarian atau saringan." : "Retur muncul setelah sinkron retur berjalan untuk toko yang sinkron pesanannya aktif."}
             action={
               filtered ? (
-                <Button variant="secondary" size="sm" onClick={() => update({ search: null, account: null, link: null })}>
+                <Button variant="secondary" size="sm" onClick={() => update({ search: null, account: null, link: null, from: null, to: null })}>
                   Hapus saringan
                 </Button>
               ) : undefined

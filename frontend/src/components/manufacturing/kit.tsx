@@ -16,7 +16,7 @@ import { Card } from "@/components/ui/card";
 import { useConfirm } from "@/components/ui/confirm";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/ui/feedback";
-import { FilterChips, SearchInput, Toolbar } from "@/components/ui/filters";
+import { FilterBar, type FilterDef } from "@/components/ui/filter-bar";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
@@ -124,6 +124,7 @@ export function ListPage<T extends { id: number }, D>({
   emptyTitle,
   emptyDescription,
   extraFilters,
+  filters,
   headerActions,
 }: {
   title: string;
@@ -142,6 +143,8 @@ export function ListPage<T extends { id: number }, D>({
   emptyTitle: string;
   emptyDescription: string;
   extraFilters?: (state: ReturnType<typeof useQueryState>, data: D | undefined) => ReactNode;
+  /** Saringan seragam (lihat FilterBar): tampil sebagai kontrol + pil aktif. */
+  filters?: (data: D | undefined) => FilterDef[];
   headerActions?: ReactNode;
 }) {
   const router = useRouter();
@@ -175,17 +178,10 @@ export function ListPage<T extends { id: number }, D>({
       />
       {data && stats ? stats(data) : null}
       <Card className="overflow-hidden">
-        <div className="space-y-3 border-b border-line p-3 sm:p-4">
-          {chips ? <FilterChips label="Status" value={get(chipKey)} onChange={(value) => update({ [chipKey]: value })} chips={[{ value: "", label: "Semua" }, ...chips]} /> : null}
-          <Toolbar>
-            <SearchInput value={get("search")} onChange={(search) => update({ search })} placeholder={searchPlaceholder} className="min-w-0 flex-1" />
+        <div className="border-b border-line p-3 sm:p-4">
+          <FilterBar search={searchPlaceholder} chips={chips ? { key: chipKey, label: "Status", chips } : undefined} filters={filters ? filters(data) : []}>
             {extraFilters ? extraFilters(state, data) : null}
-            {filtered ? (
-              <Button variant="ghost" onClick={() => router.replace(window.location.pathname)}>
-                <Icons.close /> Reset
-              </Button>
-            ) : null}
-          </Toolbar>
+          </FilterBar>
         </div>
         {error ? (
           <ErrorState error={error} onRetry={() => refetch()} />

@@ -2,13 +2,14 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Http\Controllers\Admin\Concerns\HrRequestIndex;
-use App\Http\Controllers\Controller;
 use App\Hr\ApprovalFlow;
 use App\Hr\OvertimeCalculator;
 use App\Hr\RequestFactory;
 use App\Hr\RequestPresenter;
+use App\Http\Controllers\Admin\Concerns\HrRequestIndex;
+use App\Http\Controllers\Controller;
 use App\Models\Employee;
+use App\Models\JobPosition;
 use App\Models\OvertimeRequest;
 use App\Services\Attendance\AttendanceCalculator;
 use App\Support\Listing;
@@ -43,8 +44,8 @@ class OvertimeController extends Controller implements HasMiddleware
         $tab = $request->input('tab') === 'recap' ? 'recap' : 'requests';
 
         $base = OvertimeRequest::query()
-            ->whereDate('date', '>=', $from->format('Y-m-d'))
-            ->whereDate('date', '<=', $to->format('Y-m-d'));
+            ->where('date', '>=', $from->format('Y-m-d'))
+            ->where('date', '<', $to->addDay()->format('Y-m-d'));
         $this->filterEmployee($base, $request);
         $base->when(in_array($request->input('compensation'), ['paid', 'leave'], true), fn ($q) => $q->where('compensation', $request->input('compensation')));
         $counts = $this->statusCounts($base);
@@ -57,7 +58,7 @@ class OvertimeController extends Controller implements HasMiddleware
             'approvedHours' => round($approvedMinutes / 60, 1),
             'month' => $month->format('Y-m'),
             'employees' => $this->employeeOptions(),
-            'positions' => \App\Models\JobPosition::query()->orderBy('name')->get(['id', 'name']),
+            'positions' => JobPosition::query()->orderBy('name')->get(['id', 'name']),
             'requests' => null,
             'recap' => null,
             'rules' => [

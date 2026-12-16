@@ -6,10 +6,8 @@ import { RequestActions, RequestDetail, STATUS_OPTIONS, requestColumns, type HrR
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
-import { DateRangePicker, standardPresets } from "@/components/ui/date-picker";
 import { EmptyState, ErrorState } from "@/components/ui/feedback";
-import { FilterChips, SearchInput, Toolbar } from "@/components/ui/filters";
-import { Select } from "@/components/ui/input";
+import { FilterBar } from "@/components/ui/filter-bar";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
 import { Sheet } from "@/components/ui/sheet";
@@ -37,7 +35,6 @@ export default function HrRequestsPage() {
   const tab = get("tab") === "all" ? "all" : "waiting";
   const rows = data?.requests.data ?? [];
   const decidable = rows.filter((r) => r.can_decide);
-  const filtered = Boolean(get("search") || get("type") || get("status") || get("from") || get("to"));
   const setOpen = (key: string | null) => update({ buka: key }, { resetPage: false, replace: false });
   const openRow = rows.find((r) => r.key === open);
 
@@ -48,45 +45,22 @@ export default function HrRequestsPage() {
   const table = (
     <Card className="overflow-hidden">
       <div className="space-y-3 border-b border-line p-3 sm:p-4">
-        <FilterChips
-          label="Jenis pengajuan"
-          value={get("type")}
-          onChange={(type) => update({ type })}
-          chips={[
-            { value: "", label: "Semua jenis", count: tab === "waiting" ? data?.waitingTotal : undefined },
-            ...(data?.types ?? []).map((t) => ({ value: t.value, label: t.label, count: tab === "waiting" ? t.waiting : undefined })),
+        <FilterBar
+          search="Cari nama atau NIK karyawan..."
+          chips={{
+            key: "type",
+            label: "Jenis pengajuan",
+            all: false,
+            chips: [
+              { value: "", label: "Semua jenis", count: tab === "waiting" ? data?.waitingTotal : undefined },
+              ...(data?.types ?? []).map((t) => ({ value: t.value, label: t.label, count: tab === "waiting" ? t.waiting : undefined })),
+            ],
+          }}
+          filters={[
+            { kind: "date", label: "Tanggal diajukan", primary: true, hidden: tab !== "all" },
+            { kind: "select", key: "status", label: "Status", primary: true, options: [...STATUS_OPTIONS, { value: "paid_off", label: "Lunas (kasbon)" }], hidden: tab !== "all" },
           ]}
         />
-        <Toolbar>
-          <SearchInput value={get("search")} onChange={(search) => update({ search })} placeholder="Cari nama atau NIK karyawan..." className="min-w-0 flex-1" />
-          {tab === "all" ? (
-            <>
-              <Select
-                aria-label="Status"
-                value={get("status")}
-                onChange={(e) => update({ status: e.target.value })}
-                placeholder="Semua status"
-                options={[{ value: "", label: "Semua status" }, ...STATUS_OPTIONS, { value: "paid_off", label: "Lunas (kasbon)" }]}
-                className="sm:w-44"
-              />
-              <DateRangePicker
-                label="Tanggal diajukan"
-                placeholder="Tanggal diajukan"
-                from={get("from")}
-                to={get("to")}
-                all={!get("from") && !get("to")}
-                presets={standardPresets()}
-                onChange={(r) => update({ from: r.all ? null : r.from, to: r.all ? null : r.to })}
-                className="sm:w-64"
-              />
-            </>
-          ) : null}
-          {filtered ? (
-            <Button variant="ghost" onClick={() => update({ search: null, type: null, status: null, from: null, to: null })}>
-              <Icons.refresh /> Reset
-            </Button>
-          ) : null}
-        </Toolbar>
         {tab === "waiting" && selected.length > 0 ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-stone-50 px-3 py-2 text-sm">
             <span>{selected.length} pengajuan dipilih</span>

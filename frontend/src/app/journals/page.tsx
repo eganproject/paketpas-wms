@@ -1,16 +1,23 @@
 "use client";
 
+import { toOptions } from "@/components/ui/filter-bar";
+
 import { Badge } from "@/components/ui/badge";
-import { DateRangePicker } from "@/components/ui/date-picker";
 import { ActionButton, ListPage } from "@/components/manufacturing/kit";
 import type { JournalRow } from "@/components/manufacturing/types";
 import { Icons } from "@/components/icons";
 import { formatDate, formatRupiah } from "@/lib/format";
 import type { Paginated } from "@/lib/types";
 
+interface JournalsIndex {
+  journals: Paginated<JournalRow>;
+  sources?: { value: string; label: string }[];
+  accounts?: { id: number; code: string; name: string }[];
+}
+
 export default function JournalsPage() {
   return (
-    <ListPage<JournalRow, { journals: Paginated<JournalRow> }>
+    <ListPage<JournalRow, JournalsIndex>
       title="Jurnal"
       summary="Jurnal otomatis dari pembelian, produksi, stok, dan penjualan, ditambah jurnal umum yang dicatat manual."
       path="/admin/journals"
@@ -36,7 +43,11 @@ export default function JournalsPage() {
           confirm={{ title: "Buat ulang jurnal otomatis?", description: "Semua jurnal otomatis dihitung ulang dari dokumen asalnya (pembelian, produksi, stok, penjualan). Jurnal umum tidak berubah. Pakai ini sesudah modul Akuntansi baru dinyalakan.", confirmLabel: "Jurnal Ulang" }}
         />
       }
-      extraFilters={({ get, update }) => <DateRangePicker from={get("from")} to={get("to")} all={!get("from") && !get("to")} onChange={(next) => update({ from: next.from ?? "", to: next.to ?? "" })} />}
+      filters={(data) => [
+        { kind: "date", label: "Tanggal", primary: true },
+        { kind: "select", key: "source", label: "Sumber", options: data?.sources ?? [], primary: true },
+        { kind: "select", key: "account", label: "Akun", options: toOptions(data?.accounts, (a) => `${a.code} ${a.name}`) },
+      ]}
       columns={[
         { key: "code", header: "Nomor", primary: true, cell: (j) => <span className={j.voided_at ? "font-mono text-sm text-stone-400 line-through" : "font-mono text-sm"}>{j.code}</span> },
         { key: "date", header: "Tanggal", cell: (j) => formatDate(j.date) },

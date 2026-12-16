@@ -108,6 +108,10 @@ class OutboundHandoverController extends Controller implements HasMiddleware
         return Outbound::awaitingHandover()
             ->search($request->string('search')->trim()->value())
             ->fromMarketplace($request->string('marketplace')->value())
+            // Serah terima biasanya per kurir yang datang menjemput, dan per toko.
+            ->when($request->filled('courier'), fn ($query) => $query->whereHas('shipmentOrder', fn ($orders) => $orders->where('courier', $request->string('courier')->value())))
+            ->when($request->filled('store'), fn ($query) => $query->whereHas('shipmentOrder', fn ($orders) => $orders->where('store_name', $request->string('store')->value())))
+            ->when($request->filled('warehouse'), fn ($query) => $query->where('warehouse_id', $request->integer('warehouse')))
             // Paket yang paling lama menunggu dikerjakan lebih dulu.
             ->oldest('id');
     }
@@ -127,6 +131,9 @@ class OutboundHandoverController extends Controller implements HasMiddleware
             // jadi pilihannya juga dari sana — bukan daftar tetap yang
             // sebagian besar isinya tidak pernah cocok dengan apa pun.
             'marketplaces' => \App\Models\ShipmentOrder::filterOptions('marketplace'),
+            'couriers' => \App\Models\ShipmentOrder::filterOptions('courier'),
+            'stores' => \App\Models\ShipmentOrder::filterOptions('store_name'),
+            'warehouses' => \App\Models\Warehouse::options(),
             // Sengaja tanpa filter: memindai resi bekerja atas seluruh antrean,
             // bukan hanya atas yang kebetulan tampil di layar.
             'handoverCount' => Outbound::awaitingHandover()->count(),
@@ -286,7 +293,7 @@ class OutboundHandoverController extends Controller implements HasMiddleware
     protected function backToQueue(Request $request): RedirectResponse
     {
         return redirect()->route('admin.outbounds.handover', array_filter(
-            $request->only(['search', 'marketplace']),
+            $request->only(['search', 'marketplace', 'courier', 'store', 'warehouse']),
             fn ($value) => filled($value),
         ));
     }

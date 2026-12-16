@@ -11,8 +11,8 @@ import { Card, DescriptionList } from "@/components/ui/card";
 import { useConfirm } from "@/components/ui/confirm";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { EmptyState, ErrorState } from "@/components/ui/feedback";
-import { FilterChips, SearchInput, Toolbar } from "@/components/ui/filters";
-import { MonthInput, Select } from "@/components/ui/input";
+import { FilterChips } from "@/components/ui/filters";
+import { FilterBar } from "@/components/ui/filter-bar";
 import { namedOptions, statusChips, toneOf } from "@/components/hr/shared";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
@@ -50,7 +50,6 @@ export default function LeavesPage() {
   const counts = data?.counts ?? {};
   const month = get("month") || (data ? toMonthInput(data.month) : "");
   const statusCounts = (data && !Array.isArray(data.statusCounts) ? data.statusCounts : {}) as Record<string, number>;
-  const filtered = Boolean(get("search") || get("type") || get("month") || get("status") || get("leave_type") || get("position"));
   const setOpen = (id: number | null) => update({ buka: id }, { resetPage: false, replace: false });
 
   const remove = async (leave: LeaveData) => {
@@ -168,18 +167,17 @@ export default function LeavesPage() {
             onChange={(type) => update({ type })}
             chips={[{ value: "", label: "Semua jenis" }, ...LEAVE_TYPES.map((t) => ({ value: t.value, label: t.label, count: data ? counts[t.value] ?? 0 : undefined }))]}
           />
-          <FilterChips label="Status" value={get("status")} onChange={(status) => update({ status })} chips={statusChips(data ? statusCounts : undefined)} />
-          <Toolbar>
-            <SearchInput value={get("search")} onChange={(search) => update({ search })} placeholder="Cari nama karyawan..." className="min-w-0 flex-1" />
-            <Select aria-label="Jenis cuti" value={get("leave_type")} onChange={(e) => update({ leave_type: e.target.value })} placeholder="Semua jenis cuti" options={[{ value: "", label: "Semua jenis cuti" }, ...namedOptions(data?.leaveTypes)]} className="sm:w-48" />
-            <Select aria-label="Jabatan" value={get("position")} onChange={(e) => update({ position: e.target.value })} placeholder="Semua jabatan" options={[{ value: "", label: "Semua jabatan" }, ...namedOptions(data?.positions)]} className="sm:w-44" />
-            <MonthInput aria-label="Bulan" value={month} onChange={(e) => update({ month: e.target.value || null })} className="sm:w-44" />
-            {filtered ? (
-              <Button variant="ghost" onClick={() => update({ search: null, type: null, month: null, status: null, leave_type: null, position: null })}>
-                <Icons.refresh /> Reset
-              </Button>
-            ) : null}
-          </Toolbar>
+          <FilterBar
+            search="Cari nama karyawan..."
+            chips={{ key: "status", label: "Status", chips: statusChips(data ? statusCounts : undefined), all: false }}
+            filters={[
+              { kind: "month", key: "month", label: "Bulan", primary: true, fallback: data ? toMonthInput(data.month) : undefined },
+              { kind: "select", key: "leave_type", label: "Jenis cuti", primary: true, options: namedOptions(data?.leaveTypes) },
+              { kind: "select", key: "position", label: "Jabatan", options: namedOptions(data?.positions) },
+              // Disaring lewat baris "Jenis" di atas; didaftarkan supaya ikut terhapus saat Reset.
+              { kind: "select", key: "type", label: "Jenis", options: [], hidden: true },
+            ]}
+          />
         </div>
         {error ? (
           <ErrorState error={error} onRetry={() => refetch()} />

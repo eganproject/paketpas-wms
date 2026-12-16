@@ -8,6 +8,7 @@ use App\Accounting\JournalPoster;
 use App\Http\Controllers\Controller;
 use App\Models\Account;
 use App\Models\JournalEntry;
+use App\Support\DateRange;
 use App\Support\Listing;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
@@ -15,7 +16,9 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class JournalController extends Controller implements HasMiddleware
@@ -34,14 +37,33 @@ class JournalController extends Controller implements HasMiddleware
             ->search($request->string('search')->trim()->value())
             ->when($request->input('kind') === 'manual', fn ($query) => $query->where('is_manual', true))
             ->when($request->input('kind') === 'auto', fn ($query) => $query->where('is_manual', false))
-            ->when($request->filled('from'), fn ($query) => $query->whereDate('date', '>=', $request->input('from')))
-            ->when($request->filled('to'), fn ($query) => $query->whereDate('date', '<=', $request->input('to')))
+            ->tap(fn ($query) => DateRange::constrain($query, 'date', $request->input('from'), $request->input('to')))
+            ->when($this->sourceClass($request->input('source')), fn ($query, string $class) => $query->where('source_type', $class))
+            ->when($request->integer('account'), fn ($query, int $account) => $query->whereHas('lines', fn ($lines) => $lines->where('account_id', $account)))
             ->with(['lines.account:id,code,name'])
             ->latest('date')->latest('id')
             ->paginate(Listing::perPage($request))
             ->withQueryString();
 
-        return view('admin.journals.index', ['journals' => $journals]);
+        return view('admin.journals.index', [
+            'journals' => $journals,
+            // Pilihan saringan Sumber dan Akun.
+            'sources' => collect(JournalEntry::SOURCES)
+                ->map(fn (array $source, string $class) => ['value' => Str::kebab(class_basename($class)), 'label' => $source['label']])
+                ->values(),
+            'accounts' => Account::query()->orderBy('code')->get(['id', 'code', 'name']),
+        ]);
+    }
+
+    /** Kode sumber di alamat (mis. purchase-bill) → nama kelas sumber jurnal. */
+    protected function sourceClass(?string $source): ?string
+    {
+        if (! $source) {
+            return null;
+        }
+
+        return collect(array_keys(JournalEntry::SOURCES))
+            ->first(fn (string $class) => Str::kebab(class_basename($class)) === $source);
     }
 
     public function create(AccountChart $chart): View
@@ -75,14 +97,14 @@ class JournalController extends Controller implements HasMiddleware
 
         foreach ($lines as $index => $line) {
             if ($line['debit'] > 0 && $line['credit'] > 0) {
-                throw \Illuminate\Validation\ValidationException::withMessages(["lines.{$index}.debit" => 'Isi debit atau kredit saja, tidak keduanya.']);
+                throw ValidationException::withMessages(["lines.{$index}.debit" => 'Isi debit atau kredit saja, tidak keduanya.']);
             }
         }
 
         $debit = round(array_sum(array_column($lines, 'debit')), 2);
         $credit = round(array_sum(array_column($lines, 'credit')), 2);
         if ($debit <= 0 || abs($debit - $credit) > 0.004) {
-            throw \Illuminate\Validation\ValidationException::withMessages(['lines' => 'Total debit dan kredit harus sama dan lebih dari nol.']);
+            throw ValidationException::withMessages(['lines' => 'Total debit dan kredit harus sama dan lebih dari nol.']);
         }
 
         $normalized = $poster->normalize($lines);

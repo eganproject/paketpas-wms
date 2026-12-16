@@ -2,8 +2,7 @@
 
 import { Badge } from "@/components/ui/badge";
 import { StatCard, StatGrid } from "@/components/ui/stat";
-import { Select } from "@/components/ui/input";
-import { WarehouseFilter } from "@/components/domain/warehouse";
+import { warehouseFilterDef } from "@/components/domain/warehouse";
 import { ListPage, formatQty } from "@/components/manufacturing/kit";
 import type { MaterialRow, MaterialsIndex } from "@/components/manufacturing/types";
 import { formatNumber, formatRupiah } from "@/lib/format";
@@ -27,14 +26,10 @@ export default function MaterialsPage() {
         { value: "low", label: "Menipis" },
         { value: "inactive", label: "Nonaktif" },
       ]}
-      extraFilters={({ get, update }, data) => (
-        <>
-          <WarehouseFilter warehouses={data?.warehouses} value={get("warehouse")} onChange={(warehouse) => update({ warehouse })} />
-          {data?.categories.length ? (
-            <Select className="w-44" value={get("category")} onChange={(e) => update({ category: e.target.value })} placeholder="Semua kategori" options={data.categories.map((c) => ({ value: c, label: c }))} aria-label="Kategori" />
-          ) : null}
-        </>
-      )}
+      filters={(data) => [
+        { kind: "select", key: "category", label: "Kategori", options: (data?.categories ?? []).map((c) => ({ value: c, label: c })), primary: true, hidden: !data?.categories.length },
+        warehouseFilterDef(data?.warehouses),
+      ]}
       stats={(data) => (
         <StatGrid className="lg:grid-cols-3">
           <StatCard label="Jenis bahan" value={formatNumber(data.summary.count)} />

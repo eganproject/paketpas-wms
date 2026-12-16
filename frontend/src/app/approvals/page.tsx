@@ -5,7 +5,8 @@ import { ApprovalDocumentCard, type ApprovalDocument, type ApprovalGroupConfig }
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/ui/feedback";
-import { FilterChips } from "@/components/ui/filters";
+import { Button } from "@/components/ui/button";
+import { FilterBar, toOptions } from "@/components/ui/filter-bar";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
 import { useAdminPage } from "@/hooks/use-admin-page";
@@ -22,7 +23,12 @@ interface ApprovalsIndex {
   groups: Record<string, ApprovalGroup>;
   total: number;
   types: Array<{ key: string; label: string; icon: string }>;
+  counts?: Record<string, number>;
+  submitters?: Array<{ id: number; name: string }>;
 }
+
+/** Di tampilan "Semua", tiap jenis hanya menampilkan beberapa dokumen teratas supaya halaman tidak panjang. */
+const PREVIEW = 3;
 
 /** Ikon per jenis dokumen (nama ikon Blade tidak sama dengan set ikon baru). */
 const TYPE_ICONS: Record<string, LucideIcon> = {
@@ -43,6 +49,7 @@ export default function ApprovalsPage() {
   if (isLoading || !data) return <PageSkeleton />;
 
   const groups = Object.values(data.groups ?? {}).filter((group) => group.documents.data.length > 0);
+  const counts = data.counts ?? {};
 
   return (
     <div className="space-y-5">
@@ -56,11 +63,17 @@ export default function ApprovalsPage() {
         }
       />
 
-      <FilterChips
-        label="Jenis dokumen"
-        value={filter}
-        onChange={(type) => update({ type })}
-        chips={[{ value: "", label: "Semua" }, ...data.types.map((type) => ({ value: type.key, label: type.label }))]}
+      <FilterBar
+        search="Cari nomor dokumen…"
+        chips={{
+          key: "type",
+          label: "Jenis dokumen",
+          chips: data.types.map((type) => ({ value: type.key, label: type.label, count: counts[type.key] ?? null })),
+        }}
+        filters={[
+          { kind: "date", label: "Diajukan", primary: true },
+          { kind: "select", key: "submitter", label: "Pengaju", options: toOptions(data.submitters), primary: true },
+        ]}
       />
 
       {data.total === 0 ? (
@@ -83,11 +96,18 @@ export default function ApprovalsPage() {
                   <span className="text-xs text-stone-400">({formatNumber(group.documents.meta.total)})</span>
                 </div>
                 <div className="space-y-3">
-                  {group.documents.data.map((document) => (
+                  {(filter ? group.documents.data : group.documents.data.slice(0, PREVIEW)).map((document) => (
                     <ApprovalDocumentCard key={document.id} group={group} document={document} filter={filter} />
                   ))}
                 </div>
-                <Pagination meta={group.documents.meta} onPageChange={(page) => update({ [group.key]: page }, { resetPage: false })} label="dokumen" />
+                {filter ? (
+                  <Pagination meta={group.documents.meta} onPageChange={(page) => update({ [group.key]: page }, { resetPage: false })} label="dokumen" />
+                ) : (group.documents.meta.total ?? 0) > PREVIEW ? (
+                  <Button variant="secondary" size="sm" onClick={() => update({ type: group.key })}>
+                    Lihat semua {formatNumber(group.documents.meta.total)} {group.label.toLowerCase()}
+                    <Icons.chevronRight />
+                  </Button>
+                ) : null}
               </section>
             );
           })}

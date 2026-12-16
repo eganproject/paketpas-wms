@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin\Channels;
 
+use App\Support\DateRange;
 use App\Channels\ChannelReturnLinker;
 use App\Http\Controllers\Controller;
 use App\Models\ChannelAccount;
@@ -35,6 +36,8 @@ class ChannelReturnController extends Controller implements HasMiddleware
             'account' => ['nullable', 'integer', TenantRule::exists('channel_accounts')],
             'link' => ['nullable', 'in:'.implode(',', array_keys(ChannelReturn::linkLabels()))],
             'search' => ['nullable', 'string', 'max:100'],
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d'],
         ]);
 
         $returns = ChannelReturn::query()
@@ -47,6 +50,7 @@ class ChannelReturnController extends Controller implements HasMiddleware
                     ->orWhere('external_order_id', $term)
                     ->orWhere('tracking_number', $term));
             })
+            ->tap(fn ($q) => DateRange::constrain($q, 'external_created_at', $request->input('from'), $request->input('to')))
             ->orderByDesc('external_created_at')
             ->orderByDesc('id')
             ->paginate(Listing::perPage($request, 50))

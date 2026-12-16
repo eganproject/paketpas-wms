@@ -10,12 +10,11 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useConfirm } from "@/components/ui/confirm";
 import { DataTable, type Column } from "@/components/ui/data-table";
-import { DateRangePicker, standardPresets } from "@/components/ui/date-picker";
 import { Modal } from "@/components/ui/dialog";
 import { EmptyState, ErrorState } from "@/components/ui/feedback";
 import { Field } from "@/components/ui/field";
-import { FilterChips, SearchInput, Toolbar } from "@/components/ui/filters";
-import { Checkbox, Input, Select } from "@/components/ui/input";
+import { FilterBar } from "@/components/ui/filter-bar";
+import { Checkbox, Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
 import { StatCard } from "@/components/ui/stat";
@@ -57,7 +56,6 @@ export default function ReimbursementsPage() {
   const [creating, setCreating] = useState(false);
   const tab = get("tab") === "types" ? "types" : "claims";
   const rows = data?.reimbursements.data ?? [];
-  const filtered = Boolean(get("search") || get("status") || get("type") || get("payout") || get("paid") || get("from") || get("to") || get("position"));
   const setOpen = (key: string | null) => update({ buka: key }, { resetPage: false, replace: false });
 
   const pay = async (r: HrRequest) => {
@@ -102,52 +100,35 @@ export default function ReimbursementsPage() {
             label: "Klaim",
             content: (
               <Card className="overflow-hidden">
-                <div className="space-y-3 border-b border-line p-3 sm:p-4">
-                  <FilterChips label="Status" value={get("status")} onChange={(status) => update({ status })} chips={statusChips(data?.counts)} />
-                  <Toolbar>
-                    <SearchInput value={get("search")} onChange={(search) => update({ search })} placeholder="Cari karyawan..." className="min-w-0 flex-1" />
-                    <Select aria-label="Jenis" value={get("type")} onChange={(e) => update({ type: e.target.value })} placeholder="Semua jenis" options={[{ value: "", label: "Semua jenis" }, ...namedOptions(data?.types)]} className="sm:w-44" />
-                    <Select
-                      aria-label="Pembayaran"
-                      value={get("paid")}
-                      onChange={(e) => update({ paid: e.target.value })}
-                      placeholder="Semua pembayaran"
-                      options={[
-                        { value: "", label: "Semua pembayaran" },
-                        { value: "unpaid", label: "Belum dibayar" },
-                        { value: "paid", label: "Sudah dibayar" },
-                      ]}
-                      className="sm:w-44"
-                    />
-                    <Select
-                      aria-label="Cara bayar"
-                      value={get("payout")}
-                      onChange={(e) => update({ payout: e.target.value })}
-                      placeholder="Semua cara"
-                      options={[
-                        { value: "", label: "Semua cara" },
-                        { value: "payroll", label: "Bersama gaji" },
-                        { value: "direct", label: "Langsung" },
-                      ]}
-                      className="sm:w-40"
-                    />
-                    <Select aria-label="Jabatan" value={get("position")} onChange={(e) => update({ position: e.target.value })} placeholder="Semua jabatan" options={[{ value: "", label: "Semua jabatan" }, ...namedOptions(data?.positions)]} className="sm:w-40" />
-                    <DateRangePicker
-                      label="Tanggal nota"
-                      placeholder="Tanggal nota"
-                      from={get("from")}
-                      to={get("to")}
-                      all={!get("from") && !get("to")}
-                      presets={standardPresets()}
-                      onChange={(r) => update({ from: r.all ? null : r.from, to: r.all ? null : r.to })}
-                      className="sm:w-60"
-                    />
-                    {filtered ? (
-                      <Button variant="ghost" onClick={() => update({ search: null, status: null, type: null, payout: null, paid: null, from: null, to: null, position: null })}>
-                        <Icons.refresh /> Reset
-                      </Button>
-                    ) : null}
-                  </Toolbar>
+                <div className="border-b border-line p-3 sm:p-4">
+                  <FilterBar
+                    search="Cari karyawan..."
+                    chips={{ key: "status", label: "Status", chips: statusChips(data?.counts), all: false }}
+                    filters={[
+                      { kind: "date", label: "Tanggal nota", primary: true },
+                      { kind: "select", key: "type", label: "Jenis", primary: true, options: namedOptions(data?.types) },
+                      {
+                        kind: "select",
+                        key: "paid",
+                        label: "Pembayaran",
+                        options: [
+                          { value: "unpaid", label: "Belum dibayar" },
+                          { value: "paid", label: "Sudah dibayar" },
+                        ],
+                      },
+                      {
+                        kind: "select",
+                        key: "payout",
+                        label: "Cara bayar",
+                        placeholder: "Semua cara",
+                        options: [
+                          { value: "payroll", label: "Bersama gaji" },
+                          { value: "direct", label: "Langsung" },
+                        ],
+                      },
+                      { kind: "select", key: "position", label: "Jabatan", options: namedOptions(data?.positions) },
+                    ]}
+                  />
                 </div>
                 {error ? (
                   <ErrorState error={error} onRetry={() => refetch()} />

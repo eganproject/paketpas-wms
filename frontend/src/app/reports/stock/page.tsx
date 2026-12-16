@@ -246,7 +246,7 @@ export default function StockReportPage() {
               aria-pressed={active}
               onClick={() => update({ view: active ? null : card.view })}
               className={cn(
-                "relative overflow-hidden rounded-[var(--radius-card)] border bg-white p-4 text-left transition hover:border-stone-300",
+                "relative overflow-hidden rounded-[var(--radius-card)] border bg-white p-3 text-left transition hover:border-stone-300",
                 active ? `border-transparent ring-2 ${card.ring}` : "border-line",
               )}
             >
@@ -257,13 +257,12 @@ export default function StockReportPage() {
                   <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold tabular", card.tint)}>{formatDecimal(stats.share, 1)}%</span>
                 ) : null}
               </span>
-              <span className="mt-2 block text-2xl font-semibold text-ink tabular">
+              <span className="mt-1 block text-xl font-semibold text-ink tabular">
                 {stats ? formatNumber(stats.products) : "…"} <span className="text-sm font-medium text-stone-400">SKU</span>
               </span>
-              <span className="mt-1 block text-xs text-stone-500">
+              <span className="mt-0.5 block text-xs text-stone-500" title={card.band}>
                 {card.key === "non_moving" ? `Tidak keluar selama ${summary?.days ?? "…"} hari` : `${formatNumber(stats?.outgoing)} unit keluar`}
               </span>
-              <span className="mt-0.5 block text-[11px] text-stone-400">{card.band}</span>
             </button>
           );
         })}

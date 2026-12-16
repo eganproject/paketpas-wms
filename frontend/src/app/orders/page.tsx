@@ -1,6 +1,8 @@
 "use client";
 
-import { hasManyWarehouses, type WarehouseOption } from "@/components/domain/warehouse";
+import { FilterBar } from "@/components/ui/filter-bar";
+
+import { warehouseFilterDef, hasManyWarehouses, type WarehouseOption } from "@/components/domain/warehouse";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Can, useSession } from "@/components/session";
@@ -9,7 +11,6 @@ import { DateRangeFilter } from "@/components/orders/date-range-filter";
 import { MarketplaceMark } from "@/components/orders/marketplace-mark";
 import { OrderCancelControl, OrderDeadlineControl, OrderWarehouseControl, ORDER_FILTER_KEYS, ShipDaysControl } from "@/components/orders/order-controls";
 import { OrderDetail } from "@/components/orders/order-detail";
-import { PillFilter } from "@/components/orders/pill-filter";
 import { ShopIntakeNotice, type ShopIntake } from "@/components/orders/shop-intake-notice";
 import { ToggleChip } from "@/components/orders/toggle-chip";
 import { UnknownSkusAlert, type UnknownSku } from "@/components/orders/unknown-skus";
@@ -159,7 +160,7 @@ export default function OrdersPage() {
         ]}
       />
 
-      <div className="space-y-2.5">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Perlu dicek">
           <span className="mr-1 text-[11px] font-medium uppercase tracking-wide text-stone-500" title="Penanda pesanan yang perlu diperiksa orang. Bisa dipakai bersama tab status mana pun; klik lagi untuk melepas.">
             Perlu dicek
@@ -215,42 +216,6 @@ export default function OrdersPage() {
       ) : null}
 
       <Card className="overflow-hidden">
-        <div className="space-y-2 border-b border-line p-3 sm:p-4">
-          {data?.marketplaces.length ? (
-            <PillFilter
-              label="Marketplace"
-              value={get("marketplace")}
-              onChange={(marketplace) => update({ marketplace })}
-              options={data.marketplaces.map((m) => ({ value: m, label: m, icon: <MarketplaceMark marketplace={m} /> }))}
-            />
-          ) : null}
-          {data?.stores.length ? (
-            <PillFilter
-              label="Toko"
-              limit={12}
-              value={get("store")}
-              onChange={(store) => update({ store })}
-              options={data.stores.map((s) => ({ value: s, label: s, title: s, icon: <Icons.store className="size-3.5" aria-hidden="true" /> }))}
-            />
-          ) : null}
-          {data && hasManyWarehouses(data.warehouses) ? (
-            <PillFilter
-              label="Gudang"
-              value={get("warehouse")}
-              onChange={(warehouse) => update({ warehouse })}
-              options={(data.warehouses ?? []).map((w) => ({ value: String(w.id), label: w.name, title: w.name, icon: <Icons.warehouse className="size-3.5" aria-hidden="true" /> }))}
-            />
-          ) : null}
-          {data?.couriers.length ? (
-            <PillFilter
-              label="Kurir"
-              value={get("courier")}
-              onChange={(courier) => update({ courier })}
-              options={data.couriers.map((c) => ({ value: c, label: c, title: c, icon: <Icons.truck className="size-3.5" aria-hidden="true" /> }))}
-            />
-          ) : null}
-        </div>
-
         <div className="space-y-3 border-b border-line p-3 sm:p-4">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
             <Select aria-label="Cari berdasarkan" value={get("search_by")} onChange={(e) => update({ search_by: e.target.value })} options={SEARCH_FIELDS} className="sm:w-40" />
@@ -326,34 +291,38 @@ export default function OrdersPage() {
                 </Button>
               </div>
             )}
+            <Select aria-label="Urutkan" value={get("sort")} onChange={(e) => update({ sort: e.target.value })} options={SORTS.map((o) => ({ ...o, label: `Urut: ${o.label}` }))} className="sm:w-52" />
+            {hasSearch ? (
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setMulti(false);
+                  setMultiText("");
+                  update({ search: null, search_by: null, from: null, to: null, range: null, sort: null });
+                }}
+              >
+                <Icons.close /> Reset
+              </Button>
+            ) : null}
           </div>
 
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
+          {/* Marketplace, toko, gudang, kurir: daftar pilih ringkas (dulu baris
+              tombol per nilai yang memanjang ke bawah bila tokonya banyak). */}
+          <FilterBar
+            filters={[
+              { kind: "select", key: "marketplace", label: "Marketplace", options: (data?.marketplaces ?? []).map((m) => ({ value: m, label: m })), primary: true, hidden: !data?.marketplaces.length },
+              { kind: "select", key: "store", label: "Toko", options: (data?.stores ?? []).map((m) => ({ value: m, label: m })), primary: true, hidden: !data?.stores.length },
+              { kind: "select", key: "courier", label: "Kurir", options: (data?.couriers ?? []).map((m) => ({ value: m, label: m })), primary: true, hidden: !data?.couriers.length },
+              warehouseFilterDef(data?.warehouses),
+            ]}
+          >
             <div className="min-w-0">
-              <DateRangeFilter label="Tanggal pesanan masuk" />
+              <DateRangeFilter label="Tanggal pesanan masuk" hideLabel />
               {data && !data.explicitDate && (get("ready") || get("deadline")) ? (
                 <p className="mt-1 text-[11px] text-stone-500">Penanda pengiriman aktif: mencari di semua tanggal.</p>
               ) : null}
             </div>
-            <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
-              <label htmlFor="order-sort" className="text-xs text-stone-500">
-                Urutkan
-              </label>
-              <Select id="order-sort" value={get("sort")} onChange={(e) => update({ sort: e.target.value })} options={SORTS} className="w-52" />
-              {hasSearch ? (
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    setMulti(false);
-                    setMultiText("");
-                    update({ search: null, search_by: null, from: null, to: null, range: null, sort: null });
-                  }}
-                >
-                  <Icons.close /> Reset
-                </Button>
-              ) : null}
-            </div>
-          </div>
+          </FilterBar>
 
           {searchTerms > 1 ? (
             <p className="flex items-center gap-1 text-xs text-stone-500">

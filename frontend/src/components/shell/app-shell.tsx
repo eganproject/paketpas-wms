@@ -8,6 +8,7 @@ import { Icons } from "@/components/icons";
 import { useSession } from "@/components/session";
 import { ConfirmProvider } from "@/components/ui/confirm";
 import { onApiError } from "@/lib/api";
+import { useNavPrefs } from "@/lib/nav-prefs";
 import { APP_BASE } from "@/lib/routes";
 import { BillingBanner } from "./billing-banner";
 import { CommandPalette } from "./command-palette";
@@ -40,6 +41,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [forcedReadOnly, setForcedReadOnly] = useState(false);
 
   const active = findActive(session?.navigation ?? [], currentAppPath);
+  const prefs = useNavPrefs(session?.user.id);
+  const { remember } = prefs;
 
   useEffect(
     () =>
@@ -59,6 +62,13 @@ export function AppShell({ children }: { children: ReactNode }) {
     const label = active.tab?.label ?? active.item?.label;
     document.title = label ? `${label} · Paketpas` : "Paketpas";
   }, [active.item, active.tab]);
+
+  // Riwayat halaman untuk "Terakhir dibuka" di pencarian cepat.
+  const page = active.tab ?? active.item;
+  const sectionLabel = active.section?.label ?? null;
+  useEffect(() => {
+    if (page && page.href) remember({ href: page.href, label: page.label, icon: page.icon, group: sectionLabel });
+  }, [page, sectionLabel, remember]);
 
   return (
     <ConfirmProvider>
@@ -115,7 +125,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </main>
       </div>
-      <CommandPalette open={searchOpen} onOpenChange={setSearchOpen} sections={session?.navigation ?? []} />
+      <CommandPalette open={searchOpen} onOpenChange={setSearchOpen} sections={session?.navigation ?? []} recent={prefs.recent} />
     </ConfirmProvider>
   );
 }

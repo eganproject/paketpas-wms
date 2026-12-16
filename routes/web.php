@@ -1,20 +1,19 @@
 <?php
 
 use App\Http\Controllers\Admin\ApprovalController;
-use App\Http\Controllers\Frontend\AppShellController;
-use App\Http\Controllers\Frontend\SessionController as FrontendSessionController;
 use App\Http\Controllers\Admin\AttendanceController;
 use App\Http\Controllers\Admin\AttendanceLeaveController;
 use App\Http\Controllers\Admin\AttendanceReportController;
 use App\Http\Controllers\Admin\AttendanceSettingController;
 use App\Http\Controllers\Admin\BillingController;
+use App\Http\Controllers\Admin\CartonController;
 use App\Http\Controllers\Admin\Channels\ChannelAccountController;
 use App\Http\Controllers\Admin\Channels\ChannelAllocationController;
 use App\Http\Controllers\Admin\Channels\ChannelListingController;
+use App\Http\Controllers\Admin\Channels\ChannelOrderController;
 use App\Http\Controllers\Admin\Channels\ChannelPriceController;
 use App\Http\Controllers\Admin\Channels\ChannelProfitController;
 use App\Http\Controllers\Admin\Channels\ChannelReturnController;
-use App\Http\Controllers\Admin\Channels\ChannelOrderController;
 use App\Http\Controllers\Admin\Channels\ChannelSyncLogController;
 use App\Http\Controllers\Admin\Channels\ShopeeConnectController;
 use App\Http\Controllers\Admin\Channels\TiktokShopConnectController;
@@ -23,10 +22,10 @@ use App\Http\Controllers\Admin\DailyWaybillReportController;
 use App\Http\Controllers\Admin\DamagedStockController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\EmployeeController;
-use App\Http\Controllers\Admin\CartonController;
 use App\Http\Controllers\Admin\InboundController;
 use App\Http\Controllers\Admin\JobPositionController;
 use App\Http\Controllers\Admin\MobileAppReleaseController;
+use App\Http\Controllers\Admin\ModuleSettingController;
 use App\Http\Controllers\Admin\OrderController;
 use App\Http\Controllers\Admin\OutboundController;
 use App\Http\Controllers\Admin\OutboundHandoverController;
@@ -34,6 +33,10 @@ use App\Http\Controllers\Admin\OutboundMarketplaceController;
 use App\Http\Controllers\Admin\OutboundScanController;
 use App\Http\Controllers\Admin\OwnerReportController;
 use App\Http\Controllers\Admin\PackingListController;
+use App\Http\Controllers\Admin\PayrollComponentController;
+use App\Http\Controllers\Admin\PayrollEmployeeController;
+use App\Http\Controllers\Admin\PayrollRunController;
+use App\Http\Controllers\Admin\PayrollTaxTableController;
 use App\Http\Controllers\Admin\PermissionController;
 use App\Http\Controllers\Admin\Platform\BillingController as PlatformBillingController;
 use App\Http\Controllers\Admin\Platform\MarketplaceCredentialController as PlatformMarketplaceCredentialController;
@@ -42,10 +45,6 @@ use App\Http\Controllers\Admin\Platform\PlanController as PlatformPlanController
 use App\Http\Controllers\Admin\Platform\TenantController as PlatformTenantController;
 use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\ProductGroupController;
-use App\Http\Controllers\Admin\PayrollComponentController;
-use App\Http\Controllers\Admin\PayrollEmployeeController;
-use App\Http\Controllers\Admin\PayrollRunController;
-use App\Http\Controllers\Admin\PayrollTaxTableController;
 use App\Http\Controllers\Admin\ProductImportController;
 use App\Http\Controllers\Admin\ProductLabelController;
 use App\Http\Controllers\Admin\RestockReportController;
@@ -55,6 +54,7 @@ use App\Http\Controllers\Admin\ReturnScanController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\ShipmentOrderCancellationController;
 use App\Http\Controllers\Admin\ShipmentOrderDeadlineController;
+use App\Http\Controllers\Admin\ShipmentOrderWarehouseController;
 use App\Http\Controllers\Admin\ShipmentSkuMatchController;
 use App\Http\Controllers\Admin\StockAdjustmentController;
 use App\Http\Controllers\Admin\StockApiAllowedIpController;
@@ -62,17 +62,20 @@ use App\Http\Controllers\Admin\StockMovementController;
 use App\Http\Controllers\Admin\StockOpnameController;
 use App\Http\Controllers\Admin\StockOpnameStationController;
 use App\Http\Controllers\Admin\StockReportController;
-use App\Http\Controllers\Admin\SupplierController;
 use App\Http\Controllers\Admin\StockTransferController;
-use App\Http\Controllers\Admin\ShipmentOrderWarehouseController;
-use App\Http\Controllers\Admin\WarehouseController;
+use App\Http\Controllers\Admin\SupplierController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Admin\WarehouseController;
 use App\Http\Controllers\Admin\WorkShiftController;
 use App\Http\Controllers\AppDownloadPageController;
 use App\Http\Controllers\Attendance\IclockController;
+use App\Http\Controllers\Frontend\AppShellController;
+use App\Http\Controllers\Frontend\GlobalSearchController;
+use App\Http\Controllers\Frontend\SessionController as FrontendSessionController;
 use App\Http\Controllers\LandingPageController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Middleware\ResolveTenantFromAttendanceDevice;
+use App\Payroll\TaxDefaults;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -111,6 +114,8 @@ Route::middleware('auth')
 
         // Data awal tampilan Next.js (/app): pengguna, izin, dan menu.
         Route::get('frontend/session', FrontendSessionController::class)->name('frontend.session');
+        // Cari data dari pencarian cepat (Ctrl K): pesanan, barang, dokumen, pemasok, karyawan.
+        Route::get('frontend/search', GlobalSearchController::class)->name('frontend.search');
 
         // Operasional gudang
         Route::get('products/export', [ProductController::class, 'export'])->name('products.export');
@@ -465,7 +470,7 @@ Route::middleware('auth')
 
             Route::get('payroll-tax', [PayrollTaxTableController::class, 'index'])->name('payroll-tax.index');
             Route::post('payroll-tax/reset', [PayrollTaxTableController::class, 'reset'])->name('payroll-tax.reset');
-            Route::put('payroll-tax/{table}', [PayrollTaxTableController::class, 'update'])->whereIn('table', array_keys(\App\Payroll\TaxDefaults::TABLES))->name('payroll-tax.update');
+            Route::put('payroll-tax/{table}', [PayrollTaxTableController::class, 'update'])->whereIn('table', array_keys(TaxDefaults::TABLES))->name('payroll-tax.update');
         });
 
         Route::put('users/{user}/permissions', [UserController::class, 'updatePermissions'])->name('users.permissions.update');
@@ -476,8 +481,8 @@ Route::middleware('auth')
         Route::resource('roles', RoleController::class)->except('show');
 
         // Pengaturan Modul: izinnya diperiksa per modul di controller.
-        Route::get('settings', [\App\Http\Controllers\Admin\ModuleSettingController::class, 'index'])->name('settings.index');
-        Route::put('settings/{module}', [\App\Http\Controllers\Admin\ModuleSettingController::class, 'update'])
+        Route::get('settings', [ModuleSettingController::class, 'index'])->name('settings.index');
+        Route::put('settings/{module}', [ModuleSettingController::class, 'update'])
             ->where('module', '[a-z0-9_-]+')->name('settings.update');
     });
 

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import SettingsPage from "../page";
 import { UserPermissionOverrides } from "@/components/users/user-permissions";
 import { json, mockApi, renderPage } from "@/test/render";
+import { currentLocation } from "@/test/navigation";
 
 const setting = (over: Record<string, unknown>) => ({
   help: null, section: null, min: null, max: null, suffix: null, requires: null, options: [], default: null, ...over,
@@ -45,11 +46,10 @@ describe("Pengaturan Modul", () => {
     const u = userEvent.setup();
     renderPage(<SettingsPage />, { url: "/settings" });
 
-    expect(await screen.findByText("Penggajian")).toBeInTheDocument();
+    // Modul pertama terbuka; modul lain dibuka dari daftar modul.
+    expect(await screen.findByRole("button", { name: /Simpan Penggajian/ })).toBeInTheDocument();
     expect(screen.queryByLabelText(/Tarif perusahaan/)).not.toBeInTheDocument();
-    expect(screen.getByText("Hanya lihat")).toBeInTheDocument();
-    expect(screen.getByRole("checkbox", { name: /Wajib selfie/ })).toBeDisabled();
-    expect(screen.getByText("Riwayat Perubahan")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: /Wajib selfie/ })).not.toBeInTheDocument();
 
     await u.click(screen.getByRole("checkbox", { name: /Pakai BPJS Kesehatan/ }));
     const rate = screen.getByLabelText(/Tarif perusahaan/);
@@ -60,6 +60,24 @@ describe("Pengaturan Modul", () => {
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     const body = calls.find((c) => c.method === "PUT")?.body as { settings: Record<string, unknown> };
     expect(body.settings).toEqual({ "payroll.bpjs": true, "payroll.rate": 3.5 });
+  });
+
+  it("modul lain dan riwayat dibuka dari daftar modul, cari setelan lintas modul", async () => {
+    mockApi({ "/admin/settings": page });
+    const u = userEvent.setup();
+    renderPage(<SettingsPage />, { url: "/settings?modul=attendance" });
+
+    expect(await screen.findByText("Hanya lihat")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /Wajib selfie/ })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /Simpan Penggajian/ })).not.toBeInTheDocument();
+
+    await u.click(screen.getByRole("button", { name: /Riwayat perubahan/ }));
+    expect(await screen.findByText("Riwayat Perubahan")).toBeInTheDocument();
+    expect(currentLocation()).toBe("/settings?modul=riwayat");
+
+    await u.type(screen.getByRole("searchbox", { name: /Cari setelan/ }), "batas");
+    expect(await screen.findByLabelText(/Batas kirim/)).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: /Wajib selfie/ })).not.toBeInTheDocument();
   });
 
   it("galat validasi tampil di bawah setelannya", async () => {
