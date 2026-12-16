@@ -45,6 +45,8 @@ class ProductExportService
         ['Varian 2', 'option2', 'text'],
         // HPP di ujung juga, dengan judul yang sama seperti template import.
         ['HPP', 'cost', 'number'],
+        // Judul sama dengan template import, supaya berkas bisa diimport ulang.
+        ['Isi per Koli', 'units_per_carton', 'number'],
     ];
 
     public function download(Builder $query, string $filename): StreamedResponse
@@ -110,6 +112,7 @@ class ProductExportService
             // berkasnya, padahal komponennya bisa saja menumpuk penuh di rak.
             'stock' => $product->availableStock(),
             'min_stock' => (int) $product->{$field},
+            'units_per_carton' => $product->units_per_carton ?: '',
             'cost' => $product->cost !== null ? (int) round((float) $product->cost) : '',
             default => (string) ($product->{$field} ?? '-'),
         };

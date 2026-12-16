@@ -35,6 +35,7 @@ class ProductImportService
         'unit' => ['satuan', 'unit', 'uom', 'satuanbarang'],
         'location' => ['lokasirak', 'lokasi', 'rak', 'location', 'binlocation', 'shelf'],
         'min_stock' => ['stokminimum', 'stokmin', 'minstock', 'minimumstock', 'batasminimum', 'minimal'],
+        'units_per_carton' => ['isiperkoli', 'isikoli', 'pcsperkoli', 'isiperkarton', 'isikarton', 'isiperdus', 'isidus', 'unitspercarton', 'qtypercarton', 'cartonqty'],
         'cost' => ['hpp', 'hargapokok', 'hargapokokpenjualan', 'hargamodal', 'modal', 'cost', 'costprice'],
         'stock' => ['stok', 'stock', 'stokawal', 'jumlahstok', 'qty', 'quantity', 'saldostok', 'stokakhir'],
         'is_active' => ['status', 'statusbarang', 'aktif', 'isactive'],
@@ -92,6 +93,7 @@ class ProductImportService
         'option1' => 'Varian 1',
         'option2' => 'Varian 2',
         'cost' => 'HPP',
+        'units_per_carton' => 'Isi per Koli',
     ];
 
     public function __construct(protected StockService $stock)
@@ -407,6 +409,8 @@ class ProductImportService
                 'location' => $this->optional($row, $header, 'location'),
                 // Kolom ini tidak boleh null di database, jadi kosong berarti 0.
                 'min_stock' => $this->number($this->value($row, $header, 'min_stock')) ?? 0,
+                // Kosong (atau 0) berarti barang ini tidak diterima per koli.
+                'units_per_carton' => ($this->number($this->value($row, $header, 'units_per_carton')) ?: null),
                 // HPP kosong berarti tidak diubah, bukan dihapus.
                 'cost' => \App\Support\Money::parse($this->value($row, $header, 'cost')),
                 'stock' => isset($header['stock'])
@@ -501,7 +505,7 @@ class ProductImportService
                         pemeriksaannya cukup di jalur pembaruan.
                     */
                     $product->fill($product->isBundle()
-                        ? collect($entry)->except(['barcode', 'location', 'min_stock'])->all()
+                        ? collect($entry)->except(['barcode', 'location', 'min_stock', 'units_per_carton'])->all()
                         : $entry);
                     $product->unsetRelation('group');
                     $product->fillFromGroup()->save();

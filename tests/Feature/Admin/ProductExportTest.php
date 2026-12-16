@@ -58,6 +58,19 @@ class ProductExportTest extends TestCase
         $this->assertEqualsCanonicalizing(['BSI-IRIDIUM', 'FLT-OLI-STD'], $skus);
     }
 
+    public function test_the_export_carries_units_per_carton(): void
+    {
+        Product::where('sku', 'FLT-OLI-STD')->update(['units_per_carton' => 24]);
+
+        $rows = $this->readExport(route('admin.products.export'));
+        $column = array_search('Isi per Koli', $rows[3], true);
+
+        $this->assertNotFalse($column);
+        $values = collect($rows)->slice(4)->mapWithKeys(fn ($row) => [$row[0] => $row[$column]]);
+        $this->assertEquals(24, $values['FLT-OLI-STD']);
+        $this->assertEmpty($values['BSI-IRIDIUM']);
+    }
+
     public function test_the_export_follows_the_active_filter(): void
     {
         $rows = $this->readExport(route('admin.products.export', ['search' => 'Busi']));

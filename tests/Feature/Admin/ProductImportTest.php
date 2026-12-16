@@ -66,7 +66,7 @@ class ProductImportTest extends TestCase
         $header = $book->getSheetByName('Data Barang')->toArray()[0];
 
         $this->assertSame(
-            ['SKU', 'Nama Barang', 'Barcode', 'Kategori', 'Satuan', 'Lokasi Rak', 'Stok Minimum', 'Stok', 'Nama Induk', 'Varian 1', 'Varian 2', 'HPP'],
+            ['SKU', 'Nama Barang', 'Barcode', 'Kategori', 'Satuan', 'Lokasi Rak', 'Stok Minimum', 'Stok', 'Nama Induk', 'Varian 1', 'Varian 2', 'HPP', 'Isi per Koli'],
             $header,
         );
     }
@@ -299,6 +299,37 @@ class ProductImportTest extends TestCase
             ->assertSessionHasErrors();
 
         $this->assertSame(0, Product::count());
+    }
+
+    public function test_units_per_carton_is_imported_and_an_empty_cell_clears_it(): void
+    {
+        $this->upload([
+            ['SKU', 'Nama Barang', 'Isi per Koli'],
+            ['MIE-01', 'Mie Goreng', 40],
+            ['SBN-01', 'Sabun Cair', ''],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame(40, Product::where('sku', 'MIE-01')->value('units_per_carton'));
+        $this->assertNull(Product::where('sku', 'SBN-01')->value('units_per_carton'));
+
+        $this->upload([
+            ['SKU', 'Nama Barang', 'Isi per Koli'],
+            ['MIE-01', 'Mie Goreng', ''],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertNull(Product::where('sku', 'MIE-01')->value('units_per_carton'));
+    }
+
+    public function test_a_file_without_the_column_keeps_units_per_carton(): void
+    {
+        Product::create(['sku' => 'MIE-01', 'name' => 'Mie Goreng', 'unit' => 'pcs', 'units_per_carton' => 40, 'min_stock' => 0]);
+
+        $this->upload([
+            ['SKU', 'Nama Barang', 'Stok'],
+            ['MIE-01', 'Mie Goreng', 5],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame(40, Product::where('sku', 'MIE-01')->value('units_per_carton'));
     }
 
     public function test_a_user_without_permission_can_not_import(): void
