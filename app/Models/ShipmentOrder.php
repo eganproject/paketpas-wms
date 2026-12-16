@@ -158,7 +158,7 @@ class ShipmentOrder extends Model
         return $this->cancelled_at !== null;
     }
 
-    /** Ditandai orang, bukan terbaca dari berkas import. */
+    /** Ditandai orang, bukan terbaca dari marketplace. */
     public function isCancelledByHand(): bool
     {
         return $this->isCancelled() && $this->cancelled_by !== null;
@@ -201,7 +201,7 @@ class ShipmentOrder extends Model
 
         return $this->isCancelledByHand()
             ? 'Ditandai batal · '.($this->cancellation_reason ?: 'tanpa alasan')
-            : 'Batal menurut data import'.($this->order_status ? " ({$this->order_status})" : '');
+            : 'Batal menurut marketplace'.($this->order_status ? " ({$this->order_status})" : '');
     }
 
     /**

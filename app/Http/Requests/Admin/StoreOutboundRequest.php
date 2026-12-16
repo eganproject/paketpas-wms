@@ -28,8 +28,8 @@ class StoreOutboundRequest extends FormRequest
             'recipient' => ['required', 'string', 'max:255'],
 
             // Marketplace wajib punya nomor resi, karena itu yang nanti
-            // diverifikasi lewat scan. Nama marketplace-nya dibaca dari data
-            // import resi, tidak diketik di sini.
+            // diverifikasi lewat scan. Nama marketplace-nya dibaca dari
+            // pesanan gudang yang tertaut, tidak diketik di sini.
             'tracking_number' => [
                 Rule::requiredIf($isMarketplace),
                 'nullable',
@@ -41,8 +41,8 @@ class StoreOutboundRequest extends FormRequest
             'note' => ['nullable', 'string', 'max:1000'],
             'sale_amount' => ['nullable', 'numeric', 'min:0', 'max:9999999999'],
 
-            // Baris barang boleh dikosongkan bila resinya sudah ada di data
-            // import — isinya diambil otomatis saat scan resi — atau bila
+            // Baris barang boleh dikosongkan bila resinya sudah ada di pesanan
+            // gudang — isinya diambil otomatis saat scan resi — atau bila
             // dokumennya memang hanya berisi paket.
             'items' => [
                 $this->resiExistsInImport() || filled($this->input('bundles')) ? 'nullable' : 'required',

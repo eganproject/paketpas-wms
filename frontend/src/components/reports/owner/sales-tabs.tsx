@@ -89,13 +89,13 @@ export function SalesTab({ data, periodLabel, rangeLabel }: TabProps<SalesData> 
         <StatCard label="Penjualan Manual" value={n(t.manual_orders)} hint={`${n(t.manual_units)} unit · ${rp(t.manual_revenue)}`} icon={<Icons.send />} />
       </div>
       <p className="text-xs text-stone-500">
-        Omzet marketplace: harga jual setelah diskon dari import TikTok (pesanan yang tidak batal). Penjualan manual: Total Harga Jual di dokumen Penjualan Manual yang disetujui.
+        Omzet marketplace: harga jual setelah diskon dari pesanan toko (pesanan yang tidak batal). Penjualan manual: Total Harga Jual di dokumen Penjualan Manual yang disetujui.
       </p>
 
       {t.lines > 0 && coverage < 100 ? (
         <Alert tone="warning">
-          Baru {pct(coverage)} baris barang yang punya harga. Resi yang diimport sebelum harga dibaca belum masuk omzet. Unggah ulang berkas ekspor TikTok-nya di Import Resi untuk melengkapi
-          harganya; data lain tidak berubah.
+          Baru {pct(coverage)} baris barang yang punya harga. Pesanan lama yang masuk tanpa harga barang belum dihitung di omzet; pesanan dari toko yang terhubung
+          selalu membawa harganya.
         </Alert>
       ) : null}
 
@@ -322,7 +322,7 @@ export function ProfitTab({ data, range, get, update, marketplaces }: TabProps<P
             </span>
           ) : null}
           {t.unpriced_units ? (
-            <span className="block">{n(t.unpriced_units)} unit terjual belum punya harga jual karena resinya diimport sebelum harga dibaca. Unggah ulang berkas TikTok-nya untuk melengkapi.</span>
+            <span className="block">{n(t.unpriced_units)} unit terjual belum punya harga jual (pesanan lama yang masuk tanpa harga barang).</span>
           ) : null}
         </Alert>
       ) : null}

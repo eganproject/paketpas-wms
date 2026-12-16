@@ -270,7 +270,7 @@ export function ProductForm({
                 label="SKU"
                 error={error("sku")}
                 required
-                hint={isBundle ? "Isi persis seperti SKU paket di marketplace — inilah yang dicocokkan saat berkas TikTok diimport." : "Kode internal, otomatis dibuat huruf besar. Harus sama persis dengan SKU di TikTok Shop agar pesanan bisa dicocokkan otomatis."}
+                hint={isBundle ? "Isi persis seperti SKU paket di marketplace — inilah yang dicocokkan saat pesanan toko masuk." : "Kode internal, otomatis dibuat huruf besar. Samakan dengan SKU di Shopee/TikTok Shop agar pesanan bisa dicocokkan otomatis."}
               >
                 <Input value={values.sku} onChange={(e) => set("sku", e.target.value)} className="font-mono uppercase" placeholder="FLT-OLI-STD" autoCapitalize="characters" />
               </Field>

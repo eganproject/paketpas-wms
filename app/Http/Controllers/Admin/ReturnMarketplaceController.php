@@ -84,7 +84,7 @@ class ReturnMarketplaceController extends Controller implements HasMiddleware
             return response()->json([
                 'found' => false,
                 'tracking_number' => trim($code),
-                'message' => 'Resi tidak ada di data import. Scan atau ketik barangnya satu per satu.',
+                'message' => 'Resi tidak ada di pesanan toko. Scan atau ketik barangnya satu per satu.',
             ]);
         }
 

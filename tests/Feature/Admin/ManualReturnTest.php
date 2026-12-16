@@ -45,7 +45,7 @@ class ManualReturnTest extends TestCase
             ->assertOk()
             ->assertJsonPath('found', false)
             ->assertJsonPath('tracking_number', 'TIDAKADA')
-            ->assertJsonPath('message', 'Resi tidak ada di data import. Scan atau ketik barangnya satu per satu.');
+            ->assertJsonPath('message', 'Resi tidak ada di pesanan toko. Scan atau ketik barangnya satu per satu.');
 
         $this->assertDatabaseCount('return_receipts', 0);
     }

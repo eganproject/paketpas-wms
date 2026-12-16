@@ -82,7 +82,7 @@ export default function DailyWaybillReportPage() {
       key: "date",
       header: (
         <span className="inline-flex items-center gap-1">
-          Tanggal Masuk <Hint text="Tanggal resi diimport ke sistem (bukan tanggal pesanan di marketplace)." />
+          Tanggal Masuk <Hint text="Tanggal pesanan masuk ke Paketpas (bukan tanggal pesanan di marketplace)." />
         </span>
       ),
       sortKey: "date",

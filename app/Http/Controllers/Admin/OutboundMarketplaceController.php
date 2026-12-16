@@ -65,7 +65,7 @@ class OutboundMarketplaceController extends Controller implements HasMiddleware
     }
 
     /**
-     * Scan resi: cari ke data import, bentuk dokumennya, lalu kirim balik
+     * Scan resi: cari ke pesanan gudang, bentuk dokumennya, lalu kirim balik
      * daftar barang yang harus discan berikut alamat endpoint lanjutannya.
      */
     public function store(Request $request): JsonResponse
@@ -245,16 +245,15 @@ class OutboundMarketplaceController extends Controller implements HasMiddleware
             ]);
         }
 
-        // Baris barang selalu diambil ulang dari data import agar sesuai pesanan.
+        // Baris barang selalu diambil ulang dari pesanan gudang agar sesuai pesanan.
         // Paket bundling sudah dipecah menjadi barang isinya oleh resolver.
         $lines = $this->resolver->toOutboundLines($order);
 
-        // Resi tanpa barang sama sekali (baris pesanannya kosong di berkas
-        // import) tidak dibuka: tidak ada yang bisa discan, sehingga layar
+        // Resi tanpa barang sama sekali (baris pesanannya kosong) tidak dibuka: tidak ada yang bisa discan, sehingga layar
         // tertahan di tahap scan barang tanpa jalan keluar.
         if ($lines->items === []) {
             throw ValidationException::withMessages([
-                'code' => 'Resi ini tidak berisi barang · periksa data import pesanannya',
+                'code' => 'Resi ini tidak berisi barang · periksa pesanannya di marketplace',
             ]);
         }
 

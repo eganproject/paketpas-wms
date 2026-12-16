@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Angka-angka untuk Ringkasan Bisnis.
  *
- * Semua dibaca dari data yang sudah ada di gudang: resi hasil import,
+ * Semua dibaca dari data yang sudah ada di gudang: resi pesanan gudang,
  * dokumen keluar, retur, kartu stok, dan absensi. Tidak ada yang disimpan
  * ulang, jadi angkanya selalu sama dengan halaman asalnya.
  *

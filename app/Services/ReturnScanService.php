@@ -25,7 +25,7 @@ class ReturnScanService
     /**
      * Scan resi retur.
      *
-     * Nomor resi dicari lebih dulu ke data import TikTok. Bila ketemu, isi
+     * Nomor resi dicari lebih dulu ke pesanan gudang. Bila ketemu, isi
      * paket diambil otomatis dari pesanan aslinya; bila tidak, baris barang
      * tetap memakai apa yang diinput operator.
      *
@@ -59,8 +59,8 @@ class ReturnScanService
             $taken = $this->adoptItemsFromImport($return, $order);
 
             $message = $taken > 0
-                ? "Resi cocok dengan data import ({$order->order_number}). {$taken} baris barang diambil otomatis dari pesanan."
-                : "Resi terverifikasi dan cocok dengan data import ({$order->order_number}).";
+                ? "Resi cocok dengan pesanan toko ({$order->order_number}). {$taken} baris barang diambil otomatis dari pesanan."
+                : "Resi terverifikasi dan cocok dengan pesanan toko ({$order->order_number}).";
         }
 
         $return->forceFill(['resi_verified_at' => now()])->save();
@@ -72,7 +72,7 @@ class ReturnScanService
     }
 
     /**
-     * Ambil isi pesanan dari data import.
+     * Ambil isi pesanan dari pesanan gudang.
      *
      * Baris yang sudah diinput operator tidak ditimpa — retur sering hanya
      * sebagian dari pesanan, jadi input manual dianggap lebih tahu.

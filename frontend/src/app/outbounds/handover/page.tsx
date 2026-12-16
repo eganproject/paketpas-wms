@@ -104,6 +104,19 @@ function Station({ data, filters, onPage }: { data: HandoverData; filters: React
   const [selected, setSelected] = useState<number[]>([]);
   const input = useRef<HTMLInputElement>(null);
   const action = useAdminAction({ onSuccess: () => setSelected([]) });
+  // Paket batal: barang dikembalikan ke rak lalu dokumennya dibuang dari
+  // antrean langsung di sini, tanpa membuka detail dokumen.
+  const discard = useAdminAction({ followRedirect: false });
+
+  const discardCancelled = async (row: OutboundRow) => {
+    const ok = await confirm({
+      title: `Hapus ${row.code}?`,
+      description: "Pastikan barangnya sudah dikembalikan ke rak. Stok tidak berubah karena paket ini belum dikirim.",
+      confirmLabel: "Ya, hapus",
+      danger: true,
+    });
+    if (ok) discard.mutate({ method: "DELETE", path: `/admin/outbounds/${row.id}` });
+  };
 
   useEffect(() => {
     setRemaining(data.handoverCount);
@@ -378,6 +391,13 @@ function Station({ data, filters, onPage }: { data: HandoverData; filters: React
                           </p>
                         </div>
                       </label>
+                      {cancelled ? (
+                        <Can ability="outbounds.delete">
+                          <Button variant="secondary" size="sm" className="shrink-0" loading={discard.isPending} onClick={() => discardCancelled(row)}>
+                            Sudah dikembalikan, hapus
+                          </Button>
+                        </Can>
+                      ) : null}
                       <Button asChild variant="ghost" size="icon-sm" className="shrink-0 text-stone-400">
                         <Link href={`/outbounds/detail?id=${row.id}`} aria-label={`Detail dokumen ${row.code}`} title="Detail dokumen">
                           <Icons.eye />

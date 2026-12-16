@@ -20,7 +20,6 @@ export interface OutboundRef {
 
 export interface ShipmentOrderRow {
   id: number;
-  shipment_import_id: number | null;
   tracking_number: string;
   order_number: string | null;
   marketplace: string | null;

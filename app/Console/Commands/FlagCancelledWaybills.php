@@ -30,7 +30,7 @@ class FlagCancelledWaybills extends Command
                             {--apply : Tulis perubahannya. Tanpa ini hanya ditampilkan.}
                             {--tenant= : ID tenant (klien); boleh kosong bila baru ada satu tenant}';
 
-    protected $description = 'Tandai resi batal dari status pesanan yang sudah tersimpan di data import';
+    protected $description = 'Tandai resi batal dari status pesanan yang sudah tersimpan';
 
     public function handle(): int
     {
@@ -85,7 +85,7 @@ class FlagCancelledWaybills extends Command
             ]);
 
         if ($rows->isEmpty()) {
-            $this->components->info('Belum ada data resi hasil import.');
+            $this->components->info('Belum ada data resi.');
 
             return;
         }

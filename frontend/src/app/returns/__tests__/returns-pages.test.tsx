@@ -47,10 +47,10 @@ describe("halaman Penerimaan Retur", () => {
     await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.path === "/admin/returns/1")).toBe(true));
   });
 
-  it("stasiun retur: resi yang belum diimport beralih ke input barang manual", async () => {
+  it("stasiun retur: resi yang tidak ada di pesanan toko beralih ke input barang manual", async () => {
     const { calls } = mockApi({
       "/admin/returns/marketplace": marketplace,
-      "POST /admin/returns/marketplace": { found: false, tracking_number: "SPXID999", message: "Resi tidak ada di data import. Scan atau ketik barangnya satu per satu." },
+      "POST /admin/returns/marketplace": { found: false, tracking_number: "SPXID999", message: "Resi tidak ada di pesanan toko. Scan atau ketik barangnya satu per satu." },
     });
     const user = userEvent.setup();
     renderPage(<MarketplaceStationPage />, { url: "/returns/marketplace" });
@@ -58,6 +58,6 @@ describe("halaman Penerimaan Retur", () => {
     await user.type(input, "SPXID999{Enter}");
     await waitFor(() => expect(calls.find((c) => c.method === "POST" && c.path === "/admin/returns/marketplace")?.body).toMatchObject({ code: "SPXID999" }));
     expect(await screen.findByLabelText("Scan barang di dalam paket")).toBeInTheDocument();
-    expect((await screen.findAllByText(/Resi tidak ada di data import/)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/Resi tidak ada di pesanan toko/)).length).toBeGreaterThan(0);
   });
 });

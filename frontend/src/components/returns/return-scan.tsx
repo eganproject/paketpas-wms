@@ -93,7 +93,7 @@ export function ReturnScan({ doc, progress: initial, onVerified }: { doc: Return
       setOverride(result.progress);
       verified = result.progress?.resi_verified ?? true;
       report("success", result.message ?? "Resi terverifikasi.", scanned, "resi");
-      // Isi paket bisa berubah bila barangnya ditarik dari data import.
+      // Isi paket bisa berubah bila barangnya ditarik dari pesanan toko.
       onVerified();
     } catch (error) {
       const message = error instanceof ApiError ? (error.errors?.code?.[0] ?? error.message ?? "Scan gagal diproses.") : "Scan gagal diproses.";

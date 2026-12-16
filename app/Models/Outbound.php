@@ -132,7 +132,7 @@ class Outbound extends Model
     }
 
     /**
-     * Nama marketplace, dibaca dari data import resi yang tertaut.
+     * Nama marketplace, dibaca dari pesanan gudang yang tertaut.
      *
      * Tidak lagi diketik di form: satu sumber saja supaya tidak ada dua nilai
      * yang bisa saling berbeda. Muat relasi shipmentOrder bila dipakai di daftar.

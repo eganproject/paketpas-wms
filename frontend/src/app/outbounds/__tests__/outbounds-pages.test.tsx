@@ -240,6 +240,19 @@ describe("Serah Terima Paket", () => {
     expect(screen.getByText("Pilih semua (1 paket)")).toBeInTheDocument();
   });
 
+  it("paket batal bisa langsung dihapus dari antrean setelah barangnya dikembalikan", async () => {
+    const { calls } = mockApi({
+      "/admin/outbounds/handover": queue,
+      "DELETE /admin/outbounds/6": { redirect: "/admin/orders", flash: { success: "Dokumen OUT-00006 berhasil dihapus." } },
+    });
+    const user = userEvent.setup();
+    renderPage(<HandoverPage />, { url: "/outbounds/handover" });
+    await user.click(await screen.findByRole("button", { name: "Sudah dikembalikan, hapus" }));
+    await user.click(await screen.findByRole("button", { name: "Ya, hapus" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.path === "/admin/outbounds/6")).toBe(true));
+    expect(currentLocation()).not.toContain("/orders");
+  });
+
   it("scan resi mengirim paket dan melepasnya dari daftar", async () => {
     mockApi({
       "/admin/outbounds/handover": queue,

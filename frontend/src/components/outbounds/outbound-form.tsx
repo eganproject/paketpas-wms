@@ -109,7 +109,7 @@ export function OutboundForm({ data }: { data: OutboundFormData }) {
             </Field>
             {marketplace ? (
               <div className="sm:col-span-2">
-                <Field label="Nomor Resi" required error={form.error("tracking_number")} hint="Dicari otomatis ke data Import Resi (TikTok Shop atau Shopee).">
+                <Field label="Nomor Resi" required error={form.error("tracking_number")} hint="Dicari otomatis ke pesanan toko TikTok Shop atau Shopee yang sudah masuk.">
                   <Input
                     value={form.values.tracking_number}
                     onChange={(e) => form.set("tracking_number", e.target.value)}

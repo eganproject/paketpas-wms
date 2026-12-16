@@ -60,7 +60,7 @@ class FlagCancelledWaybillsTest extends TestCase
 
         $this->assertTrue($order->isCancelled());
         $this->assertFalse($order->isCancelledByHand());
-        $this->assertSame('Batal menurut data import (Dibatalkan)', $order->cancellationDetail());
+        $this->assertSame('Batal menurut marketplace (Dibatalkan)', $order->cancellationDetail());
     }
 
     /** Pembatalan yang sudah ditandai orang tidak boleh ditimpa. */

@@ -8,7 +8,7 @@ use App\Support\BundledLines;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Jembatan antara data resi hasil import TikTok dan dokumen gudang.
+ * Jembatan antara data resi pesanan gudang dan dokumen gudang.
  *
  * Pencocokan barang sepenuhnya bertumpu pada SKU: SKU pada baris pesanan
  * harus ada di master barang sebelum dokumen bisa dibentuk otomatis.
