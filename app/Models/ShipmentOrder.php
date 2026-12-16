@@ -14,8 +14,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Satu pesanan gudang, dikenali dari nomor resinya. Berasal dari pesanan
- * toko yang ditarik lewat API (channelOrder) atau, untuk data lama, dari
- * berkas Import Resi (import). Lihat docs/FULFILLMENT.md.
+ * toko yang ditarik lewat API (channelOrder); data lama bisa berasal dari
+ * Import Resi yang sudah dihapus. Lihat docs/FULFILLMENT.md.
  */
 class ShipmentOrder extends Model
 {
@@ -24,7 +24,6 @@ class ShipmentOrder extends Model
     use FiltersByDate, NormalizesScanCode;
 
     protected $fillable = [
-        'shipment_import_id',
         'tracking_number',
         'order_number',
         'marketplace',
@@ -38,7 +37,6 @@ class ShipmentOrder extends Model
         'shipping_method',
         'buyer_note',
         'order_date',
-        'is_preorder',
         'paid_at',
     ];
 
@@ -47,10 +45,8 @@ class ShipmentOrder extends Model
         return [
             'order_date' => 'datetime',
             'cancelled_at' => 'datetime',
-            'is_preorder' => 'boolean',
             'paid_at' => 'datetime',
             'computed_ship_by' => 'datetime',
-            'po_days' => 'integer',
             'ship_by' => 'datetime',
             'ship_by_set_at' => 'datetime',
             'is_priority' => 'boolean',
@@ -89,11 +85,6 @@ class ShipmentOrder extends Model
     public function scopeNotYetShipped(Builder $query): Builder
     {
         return $query->whereNull('shipment_orders.shipped_at');
-    }
-
-    public function import(): BelongsTo
-    {
-        return $this->belongsTo(ShipmentImport::class, 'shipment_import_id');
     }
 
     public function items(): HasMany
@@ -251,7 +242,6 @@ class ShipmentOrder extends Model
             'cancellation_blocker' => $stage ? $this->cancellationBlocker() : null,
             'is_open' => $outboundKnown ? $this->isOpen() : null,
             'is_ship_by_locked' => $this->isShipByLocked(),
-            'differs_from_tiktok' => $this->differsFromTikTok(),
             'deadline_state' => $deadline ? ['text' => $deadline[0], 'tone' => $deadline[1]] : null,
             'order_kind' => \App\Http\Controllers\Admin\OrderController::orderKind($this),
             'ready_label' => $stage ? \App\Http\Controllers\Admin\OrderController::readyLabel($this) : null,
@@ -727,22 +717,8 @@ class ShipmentOrder extends Model
             'week' => $query->open()->where('shipment_orders.ship_by', '<=', $now->copy()->addDays(7)->endOfDay()),
             'missing' => $query->open()->whereNull('shipment_orders.ship_by'),
             'priority' => $query->open()->where('shipment_orders.is_priority', true),
-            'mismatch' => $query->open()->differsFromTikTok(),
             default => $query,
         };
-    }
-
-    /**
-     * Dikunci menurut TikTok padahal hitungan sistem lebih lambat (atau
-     * belum ada): tanda setelan lama PO di sistem tidak sama dengan TikTok.
-     */
-    public function scopeDiffersFromTikTok(Builder $query): Builder
-    {
-        return $query
-            ->where('shipment_orders.ship_by_source', \App\Services\OrderPlanner::SOURCE_TIKTOK)
-            ->where(fn (Builder $query) => $query
-                ->whereNull('shipment_orders.computed_ship_by')
-                ->orWhereColumn('shipment_orders.computed_ship_by', '>', 'shipment_orders.ship_by'));
     }
 
     /**
@@ -780,12 +756,6 @@ class ShipmentOrder extends Model
     public function isShipByLocked(): bool
     {
         return in_array($this->ship_by_source, \App\Services\OrderPlanner::LOCKED_SOURCES, true);
-    }
-
-    public function differsFromTikTok(): bool
-    {
-        return $this->ship_by_source === \App\Services\OrderPlanner::SOURCE_TIKTOK
-            && ($this->computed_ship_by === null || ($this->ship_by && $this->computed_ship_by->gt($this->ship_by)));
     }
 
     /**

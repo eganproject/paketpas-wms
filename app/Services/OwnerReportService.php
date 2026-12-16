@@ -225,16 +225,13 @@ class OwnerReportService
      * "Berangkat" adalah saat dokumen keluarnya disetujui di Serah Terima
      * Paket — tanggal yang sama dengan tahap Dikirim di halaman Pesanan.
      *
-     * @param  string|null  $kind  po | normal | null
      * @return array<string, mixed>
      */
-    public function shipping(DateRange $range, ?string $kind = null): array
+    public function shipping(DateRange $range): array
     {
         $rows = DateRange::constrain(TenantDB::table('shipment_orders'), 'shipment_orders.ship_by', $range->from, $range->to)
             ->whereNotNull('shipment_orders.ship_by')
             ->whereNull('shipment_orders.cancelled_at')
-            ->when($kind === 'po', fn ($q) => $q->where('shipment_orders.is_preorder', true))
-            ->when($kind === 'normal', fn ($q) => $q->where(fn ($q) => $q->where('shipment_orders.is_preorder', false)->orWhereNull('shipment_orders.is_preorder')))
             ->leftJoinSub(
                 TenantDB::table('outbounds')
                     ->where('status', Outbound::STATUS_POSTED)
@@ -245,7 +242,7 @@ class OwnerReportService
                 'sent.shipment_order_id', '=', 'shipment_orders.id',
             )
             ->select('shipment_orders.id', 'shipment_orders.tracking_number', 'shipment_orders.order_number',
-                'shipment_orders.courier', 'shipment_orders.is_preorder', 'shipment_orders.ship_by', 'sent.shipped_at')
+                'shipment_orders.courier', 'shipment_orders.ship_by', 'sent.shipped_at')
             ->orderBy('shipment_orders.ship_by')
             ->get();
 

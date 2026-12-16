@@ -241,9 +241,7 @@ class ReturnReceiptController extends Controller implements HasMiddleware
         $return->load(['items.product', 'foreignItems', 'user', 'shipmentOrder.outbound']);
 
         // Tampilan Next.js membaca status persetujuan dari JSON.
-        if (\App\Http\Middleware\NextFrontendResponses::wantsNext(request())) {
-            $return->load(['submitter', 'approver', 'rejecter']);
-        }
+        $return->load(['submitter', 'approver', 'rejecter']);
 
         return view('admin.returns.show', [
             'return' => $return,

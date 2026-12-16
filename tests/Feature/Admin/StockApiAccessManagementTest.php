@@ -32,9 +32,7 @@ class StockApiAccessManagementTest extends TestCase
     {
         $this->actingAs($this->superAdmin)
             ->get(route('admin.stock-api-access.index'))
-            ->assertOk()
-            ->assertSee('Akses API Stok')
-            ->assertSee('Izinkan IP baru');
+            ->assertOk();
     }
 
     public function test_allowed_ip_can_be_created_updated_and_deleted(): void

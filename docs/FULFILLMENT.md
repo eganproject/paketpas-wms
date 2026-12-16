@@ -1,8 +1,9 @@
-# Packing dari pesanan toko (tanpa Import Resi)
+# Packing dari pesanan toko
 
 Pesanan Shopee/TikTok Shop yang ditarik dari toko terhubung, dan dokumen
 Penjualan Manual, langsung dikerjakan di QC Kemas lalu Serah Terima Paket.
-Import Resi tidak dipakai lagi (bisa dinyalakan kembali sebagai jalur darurat).
+Import Resi dan Pre Order sudah dihapus (DEPLOY.md bagian 19): pesanan gudang
+hanya datang dari toko yang terhubung.
 
 ## Alur
 
@@ -25,8 +26,8 @@ Serah Terima Paket ── scan resi / nomor dokumen ──▶ outbound posted (s
   bila: status `to_ship`, resi sudah ada, status marketplace bukan batal, dan
   semua barisnya terpetakan ke barang. Kolom `channel_orders.shipment_order_id`
   unik, jadi satu pesanan toko paling banyak punya satu pesanan gudang.
-- Bila resi yang sama sudah ada dari Import Resi lama, pesanan toko
-  disambungkan ke baris itu (tidak dibuat ganda). Bila resi itu sudah dipakai
+- Bila resi yang sama sudah ada di Pesanan, pesanan toko disambungkan ke
+  baris itu (tidak dibuat ganda). Bila resi itu sudah dipakai
   pesanan toko lain, pesanan tidak dinaikkan dan alasannya dicatat di
   `sync_error`.
 - Pesanan yang menunggu (belum ada resi atau SKU belum dipetakan) dicoba lagi
@@ -83,23 +84,19 @@ Keduanya hanya jalan saat orang menekan tombol, tidak otomatis.
 
 ## Penjualan Manual
 
-Tetap dibuat dari menu Penjualan Manual. Untuk dikemas, scan nomor
-dokumennya (OUT-...) di QC Kemas: dokumen terbuka, barang discan, lalu masuk
-antrean Serah Terima. Dokumen manual yang tidak lewat QC Kemas masih bisa
-diproses langsung dari halaman dokumennya (perilaku lama).
-
-## Import Resi
-
-Disembunyikan bila `SHIPMENT_IMPORT_ENABLED=false` (bawaan): menu, tombol,
-dan halaman unggah/riwayat dialihkan ke Pesanan. Tabel dan data lama tidak
-dihapus: resi lama tetap tampil di Pesanan, detail batch tetap bisa dibuka
-dari baris pesanannya, dan resi lama yang masih terbuka tetap bisa discan di
-QC Kemas sampai selesai.
+Dibuat dari Pesanan › Penjualan Manual. Untuk dikemas, tekan **Kemas di
+QC Kemas** di halaman dokumennya atau scan nomor dokumennya (OUT-...) di QC
+Kemas: dokumen terbuka, barang discan, lalu masuk antrean Serah Terima.
+Dokumen manual yang tidak lewat QC Kemas masih bisa diproses langsung dari
+halaman dokumennya.
 
 ## Migrasi
 
 `2026_12_16_000001_link_channel_orders_to_packing` membuat
 `shipment_orders.shipment_import_id` boleh kosong, membuat
 `channel_orders.shipment_order_id` unik, dan menambah kolom atur kirim/label.
-Rollback ditolak selama masih ada pesanan gudang yang berasal dari toko
-(tanpa batch import), supaya data tidak hilang.
+Rollback ditolak selama masih ada pesanan gudang yang berasal dari toko,
+supaya data tidak hilang.
+
+`2026_12_17_000001_drop_pre_order_and_shipment_import` menghapus tabel
+Pre Order dan Import Resi serta kolom `shipment_orders.shipment_import_id`.

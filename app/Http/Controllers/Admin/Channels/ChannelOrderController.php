@@ -66,13 +66,47 @@ class ChannelOrderController extends Controller implements HasMiddleware
             ->get()
             ->keyBy('id');
 
+        $shipping = app(ChannelShipping::class);
+        $shippingOn = ChannelShipping::enabled() && $request->user()->can('imports.create');
+
+        // Baris dikirim apa adanya yang ditampilkan, tanpa nominal uang dan
+        // data pembeli (laba ada di Laporan Penjualan).
+        $orders->through(function (ChannelOrder $order) use ($shipments, $shipping, $shippingOn) {
+            $shipment = $order->shipment_order_id ? $shipments->get($order->shipment_order_id) : null;
+
+            return [
+                'id' => $order->id,
+                'external_order_id' => $order->external_order_id,
+                'account' => $order->account ? ['id' => $order->account->id, 'name' => $order->account->name, 'channel' => $order->account->channel] : null,
+                'status' => $order->status,
+                'ordered_at' => $order->ordered_at?->toIso8601String(),
+                'ship_by_at' => $order->ship_by_at?->toIso8601String(),
+                'tracking_number' => $order->tracking_number,
+                'items' => $order->items->map(fn ($item) => [
+                    'id' => $item->id,
+                    'quantity' => $item->quantity,
+                    'sku' => $item->product?->sku ?? $item->external_sku,
+                    'name' => $item->product?->name ?? $item->name,
+                    'mapped' => $item->product_id !== null,
+                ])->values()->all(),
+                'needs_mapping' => $order->items->contains(fn ($item) => ! $item->product_id),
+                'warehouse' => $shipment ? ['tracking_number' => $shipment->tracking_number, 'stage_label' => $shipment->stageLabel()] : null,
+                'error' => $order->shipping_error
+                    ?: ($order->sync_error && ! str_starts_with($order->sync_error, 'SKU belum dipetakan') ? $order->sync_error : null),
+                'can_arrange' => $shippingOn && $shipping->canArrange($order),
+                'can_fetch_label' => $shippingOn && $shipping->canFetchLabel($order),
+            ];
+        });
+
         return view('admin.channels.orders', [
             'orders' => $orders,
-            'shipments' => $shipments,
-            'shipping' => app(ChannelShipping::class),
             'accounts' => ChannelAccount::query()->orderBy('name')->get(['id', 'name', 'channel']),
             'counts' => ChannelOrder::query()->selectRaw('status, COUNT(*) as total')
                 ->groupBy('status')->pluck('total', 'status'),
+            'statusLabels' => self::statusLabels(),
+            'shippingEnabled' => ChannelShipping::enabled(),
+            'shippingOn' => $shippingOn,
+            'maxBatch' => (int) config('channels.fulfillment.max_batch', 50),
         ]);
     }
 

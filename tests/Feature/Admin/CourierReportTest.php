@@ -6,7 +6,6 @@ use App\Models\Outbound;
 use App\Models\Permission;
 use App\Models\Product;
 use App\Models\Role;
-use App\Models\ShipmentImport;
 use App\Models\ShipmentOrder;
 use App\Models\User;
 use App\Support\DateRange;
@@ -179,29 +178,6 @@ class CourierReportTest extends TestCase
 
     /* --------------------------------------------------- halaman --------- */
 
-    public function test_the_page_links_through_to_the_waybill_list(): void
-    {
-        $this->makeOrder('SPX', 'SPXID111');
-
-        $this->actingAs($this->admin)->get(route('admin.imports.couriers'))
-            ->assertOk()
-            ->assertSee('Beban per Ekspedisi')
-            // Tanpa argumen kedua: nilainya ikut di-escape seperti Blade
-            // melakukannya, sehingga "&" pada alamat cocok dengan "&amp;".
-            ->assertSee(route('admin.orders.index', [
-                'from' => Carbon::today()->toDateString(),
-                'to' => Carbon::today()->toDateString(),
-                'courier' => 'SPX',
-            ]));
-    }
-
-    public function test_an_empty_range_says_so_instead_of_showing_nothing(): void
-    {
-        $this->actingAs($this->admin)->get(route('admin.imports.couriers'))
-            ->assertOk()
-            ->assertSee('Tidak ada resi pada rentang ini');
-    }
-
     public function test_the_page_needs_the_import_permission(): void
     {
         $role = Role::create(['name' => 'Pengamat Gudang', 'slug' => 'pengamat-gudang']);
@@ -257,12 +233,8 @@ class CourierReportTest extends TestCase
     {
         $this->travelTo($date ?? Carbon::today());
 
-        $import = ShipmentImport::create([
-            'filename' => 'ginee.csv', 'source' => 'ginee', 'row_count' => 1,
-            'detected_columns' => ['tracking_number', 'sku'],
-        ]);
 
-        $order = $import->orders()->create([
+        $order = \App\Models\ShipmentOrder::create([
             'tracking_number' => $tracking,
             'order_number' => 'INV-'.$tracking,
             'marketplace' => 'Shopee',

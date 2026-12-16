@@ -119,7 +119,7 @@ class PlatformAndTenantLifecycleTest extends TestCase
         // Admin baru bisa login dan hanya melihat datanya sendiri (kosong).
         app(TenantContext::class)->run(1, fn () => $this->product('SKU-A', 'Barang milik A'));
         $this->post('/login', ['email' => 'pemilik@klien-baru.test', 'password' => 'rahasia-123'])
-            ->assertRedirect(route('admin.dashboard', absolute: false));
+            ->assertRedirect('/app');
         $this->get(route('admin.products.index'))->assertOk()->assertDontSee('Barang milik A');
     }
 
@@ -169,7 +169,7 @@ class PlatformAndTenantLifecycleTest extends TestCase
         $tenant = $this->tenantWithAdmin('klien-b', 'admin@klien-b.test');
 
         $this->post('/login', ['email' => 'admin@klien-b.test', 'password' => 'password'])
-            ->assertRedirect(route('admin.dashboard', absolute: false));
+            ->assertRedirect('/app');
 
         $tenant->update(['is_active' => false]);
 

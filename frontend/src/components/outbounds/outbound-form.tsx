@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { useConfirm } from "@/components/ui/confirm";
 import { Field } from "@/components/ui/field";
-import { Input, Textarea } from "@/components/ui/input";
+import { Input, Textarea, DateInput } from "@/components/ui/input";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { useForm } from "@/hooks/use-form";
 import { todayIso } from "@/lib/format";
@@ -102,7 +102,7 @@ export function OutboundForm({ data }: { data: OutboundFormData }) {
               <Input value={data.code} disabled className="font-mono" />
             </Field>
             <Field label="Tanggal" required error={form.error("date")} hint="Tanggal barang dikirim dari gudang. Mutasi stok dicatat pada tanggal ini.">
-              <Input type="date" value={form.values.date} onChange={(e) => form.set("date", e.target.value)} />
+              <DateInput value={form.values.date} onChange={(e) => form.set("date", e.target.value)} />
             </Field>
             <Field label="Penerima" required error={form.error("recipient")} hint="Nama pembeli, toko, atau pihak yang menerima barang." className="sm:col-span-2">
               <Input value={form.values.recipient} onChange={(e) => form.set("recipient", e.target.value)} placeholder="Nama pembeli, toko, atau cabang tujuan" maxLength={255} />

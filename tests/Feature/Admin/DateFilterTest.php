@@ -7,7 +7,6 @@ use App\Models\Inbound;
 use App\Models\Outbound;
 use App\Models\Product;
 use App\Models\ReturnReceipt;
-use App\Models\ShipmentImport;
 use App\Models\ShipmentOrder;
 use App\Models\StockAdjustment;
 use App\Models\StockOpname;
@@ -166,103 +165,6 @@ class DateFilterTest extends TestCase
             ->assertSee($today);
     }
 
-    /**
-     * Satu kolom yang terlihat, dua parameter yang terkirim.
-     *
-     * Nilainya tetap dikirim sebagai from dan to lewat kolom tersembunyi
-     * sehingga controller, tautan pintasan, maupun alamat yang pernah disalin
-     * orang tetap berlaku — yang berubah hanya tampilannya.
-     */
-    #[\PHPUnit\Framework\Attributes\DataProvider('pages')]
-    public function test_the_page_offers_one_field_that_still_sends_both_bounds(string $kind, string $route): void
-    {
-        $html = $this->actingAs($this->admin)->get($this->page($route))
-            ->assertOk()
-            ->assertSee('data-date-range', false)
-            ->assertSee('Hari ini')
-            ->assertSee('Bulan ini')
-            ->getContent();
-
-        $this->assertSame(1, substr_count($html, 'data-date-range-input'), 'Hanya boleh ada satu kolom tanggal.');
-
-        foreach (['from', 'to'] as $bound) {
-            $this->assertStringContainsString(
-                "<input type=\"hidden\" name=\"{$bound}\"",
-                $html,
-                "Batas {$bound} harus tetap terkirim.",
-            );
-        }
-
-        // Kolom tanggal kembar yang lama tidak boleh tersisa di mana pun.
-        $this->assertStringNotContainsString('type="date" name="from"', $html);
-        $this->assertStringNotContainsString('type="date" name="to"', $html);
-    }
-
-    /**
-     * Rentang yang sedang aktif harus terbaca sejak halaman dimuat, bukan
-     * setelah JavaScript sempat berjalan — kolom kosong padahal daftarnya
-     * tersaring adalah kebohongan yang mahal.
-     */
-    public function test_the_active_range_is_readable_without_javascript(): void
-    {
-        $this->makeDocument('outbound', Carbon::parse('2026-08-05'), 'BARU');
-
-        $this->actingAs($this->admin)
-            ->get(route('admin.outbounds.index', ['from' => '2026-08-01', 'to' => '2026-08-31']))
-            ->assertOk()
-            ->assertSee('01/08/2026 – 31/08/2026');
-    }
-
-    /**
-     * Rentang sehari ditulis satu kali saja.
-     *
-     * flatpickr membuang tanggal kembar pada mode rentang, jadi teks yang
-     * dirender server harus melakukan hal yang sama — kalau tidak, tulisannya
-     * berubah sendiri begitu JavaScript selesai dimuat.
-     */
-    public function test_a_single_day_range_is_written_once(): void
-    {
-        $this->makeDocument('outbound', Carbon::parse('2026-08-05'), 'BARU');
-
-        $response = $this->actingAs($this->admin)
-            ->get(route('admin.outbounds.index', ['from' => '2026-08-05', 'to' => '2026-08-05']))
-            ->assertOk();
-
-        $this->assertStringContainsString('value="05/08/2026"', $response->getContent());
-        $this->assertStringNotContainsString('05/08/2026 – 05/08/2026', $response->getContent());
-    }
-
-    /**
-     * Rentang bertepi terbuka tidak bisa digambarkan kalender, jadi tepinya
-     * disebut dengan kata — kalau tidak, "01/08/2026" terbaca seperti saringan
-     * satu hari padahal daftarnya memuat semua yang sesudahnya.
-     */
-    public function test_an_open_ended_range_says_which_end_is_missing(): void
-    {
-        $this->makeDocument('outbound', Carbon::parse('2026-08-05'), 'BARU');
-
-        $this->actingAs($this->admin)
-            ->get(route('admin.outbounds.index', ['from' => '2026-08-01']))
-            ->assertOk()
-            ->assertSee('01/08/2026', false)
-            ->assertSee('Tanpa batas akhir');
-
-        $this->actingAs($this->admin)
-            ->get(route('admin.outbounds.index', ['to' => '2026-08-31']))
-            ->assertOk()
-            ->assertSee('31/08/2026', false)
-            ->assertSee('Tanpa batas awal');
-    }
-
-    /** Tanggal yang tidak terbaca tidak boleh menjatuhkan kolomnya. */
-    public function test_an_unreadable_date_leaves_the_field_empty(): void
-    {
-        $this->actingAs($this->admin)
-            ->get(route('admin.outbounds.index', ['from' => 'kemarin', 'to' => '31-08-2026']))
-            ->assertOk()
-            ->assertSee('placeholder="Semua tanggal"', false);
-    }
-
     /* --------------------------------------------------- kasus khusus ---- */
 
     /**
@@ -297,38 +199,7 @@ class DateFilterTest extends TestCase
             ->assertDontSee($order->tracking_number);
     }
 
-    /**
-     * Mengunggah ulang berkas yang sama tidak menggeser tanggalnya: resinya
-     * sudah pernah masuk, dan pengunggahan kedua bukan pekerjaan baru.
-     */
-    public function test_a_re_import_keeps_the_original_upload_date(): void
-    {
-        // Resi yang sudah ada dilewati saat diimport ulang, jadi tanggalnya
-        // tetap tanggal pertama kali masuk.
-        $this->travelTo(Carbon::parse('2026-08-05 13:00'));
-        $this->uploadCsv('SPXID111');
-        $this->travelBack();
 
-        $this->travelTo(Carbon::parse('2026-08-09 08:00'));
-        $this->uploadCsv('SPXID111');
-        $this->travelBack();
-
-        $this->assertSame(1, ShipmentOrder::count(), 'Resi yang sama diperbarui, bukan digandakan.');
-        $this->assertSame(1, ShipmentOrder::dateBetween(new DateRange('2026-08-05', '2026-08-05'))->count());
-        $this->assertSame(0, ShipmentOrder::dateBetween(new DateRange('2026-08-09', '2026-08-09'))->count());
-    }
-
-    protected function uploadCsv(string $tracking, string $flash = 'success'): void
-    {
-        $csv = "Tracking ID,Seller SKU,Quantity\n{$tracking},{$this->product->sku},1";
-
-        $path = tempnam(sys_get_temp_dir(), 'tiktok').'.csv';
-        file_put_contents($path, $csv);
-
-        $this->actingAs($this->admin)->post(route('admin.imports.store'), [
-            'file' => new \Illuminate\Http\UploadedFile($path, 'tiktok.csv', 'text/csv', null, true),
-        ])->assertSessionHas($flash);
-    }
 
     /**
      * Resi diurutkan menurut tanggal yang sama dengan yang dipakai saringannya.
@@ -358,28 +229,6 @@ class DateFilterTest extends TestCase
 
             $this->assertSame(['SPX-BARU', 'SPX-TENGAH', 'SPX-LAMA'], $order, "Urutan salah pada {$route}.");
         }
-    }
-
-    /**
-     * Pintasan periode adalah tautan biasa, jadi saringan lain yang sedang
-     * aktif harus ikut terbawa — kalau tidak, memilih "hari ini" diam-diam
-     * membuang pencarian yang sudah diketik.
-     */
-    public function test_a_shortcut_carries_the_other_filters_along(): void
-    {
-        $this->makeDocument('outbound', Carbon::today(), 'BARU');
-
-        $response = $this->actingAs($this->admin)
-            ->get(route('admin.outbounds.index', ['search' => 'BARU', 'status' => 'draft']))
-            ->assertOk();
-
-        $html = $response->getContent();
-
-        $this->assertStringContainsString('search=BARU', $html);
-        $this->assertStringContainsString('status=draft', $html);
-        // Nomor halaman sengaja dibuang: hasil yang menyusut membuat halaman
-        // ketiga sering kosong.
-        $this->assertStringNotContainsString('page=', $html);
     }
 
     /* --------------------------------------------------- helpers --------- */
@@ -440,12 +289,8 @@ class DateFilterTest extends TestCase
             $this->travelTo($uploadedAt);
         }
 
-        $import = ShipmentImport::create([
-            'filename' => 'tiktok.csv', 'source' => 'ginee', 'row_count' => 1,
-            'detected_columns' => ['tracking_number', 'sku'],
-        ]);
 
-        $order = $import->orders()->create([
+        $order = \App\Models\ShipmentOrder::create([
             'tracking_number' => $tracking,
             'order_number' => 'INV-'.$tracking,
             'marketplace' => 'Shopee',

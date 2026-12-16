@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { useConfirm } from "@/components/ui/confirm";
 import { Field } from "@/components/ui/field";
-import { Input, Select, Textarea } from "@/components/ui/input";
+import { Input, Select, Textarea, DateInput } from "@/components/ui/input";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { useForm } from "@/hooks/use-form";
 import { formatNumber, todayIso } from "@/lib/format";
@@ -76,7 +76,7 @@ export function InboundForm({ data }: { data: InboundFormData }) {
               <Input value={data.code} disabled className="font-mono" />
             </Field>
             <Field label="Tanggal" required error={form.error("date")} hint="Tanggal barang diterima di gudang. Stok bertambah pada tanggal ini setelah disetujui.">
-              <Input type="date" value={form.values.date} onChange={(e) => form.set("date", e.target.value)} />
+              <DateInput value={form.values.date} onChange={(e) => form.set("date", e.target.value)} />
             </Field>
             <div className="space-y-2">
               <Field

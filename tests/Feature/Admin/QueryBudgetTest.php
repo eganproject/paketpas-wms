@@ -6,7 +6,6 @@ use App\Models\Inbound;
 use App\Models\Outbound;
 use App\Models\Product;
 use App\Models\ReturnReceipt;
-use App\Models\ShipmentImport;
 use App\Models\StockAdjustment;
 use App\Models\Supplier;
 use App\Models\User;
@@ -55,7 +54,6 @@ class QueryBudgetTest extends TestCase
             'penyesuaian stok' => ['admin.adjustments.index', 15],
             'stok opname' => ['admin.opnames.index', 15],
             'barang rusak' => ['admin.disposals.index', 17],
-            'riwayat import' => ['admin.imports.batches', 16],
             'pesanan dari toko' => ['admin.channels.orders.index', 16],
             // +1 retur per resi; +1 sidik jari & +1 angka penanda pengiriman;
             // ~10 hitung ulang batas kirim & stok (hanya saat datanya berubah,
@@ -183,7 +181,6 @@ class QueryBudgetTest extends TestCase
             'min_stock' => 5,
         ]));
 
-        $import = ShipmentImport::create(['filename' => "ginee-{$suffix}.xlsx", 'source' => 'ginee']);
 
         foreach (range(1, 4) as $i) {
             $inbound = Inbound::create([
@@ -211,7 +208,7 @@ class QueryBudgetTest extends TestCase
                 'reason' => 'Stok opname', 'status' => StockAdjustment::STATUS_DRAFT,
             ]);
 
-            $order = $import->orders()->create([
+            $order = \App\Models\ShipmentOrder::create([
                 'tracking_number' => "TRK-{$suffix}{$i}",
                 'order_number' => "INV-{$suffix}{$i}",
                 'marketplace' => 'Shopee',

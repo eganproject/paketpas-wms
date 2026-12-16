@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Tenancy\TenantDB;
 use App\Models\Product;
-use App\Models\ShipmentImport;
 use App\Models\ShipmentOrder;
 use App\Models\ShipmentOrderItem;
 use Illuminate\Database\Eloquent\Builder;
@@ -116,7 +115,6 @@ class ShipmentSkuMatcher
                         ->update(['product_id' => $product->id]);
                 }
 
-                $this->refreshImportCounters($order);
 
                 return $written;
             });
@@ -165,7 +163,6 @@ class ShipmentSkuMatcher
             ->update(['product_id' => $product->id]);
 
         if ($written > 0) {
-            $this->refreshImportCounters();
         }
 
         return $written;
@@ -176,45 +173,6 @@ class ShipmentSkuMatcher
         return ShipmentOrderItem::query()
             ->whereNull('product_id')
             ->when($order, fn (Builder $query) => $query->where('shipment_order_id', $order->id));
-    }
-
-    /**
-     * Samakan kembali angka SKU belum cocok pada berkas importnya.
-     *
-     * Angka itu didenormalisasi di shipment_imports dan dibaca kartu ringkasan
-     * serta halaman riwayat berkas. Tanpa perhitungan ulang, resi yang baru
-     * saja cocok tetap dilaporkan bermasalah di dua halaman lain — dan angka
-     * yang berbeda antar halaman lebih membingungkan daripada angka yang salah
-     * di satu tempat.
-     *
-     * Yang dihitung ulang hanya berkas yang benar-benar memuat pesanan
-     * terdampak, bukan seluruh riwayat.
-     */
-    protected function refreshImportCounters(?ShipmentOrder $order = null): void
-    {
-        $pending = TenantDB::table('shipment_order_items as soi')
-            ->join('shipment_orders as so', 'so.id', '=', 'soi.shipment_order_id')
-            ->whereNull('soi.product_id')
-            ->whereNotNull('so.shipment_import_id')
-            ->groupBy('so.shipment_import_id')
-            ->select('so.shipment_import_id')
-            ->selectRaw('COUNT(*) as pending')
-            ->get()
-            ->mapWithKeys(fn (object $row) => [(int) $row->shipment_import_id => (int) $row->pending]);
-
-        $current = ShipmentImport::query()
-            ->when($order, fn (Builder $query) => $query->whereKey($order->shipment_import_id))
-            ->pluck('unmatched_sku_count', 'id');
-
-        // Berkas yang angkanya memang sudah benar sengaja tidak disentuh,
-        // supaya updated_at-nya tidak bergeser tanpa ada yang berubah.
-        foreach ($current as $id => $stored) {
-            $fresh = $pending[(int) $id] ?? 0;
-
-            if ((int) $stored !== $fresh) {
-                ShipmentImport::whereKey($id)->update(['unmatched_sku_count' => $fresh]);
-            }
-        }
     }
 
     /**

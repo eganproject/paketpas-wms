@@ -124,10 +124,10 @@ class OwnerReportController extends Controller implements HasMiddleware
                     ['Lewat Batas, Belum Dikirim', 'sum'], ['Belum Jatuh Tempo', 'sum'],
                 ], $data['days']->map(fn ($r) => [$r->label, $r->total, $r->on_time, $r->late, $r->overdue, $r->pending]))
                 ->sheet('Resi Telat', [
-                    ['Resi', 'text'], ['No. Pesanan', 'text'], ['Ekspedisi', 'text'], ['Jenis', 'text'],
+                    ['Resi', 'text'], ['No. Pesanan', 'text'], ['Ekspedisi', 'text'],
                     ['Batas Kirim', 'datetime'], ['Dikirim', 'datetime'], ['Telat (jam)', 'number'],
                 ], $data['late']->map(fn ($r) => [
-                    $r->tracking_number, $r->order_number, $r->courier, $r->is_preorder ? 'PO' : 'Normal',
+                    $r->tracking_number, $r->order_number, $r->courier,
                     Carbon::parse($r->ship_by), $r->shipped_at ? Carbon::parse($r->shipped_at) : null, $r->late_hours,
                 ])),
             'barang' => $export
@@ -179,7 +179,7 @@ class OwnerReportController extends Controller implements HasMiddleware
                 return $data;
 
             case 'kirim':
-                $data = $this->reports->shipping($range, $request->input('jenis'));
+                $data = $this->reports->shipping($range);
                 $data['late'] = $page($data['late'], 'telat');
 
                 return $data;

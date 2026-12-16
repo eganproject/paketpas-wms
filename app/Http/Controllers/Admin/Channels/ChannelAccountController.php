@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin\Channels;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\NextFrontendResponses;
 use App\Models\ChannelAccount;
 use App\Models\ChannelListing;
 use App\Models\ChannelReturn;
@@ -52,6 +53,8 @@ class ChannelAccountController extends Controller implements HasMiddleware
             'accounts' => $accounts,
             'lastRuns' => $lastRuns,
             'syncEnabled' => (bool) config('channels.sync_enabled'),
+            // Galat menghubungkan toko (lihat RedirectsConnectErrors), tampil sebagai kotak tetap.
+            'connectError' => session('channel_error') ?? session(NextFrontendResponses::CARRIED_FLASH.'.channel_error'),
             'missingCredentials' => [
                 'shopee' => app(MarketplaceCredentials::class)->missing('shopee'),
                 'tiktok_shop' => app(MarketplaceCredentials::class)->missing('tiktok_shop'),

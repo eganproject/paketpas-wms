@@ -3,7 +3,6 @@
 namespace Tests\Feature\Admin;
 
 use App\Models\Product;
-use App\Models\ShipmentImport;
 use App\Models\ShipmentOrder;
 use App\Models\User;
 use App\Support\DateRange;
@@ -154,12 +153,8 @@ class SummaryCardTest extends TestCase
     {
         $this->travelTo($date);
 
-        $import = ShipmentImport::create([
-            'filename' => 'ginee-'.$tracking.'.csv', 'source' => 'ginee', 'row_count' => 1,
-            'detected_columns' => ['tracking_number', 'sku'],
-        ]);
 
-        $order = $import->orders()->create([
+        $order = \App\Models\ShipmentOrder::create([
             'tracking_number' => $tracking,
             'order_number' => 'INV-'.$tracking,
             'marketplace' => 'Shopee',

@@ -165,33 +165,6 @@ class BugHuntTest extends TestCase
 
     /* --------------------------------------------------- tampilan -------- */
 
-    /**
-     * Kotak centang paket batal dimatikan lewat atribut Blade sekaligus diikat
-     * Alpine pada atribut yang sama. Alpine menang, dan ikatannya bernilai
-     * salah — sehingga kotaknya hidup kembali begitu halaman selesai dimuat.
-     */
-    public function test_a_cancelled_package_stays_unselectable(): void
-    {
-        $order = $this->makeCancelledOrder();
-        $outbound = $this->makePackage($order);
-
-        $html = $this->actingAs($this->admin)->get(route('admin.outbounds.handover'))
-            ->assertOk()
-            ->getContent();
-
-        $this->assertStringNotContainsString(
-            'disabled="disabled" :disabled=',
-            $html,
-            'Atribut statis dan ikatan Alpine pada atribut yang sama: ikatannya menang dan mematikan penjagaannya.',
-        );
-
-        // Ikatannya sendiri yang harus memuat kedua sebab.
-        $this->assertMatchesRegularExpression(
-            '/:disabled="isSent\('.$outbound->id.'\) \|\| true"/',
-            $html,
-        );
-    }
-
     /* --------------------------------------------------- helpers --------- */
 
     protected function userWithout(string $permission): User
@@ -214,12 +187,8 @@ class BugHuntTest extends TestCase
 
     protected function makeCancelledOrder(): ShipmentOrder
     {
-        $import = \App\Models\ShipmentImport::create([
-            'filename' => 'ginee.csv', 'source' => 'ginee', 'row_count' => 1,
-            'detected_columns' => ['tracking_number', 'sku'],
-        ]);
 
-        return $import->orders()->create([
+        return \App\Models\ShipmentOrder::create([
             'tracking_number' => 'SPXID111',
             'marketplace' => 'Shopee',
             'cancelled_at' => now(),

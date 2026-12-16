@@ -47,7 +47,6 @@ class ProductQrLabelTest extends TestCase
         $this->actingAs($this->admin)
             ->get(route('admin.products.labels', ['group' => $this->kaos->id]))
             ->assertOk()
-            ->assertSee('Cetak Label QR')
             ->assertViewHas('items', fn ($items) => $items->pluck('sku')->sort()->values()->all() === ['KAOS-HTM', 'KAOS-MRH']);
     }
 
@@ -124,9 +123,7 @@ class ProductQrLabelTest extends TestCase
         }
 
         $this->actingAs($this->admin)
-            ->get(route('admin.products.labels'))
-            ->assertSee('Di bawah QR')
-            ->assertSee('Di kanan QR');
+            ->get(route('admin.products.labels'));
 
         $this->actingAs($this->admin)
             ->from(route('admin.products.labels'))

@@ -35,6 +35,34 @@ class NextFrontendResponses
     /** Kunci flash yang dipakai controller untuk pesan ke pengguna. */
     protected const FLASH_SKIP = ['errors', '_old_input'];
 
+    /** Kunci sesi untuk pesan flash yang menunggu dibaca tampilan Next.js. */
+    public const CARRIED_FLASH = '_next_flash';
+
+    /**
+     * Halaman pengalih (alamat lama /admin/... dibuka langsung di peramban,
+     * mis. sesudah kembali dari otorisasi Shopee) memakai pesan flash dari
+     * permintaan sebelumnya. Pesan itu disimpan sampai halaman Next.js
+     * mengambil datanya, supaya tidak hilang di tengah jalan.
+     */
+    public static function carryFlashToApp(Request $request): void
+    {
+        if (! $request->hasSession()) {
+            return;
+        }
+
+        $session = $request->session();
+        $keys = array_diff((array) $session->get('_flash.old', []), self::FLASH_SKIP);
+        $carried = (array) $session->get(self::CARRIED_FLASH, []);
+
+        foreach ($keys as $key) {
+            $carried[$key] = $session->get($key);
+        }
+
+        if ($carried !== []) {
+            $session->put(self::CARRIED_FLASH, $carried);
+        }
+    }
+
     public function handle(Request $request, Closure $next): Response
     {
         if (! static::wantsNext($request)) {
@@ -116,6 +144,9 @@ class NextFrontendResponses
         }
 
         $session->put('_flash.new', array_values(array_intersect((array) $session->get('_flash.new', []), self::FLASH_SKIP)));
+
+        // Pesan yang dibawa dari halaman pengalih /admin → /app (lihat carryFlashToApp).
+        $flash = array_merge((array) $session->pull(self::CARRIED_FLASH, []), $flash);
 
         return $this->serializer($request)->viewData($flash);
     }

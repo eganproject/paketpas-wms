@@ -122,11 +122,9 @@ class DamagedStockController extends Controller implements HasMiddleware
         $alertDays = \App\Models\AppSetting::supplierReturnAlertDays();
 
         // Tampilan Next.js: retur mana saja di halaman ini yang terlambat.
-        $next = \App\Http\Middleware\NextFrontendResponses::wantsNext($request)
-            ? ['overdueIds' => $returns
+        $next = ['overdueIds' => $returns
                 ? $returns->getCollection()->filter(fn (DamagedDisposal $return) => $return->isReturnOverdue($alertDays))->pluck('id')->values()
-                : []]
-            : [];
+                : []];
 
         return view('admin.disposals.index', [
             'tab' => $tab,
@@ -548,17 +546,13 @@ class DamagedStockController extends Controller implements HasMiddleware
         $disposal->load('items.product', 'user', 'supplier', 'closer', 'replacements.items.product', 'replacements.user');
 
         // Tampilan Next.js membaca status persetujuan dan tanda terlambat
-        // dari JSON, bukan dari Blade.
-        if (\App\Http\Middleware\NextFrontendResponses::wantsNext(request())) {
-            $disposal->load(['submitter', 'approver', 'rejecter']);
+        // dari JSON.
+        $disposal->load(['submitter', 'approver', 'rejecter']);
 
-            return view('admin.disposals.show', [
-                'disposal' => $disposal,
-                'returnOverdue' => $disposal->tracksSupplierReturn() && $disposal->isReturnOverdue(),
-            ]);
-        }
-
-        return view('admin.disposals.show', compact('disposal'));
+        return view('admin.disposals.show', [
+            'disposal' => $disposal,
+            'returnOverdue' => $disposal->tracksSupplierReturn() && $disposal->isReturnOverdue(),
+        ]);
     }
 
     public function submit(Request $request, DamagedDisposal $disposal): RedirectResponse
@@ -699,7 +693,7 @@ class DamagedStockController extends Controller implements HasMiddleware
 
         $disposal->load('items.product', 'supplier', 'user');
 
-        return \Barryvdh\DomPDF\Facade\Pdf::loadView('admin.disposals.delivery-note-pdf', [
+        return \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.delivery-note', [
             'disposal' => $disposal,
             'qr' => \App\Support\QrCode::file(route('admin.disposals.show', $disposal)),
         ])->setPaper('a4')->download('surat-jalan-retur-'.$disposal->code.'.pdf');

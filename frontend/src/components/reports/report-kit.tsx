@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { ProductDetail } from "@/components/products/product-detail";
 import type { BadgeTone } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
+import { DateRangePicker, standardPresets } from "@/components/ui/date-picker";
 import { Sheet } from "@/components/ui/sheet";
 import { linkHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
@@ -56,11 +56,14 @@ export function DateRangeInputs({
   label?: string;
 }) {
   return (
-    <fieldset className={cn("grid grid-cols-2 gap-2 sm:flex sm:items-center", className)}>
-      <legend className="sr-only">{label}</legend>
-      <Input type="date" aria-label="Dari tanggal" title="Dari tanggal" value={from} onChange={(e) => onChange({ from: e.target.value || null })} className="sm:w-40" />
-      <Input type="date" aria-label="Sampai tanggal" title="Sampai tanggal" value={to} onChange={(e) => onChange({ to: e.target.value || null })} className="sm:w-40" />
-    </fieldset>
+    <DateRangePicker
+      label={label}
+      from={from}
+      to={to}
+      presets={standardPresets({ allowAll: false })}
+      onChange={(next) => onChange({ from: next.from, to: next.to })}
+      className={className}
+    />
   );
 }
 

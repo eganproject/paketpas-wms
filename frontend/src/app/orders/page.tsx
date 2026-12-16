@@ -6,7 +6,7 @@ import { Can, useSession } from "@/components/session";
 import { Icons } from "@/components/icons";
 import { DateRangeFilter } from "@/components/orders/date-range-filter";
 import { MarketplaceMark } from "@/components/orders/marketplace-mark";
-import { OrderCancelControl, OrderDeadlineControl, ORDER_FILTER_KEYS } from "@/components/orders/order-controls";
+import { OrderCancelControl, OrderDeadlineControl, ORDER_FILTER_KEYS, ShipDaysControl } from "@/components/orders/order-controls";
 import { OrderDetail } from "@/components/orders/order-detail";
 import { PillFilter } from "@/components/orders/pill-filter";
 import { ToggleChip } from "@/components/orders/toggle-chip";
@@ -46,6 +46,7 @@ interface OrdersIndex {
   stores: string[];
   couriers: string[];
   searchTerms: number;
+  normalShipDays?: number;
 }
 
 const SEARCH_FIELDS = [
@@ -57,9 +58,9 @@ const SEARCH_FIELDS = [
 ];
 
 const SORTS = [
-  { value: "", label: "Terbaru diunggah" },
+  { value: "", label: "Terbaru masuk" },
   { value: "deadline", label: "Batas kirim terdekat" },
-  { value: "oldest", label: "Terlama diunggah" },
+  { value: "oldest", label: "Terlama masuk" },
   { value: "order_date_desc", label: "Tanggal pesanan terbaru" },
   { value: "order_date_asc", label: "Tanggal pesanan terlama" },
 ];
@@ -72,9 +73,7 @@ const PLAN: Array<{ key: string; label: string; hint: string; tone: PlanTone }> 
   { key: "deadline.overdue", label: "Lewat batas", tone: "rose", hint: "Belum dikirim padahal batas kirimnya sudah lewat." },
   { key: "deadline.today", label: "Sampai hari ini", tone: "rose", hint: "Batas kirim hari ini atau sudah lewat." },
   { key: "deadline.tomorrow", label: "Sampai besok", tone: "amber", hint: "Batas kirim paling lambat besok." },
-  { key: "deadline.priority", label: "Prioritas", tone: "violet", hint: "Pengiriman Instan / besok sampai, atau dikunci menurut TikTok." },
-  { key: "deadline.missing", label: "Belum ada batas kirim", tone: "amber", hint: "Pesanan PO yang barangnya belum punya lama PO pada waktu bayarnya. Isi lama PO di menu Lama PO." },
-  { key: "deadline.mismatch", label: "Beda dengan TikTok", tone: "rose", hint: "TikTok meminta dikirim hari ini, tetapi hitungan lama PO di sistem lebih lambat. Betulkan lama PO barangnya di menu Lama PO." },
+  { key: "deadline.priority", label: "Prioritas", tone: "violet", hint: "Pengiriman Instan / besok sampai: harus dikirim hari yang sama." },
 ];
 
 /** Daftar resi lain dari nomor pesanan yang sama. */
@@ -117,26 +116,19 @@ export default function OrdersPage() {
     <div className="space-y-5">
       <PageHeader
         title="Pesanan"
-        summary="Semua resi hasil import dan posisinya di gudang: belum QC, sudah QC (menunggu serah terima), dikirim, atau dibatalkan."
+        summary="Pesanan dari toko yang terhubung dan posisinya di gudang: belum QC, sudah QC (menunggu serah terima), dikirim, atau dibatalkan."
         actions={
           <>
+            {data?.normalShipDays !== undefined ? (
+              <Can ability="products.update">
+                <ShipDaysControl days={data.normalShipDays} />
+              </Can>
+            ) : null}
             <Button asChild variant="secondary">
               <a href={buildUrl("/admin/orders/export", query)} download title="Unduh pesanan dan isi barangnya sesuai tab dan saringan yang aktif">
                 <Icons.download /> Unduh Excel
               </a>
             </Button>
-            <Button asChild variant="secondary">
-              <Link href="/orders/priority" title="Unggah pesanan yang di TikTok harus dikirim hari ini">
-                <Icons.clock /> Harus Dikirim TikTok
-              </Link>
-            </Button>
-            <Can ability="imports.create">
-              <Button asChild variant="secondary">
-                <Link href="/imports/create">
-                  <Icons.import /> Import Resi
-                </Link>
-              </Button>
-            </Can>
             <Can ability="outbounds.scan">
               <Button asChild>
                 <Link href={linkHref("/admin/outbounds/marketplace")}>
@@ -189,7 +181,7 @@ export default function OrdersPage() {
           </ToggleChip>
         </div>
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Pengiriman">
-          <span className="mr-1 text-[11px] font-medium uppercase tracking-wide text-stone-500" title="Kesiapan stok dan batas kirim resi yang belum dikirim. Tanpa tanggal unggah yang dipilih sendiri, dihitung atas seluruh resi.">
+          <span className="mr-1 text-[11px] font-medium uppercase tracking-wide text-stone-500" title="Kesiapan stok dan batas kirim resi yang belum dikirim. Tanpa tanggal yang dipilih sendiri, dihitung atas seluruh resi.">
             Pengiriman
           </span>
           {PLAN.map((plan) => {
@@ -323,9 +315,9 @@ export default function OrdersPage() {
 
           <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
             <div className="min-w-0">
-              <DateRangeFilter label="Tanggal unggah berkas" />
+              <DateRangeFilter label="Tanggal pesanan masuk" />
               {data && !data.explicitDate && (get("ready") || get("deadline")) ? (
-                <p className="mt-1 text-[11px] text-stone-500">Penanda pengiriman aktif: mencari di semua tanggal unggah.</p>
+                <p className="mt-1 text-[11px] text-stone-500">Penanda pengiriman aktif: mencari di semua tanggal.</p>
               ) : null}
             </div>
             <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
@@ -455,7 +447,7 @@ function OrderListItem({
             </span>
           ) : null}
           <span title="Waktu resi diimport">
-            Diunggah <span className="text-stone-700">{dmyHm(order.created_at)}</span>
+            Masuk <span className="text-stone-700">{dmyHm(order.created_at)}</span>
           </span>
         </span>
       </div>
@@ -535,17 +527,8 @@ function OrderListItem({
             <div className="mt-1.5 flex flex-wrap items-center gap-1">
               {order.order_kind ? <Badge>{order.order_kind}</Badge> : null}
               {order.is_priority ? (
-                <Badge tone="purple" title={order.ship_by_source === "tiktok" ? "Dikunci menurut TikTok: harus dikirim hari ini." : `Pengiriman ${order.shipping_method ?? ""}: kirim hari yang sama.`}>
+                <Badge tone="purple" title={`Pengiriman ${order.shipping_method ?? ""}: kirim hari yang sama.`}>
                   Prioritas
-                </Badge>
-              ) : null}
-              {order.differs_from_tiktok ? (
-                <Badge tone="danger" title={`Hitungan sistem: ${order.computed_ship_by ? dmyHm(order.computed_ship_by) : "belum ada"}. TikTok meminta lebih cepat. Betulkan lama PO barangnya.`}>
-                  Beda dgn TikTok
-                </Badge>
-              ) : !order.ship_by ? (
-                <Badge tone="warning" title="Barangnya belum punya lama PO yang berlaku pada waktu bayar pesanan ini. Isi di menu Lama PO.">
-                  Lama PO belum diisi
                 </Badge>
               ) : null}
             </div>
@@ -572,15 +555,6 @@ function OrderListItem({
               <Button asChild variant="ghost" size="icon-sm">
                 <Link href={linkHref(`/admin/outbounds/${order.outbound.id}`)} aria-label={`Dokumen ${order.outbound.code}`}>
                   <Icons.eye />
-                </Link>
-              </Button>
-            </Tooltip>
-          ) : null}
-          {order.import ? (
-            <Tooltip content="Batch import asal resi ini">
-              <Button asChild variant="ghost" size="icon-sm">
-                <Link href={`/imports/detail?id=${order.import.id}`} aria-label={`Batch import asal resi ${order.tracking_number}`}>
-                  <Icons.import />
                 </Link>
               </Button>
             </Tooltip>

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Http\Middleware\NextFrontendResponses;
 use App\Models\Outbound;
 use App\Services\OutboundScanService;
 use Illuminate\Http\JsonResponse;
@@ -52,10 +51,8 @@ class OutboundScanController extends Controller implements HasMiddleware
 
         $outbound->load('items.product', 'bundles.bundle');
 
-        if (NextFrontendResponses::wantsNext(request())) {
-            // Nomor pesanan dan nama toko di kepala halaman scan.
-            $outbound->load('shipmentOrder');
-        }
+        // Nomor pesanan dan nama toko di kepala halaman scan.
+        $outbound->load('shipmentOrder');
 
         return view('admin.outbounds.scan', [
             'outbound' => $outbound,

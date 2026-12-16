@@ -14,7 +14,7 @@ import { useConfirm } from "@/components/ui/confirm";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { EmptyState, ErrorState } from "@/components/ui/feedback";
 import { Field } from "@/components/ui/field";
-import { Input, Select } from "@/components/ui/input";
+import { Input, Select, DateInput } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
 import { useAdminAction } from "@/hooks/use-admin-action";
@@ -249,7 +249,7 @@ function NewHolidayForm() {
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-3 sm:flex-row sm:items-start">
       <Field error={form.error("date")} className="sm:w-48">
-        <Input type="date" aria-label="Tanggal libur" value={form.values.date} onChange={(e) => form.set("date", e.target.value)} />
+        <DateInput aria-label="Tanggal libur" value={form.values.date} onChange={(e) => form.set("date", e.target.value)} />
       </Field>
       <Field error={form.error("name")} className="flex-1">
         <Input aria-label="Nama hari libur" value={form.values.name} onChange={(e) => form.set("name", e.target.value)} placeholder="Nama hari libur, misalnya Idul Fitri" maxLength={120} />

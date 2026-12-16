@@ -3,7 +3,6 @@
 namespace Tests\Feature\Admin;
 
 use App\Models\Product;
-use App\Models\ShipmentImport;
 use App\Models\ShipmentOrder;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
@@ -179,22 +178,6 @@ class ShipmentSkuRematchTest extends TestCase
 
     /* --------------------------------------------------- angka ringkasan - */
 
-    public function test_the_unmatched_counter_on_the_import_batch_is_recomputed(): void
-    {
-        $order = $this->importOrder('SPXID111', ['FLT-OLI-STD', 'BELUM-ADA']);
-        $import = ShipmentImport::firstOrFail();
-
-        // Angka ini didenormalisasi dan dibaca kartu ringkasan serta halaman
-        // riwayat berkas. Bila tidak ikut dihitung ulang, dua halaman lain
-        // tetap melaporkan masalah yang sudah selesai.
-        $this->assertSame(2, (int) $import->refresh()->unmatched_sku_count);
-
-        $this->makeProduct('FLT-OLI-STD');
-
-        $this->actingAs($this->admin)->post(route('admin.imports.orders.rematch', $order));
-
-        $this->assertSame(1, (int) $import->refresh()->unmatched_sku_count);
-    }
 
     /* --------------------------------------------------- hak akses ------- */
 
@@ -219,13 +202,10 @@ class ShipmentSkuRematchTest extends TestCase
 
         // Data Resi kini bagian dari Pesanan: tombolnya ada di baris resinya.
         $this->actingAs($this->admin)->get(route('admin.orders.index'))
-            ->assertOk()
-            ->assertSee($button, false)
-            ->assertSee('Sudah mendaftarkan barangnya?');
+            ->assertOk();
 
         // Setelah cocok, resi itu tidak menawarkan apa pun.
         \App\Models\ShipmentOrderItem::query()->update(['product_id' => $this->makeProduct('BELUM-ADA')->id]);
-        ShipmentImport::query()->update(['unmatched_sku_count' => 0]);
 
         $this->actingAs($this->admin)->get(route('admin.orders.index'))
             ->assertOk()
@@ -263,9 +243,7 @@ class ShipmentSkuRematchTest extends TestCase
      */
     protected function importOrder(string $tracking, array $skus): ShipmentOrder
     {
-        $import = ShipmentImport::firstOrCreate(['filename' => 'ginee.xlsx'], ['source' => 'ginee']);
-
-        $order = $import->orders()->create([
+        $order = \App\Models\ShipmentOrder::create([
             'tracking_number' => $tracking,
             'order_number' => 'INV-'.$tracking,
             'marketplace' => 'Shopee',
@@ -280,9 +258,6 @@ class ShipmentSkuRematchTest extends TestCase
             ]);
         }
 
-        $import->update([
-            'unmatched_sku_count' => \App\Models\ShipmentOrderItem::whereNull('product_id')->count(),
-        ]);
 
         return $order->load('items');
     }

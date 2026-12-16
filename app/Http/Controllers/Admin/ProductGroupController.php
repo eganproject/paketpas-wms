@@ -64,13 +64,11 @@ class ProductGroupController extends Controller implements HasMiddleware
         $productGroup->load('variants');
         $productGroup->variants->each->setRelation('group', $productGroup);
 
-        if (\App\Http\Middleware\NextFrontendResponses::wantsNext(request())) {
-            // Untuk JSON: induk di dalam tiap varian tanpa daftar variannya
-            // lagi, supaya tidak berulang tanpa akhir saat diserialisasi.
-            // Gambar varian tetap bisa jatuh ke gambar induknya.
-            $bare = (clone $productGroup)->setRelations([]);
-            $productGroup->variants->each->setRelation('group', $bare);
-        }
+        // Untuk JSON: induk di dalam tiap varian tanpa daftar variannya
+        // lagi, supaya tidak berulang tanpa akhir saat diserialisasi.
+        // Gambar varian tetap bisa jatuh ke gambar induknya.
+        $bare = (clone $productGroup)->setRelations([]);
+        $productGroup->variants->each->setRelation('group', $bare);
 
         return view('admin.products.groups.show', [
             'group' => $productGroup,

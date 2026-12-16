@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Http\Middleware\NextFrontendResponses;
 use App\Models\Inbound;
 use App\Models\Outbound;
 use App\Models\Product;
@@ -75,7 +74,7 @@ class DashboardController extends Controller implements HasMiddleware
 
         return view('admin.dashboard', [
             // Hanya tampilan baru: grafik 14 hari terakhir.
-            ...(NextFrontendResponses::wantsNext($request) ? ['trend' => $this->dailyTrend()] : []),
+            ...(['trend' => $this->dailyTrend()]),
             'stats' => $stats,
             'range' => $range,
             'periodLabel' => $this->periodLabel($range),

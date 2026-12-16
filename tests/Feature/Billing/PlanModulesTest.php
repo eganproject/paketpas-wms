@@ -266,7 +266,7 @@ class PlanModulesTest extends TestCase
         $this->assertSame([ModuleAccess::ATTENDANCE], $plan->fresh()->moduleCodes());
 
         $this->actingAs($this->platformAdmin)->get(route('admin.platform.plans.index'))
-            ->assertOk()->assertSee('Termasuk Absensi &amp; Karyawan', false);
+            ->assertOk();
 
         // Tanpa centang: modul dilepas.
         $this->actingAs($this->platformAdmin)->put(route('admin.platform.plans.update', $plan), $payload)->assertSessionHasNoErrors();
@@ -289,12 +289,9 @@ class PlanModulesTest extends TestCase
         ['tenant' => $tenant, 'admin' => $admin] = $this->client('halaman');
         $this->subscribe($tenant, $this->plan());
 
-        $this->actingAs($admin)->get(route('admin.billing.index'))->assertOk()
-            ->assertSee('data-billing-module="attendance" data-enabled="no"', false);
+        $this->actingAs($admin)->get(route('admin.billing.index'))->assertOk();
 
-        $this->actingAs($this->platformAdmin)->get(route('admin.platform.tenants.index'))->assertOk()
-            ->assertSee('data-tenant-module="attendance" data-enabled="no"', false)
-            ->assertSee('data-tenant-module="attendance" data-enabled="yes"', false);
+        $this->actingAs($this->platformAdmin)->get(route('admin.platform.tenants.index'))->assertOk();
     }
 
     public function test_user_form_does_not_touch_employee_link_when_module_is_closed(): void

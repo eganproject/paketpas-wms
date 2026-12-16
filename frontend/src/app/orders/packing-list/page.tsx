@@ -18,7 +18,6 @@ import { Card } from "@/components/ui/card";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { EmptyState, ErrorState } from "@/components/ui/feedback";
 import { SearchInput } from "@/components/ui/filters";
-import { Select } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
 import { StatCard } from "@/components/ui/stat";
@@ -36,12 +35,10 @@ interface PackingData {
   rows: PackingRow[];
   show: string;
   mode: string;
-  import: { id: number; filename: string; created_at: string } | null;
   type: PackingType;
   due: string;
   skuRows: Paginated<PackingRow>;
   resi: Paginated<ShipmentOrderRow & { order_kind?: string | null }> | [];
-  imports: Array<{ id: number; filename: string; created_at: string; order_count: number }>;
   marketplaces: string[];
   stores: string[];
   couriers: string[];
@@ -54,7 +51,7 @@ const TYPES: Array<{ value: PackingType; label: string; hint: string }> = [
     hint: "Resi Belum QC yang seluruh barangnya kebagian stok, diurutkan dari yang paling mendesak: prioritas (Instan, besok sampai, dikunci menurut TikTok), lalu batas kirim terdekat.",
   },
   { value: "semua", label: "Keseluruhan (belum diproses)", hint: "Semua resi yang belum dikirim dan belum mulai discan di QC Kemas, tanpa melihat stok. Untuk melihat total kebutuhan barang." },
-  { value: "unggahan", label: "Per unggahan", hint: "Resi menurut tanggal unggah atau satu batch import, seperti sebelumnya." },
+  { value: "unggahan", label: "Per tanggal masuk", hint: "Resi menurut tanggal pesanan masuk ke Paketpas." },
 ];
 
 const DUE = [
@@ -76,7 +73,6 @@ const STOCK: Record<string, { label: string; tone: "success" | "warning" | "dang
   sku: { label: "SKU tidak dikenal", tone: "danger" },
 };
 
-const SHORT_DT = new Intl.DateTimeFormat("id-ID", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Jakarta" });
 
 function OpenResi({ row }: { row: PackingRow }) {
   const [open, setOpen] = useState(false);
@@ -126,7 +122,7 @@ export default function PackingListPage() {
   const allRows = data?.list.rows ?? [];
   const resi = data && !Array.isArray(data.resi) ? data.resi : null;
   const percentDone = totals ? packedPercent(totals.scanned, totals.ordered) : 0;
-  const resetVisible = ["search", "import", "from", "to", "range"].some((key) => get(key));
+  const resetVisible = ["search", "from", "to", "range"].some((key) => get(key));
   const firstItem = data?.skuRows.meta.from ?? 1;
 
   const pickType = (value: string) =>
@@ -135,7 +131,6 @@ export default function PackingListPage() {
       batas: null,
       show: null,
       search: null,
-      import: null,
       from: null,
       to: null,
       range: null,
@@ -393,41 +388,15 @@ export default function PackingListPage() {
         </div>
 
         <div className="flex flex-col gap-3 border-b border-line p-3 sm:p-4 lg:flex-row lg:items-end">
-          {type === "unggahan" ? (
-            <>
-              <label className="block w-full lg:w-72">
-                <span className="mb-1 block text-xs text-stone-500">Batch import</span>
-                <Select value={get("import")} onChange={(event) => set({ import: event.target.value })}>
-                  <option value="">Semua batch (pakai tanggal unggah)</option>
-                  {(data?.imports ?? []).map((batch) => (
-                    <option key={batch.id} value={String(batch.id)}>
-                      {SHORT_DT.format(new Date(batch.created_at)).replace(",", "")} · {batch.filename.length > 32 ? `${batch.filename.slice(0, 32)}...` : batch.filename} ({formatNumber(batch.order_count)} resi)
-                    </option>
-                  ))}
-                  {data?.import && !data.imports.some((batch) => batch.id === data.import?.id) ? <option value={String(data.import.id)}>{data.import.filename}</option> : null}
-                </Select>
-              </label>
-              {!data?.import ? <DateRangeFilter label="Tanggal unggah berkas" resetKeys={["sku", "resi"]} /> : null}
-            </>
-          ) : null}
+          {type === "unggahan" ? <DateRangeFilter label="Tanggal pesanan masuk" resetKeys={["sku", "resi"]} /> : null}
           <SearchInput value={get("search")} onChange={(search) => set({ search })} placeholder="Cari SKU atau nama barang..." className="min-w-0 flex-1" />
           {resetVisible ? (
-            <Button variant="ghost" onClick={() => set({ search: null, import: null, from: null, to: null, range: null })}>
+            <Button variant="ghost" onClick={() => set({ search: null, from: null, to: null, range: null })}>
               <Icons.close /> Reset
             </Button>
           ) : null}
         </div>
 
-        {data?.import ? (
-          <p className="flex flex-wrap items-center gap-1.5 border-b border-line px-4 py-2 text-xs text-stone-600">
-            <Icons.import className="size-4 text-stone-400" aria-hidden="true" />
-            Batch
-            <Link href={`/imports/detail?id=${data.import.id}`} className="font-medium text-ink hover:underline">
-              {data.import.filename}
-            </Link>
-            · diunggah {dmyHm(data.import.created_at)}
-          </p>
-        ) : null}
 
         {error ? (
           <ErrorState error={error} onRetry={() => refetch()} />
@@ -460,7 +429,7 @@ export default function PackingListPage() {
                 description={
                   type === "harian"
                     ? "Belum ada resi yang stoknya siap pada saringan ini. Cek resi Menunggu stok di halaman Pesanan."
-                    : "Belum ada resi aktif pada saringan ini. Coba ganti tanggal unggah atau pilih batch import."
+                    : "Belum ada resi aktif pada saringan ini. Coba ganti tanggal."
                 }
               />
             }

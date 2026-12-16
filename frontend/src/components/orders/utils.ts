@@ -93,7 +93,9 @@ export function toneOf(value: string | null | undefined): BadgeTone {
 /** Keterangan sumber batas kirim (title di Blade). */
 export function deadlineSource(order: { is_ship_by_locked?: boolean; ship_by_source: string | null; order_kind?: string }): string {
   if (order.is_ship_by_locked) {
-    return order.ship_by_source === "tiktok" ? "Dikunci menurut TikTok" : order.ship_by_source === "shopee" ? "Batas kirim dari Shopee" : "Diubah manual";
+    if (order.ship_by_source === "shopee") return "Batas kirim dari Shopee";
+    if (order.ship_by_source === "marketplace") return "Batas kirim dari marketplace";
+    return "Diubah manual";
   }
   return `Waktu bayar + ${order.order_kind || "aturan"}`;
 }

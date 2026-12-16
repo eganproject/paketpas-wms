@@ -6,7 +6,6 @@ use App\Models\Inbound;
 use App\Models\Outbound;
 use App\Models\Product;
 use App\Models\ReturnReceipt;
-use App\Models\ShipmentImport;
 use App\Models\ShipmentOrder;
 use App\Models\StockOpname;
 use App\Models\User;
@@ -191,32 +190,13 @@ class ContinuousAuditPass1Test extends TestCase
 
     /* ------------------------------------------------------ import ------- */
 
-    public function test_a_cancellation_from_a_later_import_withdraws_a_pending_shipment(): void
-    {
-        $order = $this->makeOrder('SPXID777');
-        $outbound = $this->makePackage($order, scanned: 2);
-        $outbound->forceFill(['status' => Outbound::STATUS_PENDING, 'submitted_at' => now(), 'submitted_by' => $this->admin->id])->save();
-
-        $csv = "Tracking ID,Seller SKU,Quantity,Order Status\nSPXID777,FLT-OLI-STD,2,Dibatalkan";
-        $path = tempnam(sys_get_temp_dir(), 'tiktok').'.csv';
-        file_put_contents($path, $csv);
-
-        $this->actingAs($this->admin)->post(route('admin.imports.store'), [
-            'file' => new UploadedFile($path, 'tiktok.csv', 'text/csv', null, true),
-        ]);
-
-        $this->assertTrue($order->refresh()->isCancelled());
-        $this->assertTrue($outbound->refresh()->isDraft());
-        $this->assertNull($outbound->submitted_at);
-    }
 
     /* ------------------------------------------------------ pembantu ----- */
 
     protected function makeOrder(string $tracking): ShipmentOrder
     {
-        $import = ShipmentImport::firstOrCreate(['filename' => 'tiktok.xlsx'], ['source' => 'tiktok']);
 
-        $order = $import->orders()->create([
+        $order = \App\Models\ShipmentOrder::create([
             'tracking_number' => $tracking,
             'order_number' => 'INV-'.$tracking,
             'marketplace' => 'TikTok Shop',

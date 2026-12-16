@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ErrorState, PageSkeleton } from "@/components/ui/feedback";
 import { Field } from "@/components/ui/field";
-import { Input, Select, Textarea } from "@/components/ui/input";
+import { Select, Textarea, DateInput } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { useForm } from "@/hooks/use-form";
@@ -55,7 +55,7 @@ function OpnameCreateForm({ data }: { data: CreateData }) {
         <CardBody className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Tanggal opname" required error={form.error("date")}>
-              <Input type="date" value={form.values.date} onChange={(e) => form.set("date", e.target.value)} />
+              <DateInput value={form.values.date} onChange={(e) => form.set("date", e.target.value)} />
             </Field>
             <Field label="Cakupan" error={form.error("scope")}>
               <Select

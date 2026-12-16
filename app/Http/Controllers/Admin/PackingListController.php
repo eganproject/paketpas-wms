@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use Barryvdh\DomPDF\Facade\Pdf;
 use App\Models\Product;
-use App\Models\ShipmentImport;
 use App\Models\ShipmentOrder;
 use App\Services\OrderPlanner;
 use App\Services\TableExport;
@@ -22,7 +21,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Packing list: total barang yang harus dikemas dari resi yang diimport,
+ * Packing list: total barang yang harus dikemas dari pesanan yang masuk,
  * dan sisanya yang belum lolos QC Kemas.
  *
  * Halaman ini hanya membaca. Resi yang sudah dikirim atau dibatalkan tidak
@@ -40,7 +39,7 @@ class PackingListController extends Controller implements HasMiddleware
     public const TYPES = [
         self::DAILY => 'Harian (resi siap)',
         self::ALL => 'Keseluruhan (belum diproses)',
-        self::BY_UPLOAD => 'Per unggahan',
+        self::BY_UPLOAD => 'Per tanggal masuk',
     ];
 
     /** Batas kirim pada packing list harian. */
@@ -94,7 +93,6 @@ class PackingListController extends Controller implements HasMiddleware
         $distinct = fn (string $column) => ShipmentOrder::filterOptions($column);
 
         return view('admin.orders.packing', array_merge($data, [
-            'imports' => ShipmentImport::query()->latest('id')->limit(30)->get(['id', 'filename', 'created_at', 'order_count']),
             'marketplaces' => $distinct('marketplace'),
             'stores' => $distinct('store_name'),
             'couriers' => $distinct('courier'),
@@ -198,7 +196,7 @@ class PackingListController extends Controller implements HasMiddleware
         // harian; daftar keseluruhan bisa berisi puluhan ribu resi.
         $resi = $data['type'] === self::DAILY ? $this->resiQuery($request, $data)->limit(2000)->get() : collect();
 
-        $pdf = Pdf::loadView('admin.orders.packing-pdf', array_merge($data, [
+        $pdf = Pdf::loadView('pdf.packing-list', array_merge($data, [
             'resi' => $resi,
             'filters' => $this->describe($request, $data),
             'images' => $request->boolean('gambar', true) ? $this->thumbnails($data['rows']) : [],
@@ -214,16 +212,11 @@ class PackingListController extends Controller implements HasMiddleware
      */
     protected function build(Request $request): array
     {
-        $import = $request->filled('import')
-            ? ShipmentImport::find($request->integer('import'))
-            : null;
-
         $type = $this->type($request);
-        $import = $type === self::BY_UPLOAD ? $import : null;
         $due = array_key_exists((string) $request->input('batas'), self::DUE) ? (string) $request->input('batas') : '';
 
         $mode = $request->input('per') === PackingList::BY_PRODUCT ? PackingList::BY_PRODUCT : PackingList::BY_SKU;
-        $list = PackingList::for($this->filtered($request, $import, $type, $due), $mode);
+        $list = PackingList::for($this->filtered($request, $type, $due), $mode);
 
         $show = array_key_exists((string) $request->input('show'), self::SHOW) ? (string) $request->input('show') : '';
         $search = trim((string) $request->input('search'));
@@ -239,15 +232,14 @@ class PackingListController extends Controller implements HasMiddleware
             'rows' => $rows,
             'show' => $show,
             'mode' => $mode,
-            'import' => $import,
             'type' => $type,
             'due' => $due,
         ];
     }
 
     /**
-     * Harian bila tidak dipilih; "per unggahan" bila halaman dibuka dengan
-     * batch atau tanggal unggah (tautan lama dari Import Resi dan Pesanan).
+     * Harian bila tidak dipilih; "per tanggal masuk" bila halaman dibuka
+     * dengan rentang tanggal (tautan dari Pesanan).
      */
     protected function type(Request $request): string
     {
@@ -257,7 +249,7 @@ class PackingListController extends Controller implements HasMiddleware
             return $type;
         }
 
-        return $request->hasAny(['import', 'from', 'to', 'range']) ? self::BY_UPLOAD : self::DAILY;
+        return $request->hasAny(['from', 'to', 'range']) ? self::BY_UPLOAD : self::DAILY;
     }
 
     /**
@@ -267,7 +259,7 @@ class PackingListController extends Controller implements HasMiddleware
      */
     protected function resiQuery(Request $request, array $data): Builder
     {
-        return $this->filtered($request, null, $data['type'], $data['due'])
+        return $this->filtered($request, $data['type'], $data['due'])
             ->with([
                 'items:id,shipment_order_id,sku,quantity,product_id',
                 // Gambar barang untuk kolom Isi; varian tanpa gambar memakai gambar induknya.
@@ -316,10 +308,8 @@ class PackingListController extends Controller implements HasMiddleware
             $parts[] = self::DUE[$data['due']].', urut batas kirim (prioritas lebih dulu)';
         } elseif ($data['type'] === self::ALL) {
             $parts[] = 'Semua resi yang belum mulai discan di QC Kemas, tanpa melihat stok';
-        } elseif ($data['import']) {
-            $parts[] = 'Batch: '.$data['import']->filename.' ('.$data['import']->created_at->format('d/m/Y H:i').')';
         } else {
-            $parts[] = 'Tanggal unggah: '.DateRange::fromRequest($request)->label();
+            $parts[] = 'Tanggal masuk: '.DateRange::fromRequest($request)->label();
         }
 
         foreach (['marketplace' => 'Marketplace', 'store' => 'Toko', 'courier' => 'Kurir'] as $key => $label) {
@@ -418,18 +408,16 @@ class PackingListController extends Controller implements HasMiddleware
     }
 
     /**
-     * Resi yang dihitung. Bila satu batch import dipilih, tanggal unggah
-     * diabaikan: batch itu sendiri sudah menjadi batasnya.
+     * Resi yang dihitung.
      */
-    protected function filtered(Request $request, ?ShipmentImport $import, string $type = self::BY_UPLOAD, string $due = ''): Builder
+    protected function filtered(Request $request, string $type = self::BY_UPLOAD, string $due = ''): Builder
     {
         return ShipmentOrder::query()
             ->when($type === self::DAILY, fn (Builder $query) => $query
                 ->stockStatus(OrderPlanner::READY)
                 ->when($due !== '', fn (Builder $query) => $query->deadline($due)))
             ->when($type === self::ALL, fn (Builder $query) => $query->notStarted())
-            ->when($type === self::BY_UPLOAD && $import, fn (Builder $query) => $query->where('shipment_import_id', $import->id))
-            ->when($type === self::BY_UPLOAD && ! $import, fn (Builder $query) => $query->dateBetween(DateRange::fromRequest($request)))
+            ->when($type === self::BY_UPLOAD, fn (Builder $query) => $query->dateBetween(DateRange::fromRequest($request)))
             ->when($request->filled('marketplace'), fn (Builder $query) => $query->where('marketplace', $request->string('marketplace')))
             ->when($request->filled('store'), fn (Builder $query) => $query->where('store_name', $request->string('store')))
             ->when($request->filled('courier'), fn (Builder $query) => $query->where('courier', $request->string('courier')));

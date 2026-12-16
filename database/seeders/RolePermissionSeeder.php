@@ -96,11 +96,10 @@ class RolePermissionSeeder extends Seeder
             'returns.post' => 'Mengajukan & membatalkan retur',
             'returns.approve' => 'Menyetujui penerimaan retur',
         ],
-        'Import Resi' => [
-            'imports.view' => 'Melihat data resi hasil import',
-            'imports.create' => 'Mengimport berkas resi dari TikTok Shop',
-            'imports.cancel' => 'Menandai resi dibatalkan pembeli',
-            'imports.delete' => 'Menghapus data import',
+        'Pesanan Marketplace' => [
+            'imports.view' => 'Melihat pesanan marketplace, packing list, dan laporan resi',
+            'imports.create' => 'Mengurus pesanan: atur kirim, batas kirim, cocokkan SKU',
+            'imports.cancel' => 'Menandai pesanan dibatalkan pembeli',
         ],
         'Pengguna' => [
             'users.view' => 'Melihat daftar pengguna',

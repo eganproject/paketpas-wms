@@ -57,7 +57,7 @@ export function OrderDetail({ order, twins = [], filters }: { order: ShipmentOrd
           { label: "Hitungan sistem", value: order.computed_ship_by ? dmyHm(order.computed_ship_by) : "belum ada" },
           { label: "Dipesan", value: dmy(order.order_date) },
           { label: "Dibayar", value: dmyHm(order.paid_at), hidden: !order.paid_at },
-          { label: "Diunggah", value: dmyHm(order.created_at) },
+          { label: "Masuk ke Paketpas", value: dmyHm(order.created_at) },
           { label: "Status marketplace", value: order.order_status, hidden: !order.order_status },
           { label: "Pembatalan", value: order.cancellation_detail, hidden: !order.cancellation_detail },
           { label: "Stok", value: order.ready_label, hidden: !order.ready_label },
@@ -97,13 +97,6 @@ export function OrderDetail({ order, twins = [], filters }: { order: ShipmentOrd
           <Button asChild variant="secondary" size="sm">
             <Link href={linkHref(`/admin/outbounds/${order.outbound.id}`)}>
               <Icons.eye /> Dokumen {order.outbound.code}
-            </Link>
-          </Button>
-        ) : null}
-        {order.import ? (
-          <Button asChild variant="secondary" size="sm">
-            <Link href={`/imports/detail?id=${order.import.id}`}>
-              <Icons.import /> Batch import
             </Link>
           </Button>
         ) : null}

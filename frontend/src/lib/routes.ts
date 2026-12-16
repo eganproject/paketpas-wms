@@ -7,7 +7,6 @@
  *   /admin/products              → /app/products
  *   /admin/products/5            → /app/products/detail?id=5
  *   /admin/products/5/edit       → /app/products/detail/edit?id=5
- *   /admin/orders/po-deadlines/2026-12-01 → /app/orders/po-deadlines/detail?id=2026-12-01
  *
  * Fungsi di sini dipakai untuk tautan, redirect dari Laravel, dan menu.
  */
@@ -101,7 +100,3 @@ export function linkHref(adminPathOrApp: string): string {
   return app.startsWith(`${APP_BASE}/`) || app.startsWith(`${APP_BASE}?`) ? app.slice(APP_BASE.length) || "/" : app;
 }
 
-/** Alamat Blade untuk halaman yang sedang dibuka (tombol "Buka tampilan lama"). */
-export function bladeUrl(appPathWithBase: string, search: string): string {
-  return appToAdmin(`${appPathWithBase}${search ? `?${search.replace(/^\?/, "")}` : ""}`);
-}

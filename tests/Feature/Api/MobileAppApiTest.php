@@ -7,7 +7,6 @@ use App\Models\MobileToken;
 use App\Models\Outbound;
 use App\Models\Product;
 use App\Models\Role;
-use App\Models\ShipmentImport;
 use App\Models\ShipmentOrder;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
@@ -325,9 +324,8 @@ class MobileAppApiTest extends TestCase
 
     protected function importOrder(string $tracking, int $quantity): ShipmentOrder
     {
-        $import = ShipmentImport::first() ?? ShipmentImport::create(['filename' => 'tiktok.xlsx', 'source' => 'tiktok']);
 
-        $order = $import->orders()->create([
+        $order = \App\Models\ShipmentOrder::create([
             'tracking_number' => $tracking,
             'order_number' => 'INV-'.$tracking,
             'marketplace' => 'TikTok Shop',

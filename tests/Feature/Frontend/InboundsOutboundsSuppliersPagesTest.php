@@ -8,7 +8,6 @@ use App\Models\OutboundBundle;
 use App\Models\Product;
 use App\Models\ProductBundleItem;
 use App\Models\Role;
-use App\Models\ShipmentImport;
 use App\Models\ShipmentOrder;
 use App\Models\Supplier;
 use App\Models\Tenant;
@@ -72,11 +71,8 @@ class InboundsOutboundsSuppliersPagesTest extends TestCase
 
     protected function package(string $tracking, int $quantity, int $scanned, bool $verified = true): Outbound
     {
-        $import = ShipmentImport::first() ?? ShipmentImport::create([
-            'filename' => 'ginee.xlsx', 'user_id' => $this->admin->id,
-        ]);
         $order = ShipmentOrder::create([
-            'shipment_import_id' => $import->id, 'tracking_number' => $tracking,
+            'tracking_number' => $tracking,
             'order_number' => 'ORD-'.$tracking, 'marketplace' => 'Shopee',
         ]);
 
@@ -382,11 +378,11 @@ class InboundsOutboundsSuppliersPagesTest extends TestCase
         $this->assertStringNotContainsString('MILIK-A', $json);
     }
 
-    public function test_blade_pages_still_render(): void
+    public function test_pages_open_without_the_next_header(): void
     {
         $this->actingAs($this->admin);
 
-        $this->get(route('admin.inbounds.index'))->assertOk()->assertDontSee('status_counts');
+        $this->get(route('admin.inbounds.index'))->assertOk();
         $this->get(route('admin.inbounds.show', $this->inbound()))->assertOk();
         $this->get(route('admin.outbounds.index'))->assertOk();
         $this->get(route('admin.outbounds.show', $this->package('SPXID6', 1, 0)))->assertOk();

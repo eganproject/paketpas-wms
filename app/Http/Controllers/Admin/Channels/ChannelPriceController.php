@@ -8,7 +8,6 @@ use App\Channels\Pricing\ChannelPriceCalculator;
 use App\Channels\Pricing\PriceBook;
 use App\Channels\Pricing\PriceQuote;
 use App\Http\Controllers\Controller;
-use App\Http\Middleware\NextFrontendResponses;
 use App\Jobs\Channels\PushChannelPrices;
 use App\Models\ChannelAccount;
 use App\Models\ChannelListing;
@@ -126,11 +125,9 @@ class ChannelPriceController extends Controller implements HasMiddleware
 
         return view('admin.channels.prices', array_merge($data, [
             'products' => $products,
-            // Tampilan Next.js: PriceQuote membawa HPP dan batas bawah, jadi
-            // dikirim versi yang sudah disaring (sama dengan kolom Blade).
-            'quotes' => NextFrontendResponses::wantsNext($request)
-                ? $this->quotesForNext($quotes, $listingsByProduct, $data['canViewCost'])
-                : $quotes,
+            // PriceQuote membawa HPP dan batas bawah, jadi dikirim versi yang
+            // sudah disaring menurut prices.view_cost.
+            'quotes' => $this->visibleQuotes($quotes, $listingsByProduct, $data['canViewCost']),
             'overrides' => ChannelPriceOverride::query()
                 ->where('channel_account_id', $account->id)
                 ->whereIn('product_id', $products->getCollection()->modelKeys())
@@ -251,52 +248,6 @@ class ChannelPriceController extends Controller implements HasMiddleware
         return back()->with('success', $account->price_push_enabled
             ? "Kirim harga ke {$account->name} dinyalakan."
             : "Kirim harga ke {$account->name} dimatikan.");
-    }
-
-    /**
-     * Untuk tampilan Next.js view Blade tetap dirender (jembatan JSON membaca
-     * datanya sesudahnya), jadi Blade tetap mendapat PriceQuote lewat
-     * ArrayAccess, sedangkan JSON hanya berisi versi yang sudah disaring.
-     *
-     * @param  array<int, PriceQuote>  $quotes
-     */
-    private function quotesForNext(array $quotes, \Illuminate\Support\Collection $listingsByProduct, bool $canViewCost): \ArrayAccess&\JsonSerializable
-    {
-        $visible = $this->visibleQuotes($quotes, $listingsByProduct, $canViewCost);
-
-        return new class($quotes, $visible) implements \ArrayAccess, \JsonSerializable
-        {
-            /**
-             * @param  array<int, PriceQuote>  $quotes
-             * @param  array<int, array<string, mixed>>  $visible
-             */
-            public function __construct(private readonly array $quotes, private readonly array $visible) {}
-
-            public function offsetExists(mixed $offset): bool
-            {
-                return isset($this->quotes[$offset]);
-            }
-
-            public function offsetGet(mixed $offset): mixed
-            {
-                return $this->quotes[$offset];
-            }
-
-            public function offsetSet(mixed $offset, mixed $value): void
-            {
-                throw new \LogicException('Harga hanya untuk dibaca.');
-            }
-
-            public function offsetUnset(mixed $offset): void
-            {
-                throw new \LogicException('Harga hanya untuk dibaca.');
-            }
-
-            public function jsonSerialize(): array
-            {
-                return $this->visible;
-            }
-        };
     }
 
     /**

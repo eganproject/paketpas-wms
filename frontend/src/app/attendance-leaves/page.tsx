@@ -12,7 +12,7 @@ import { useConfirm } from "@/components/ui/confirm";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { EmptyState, ErrorState } from "@/components/ui/feedback";
 import { FilterChips, SearchInput, Toolbar } from "@/components/ui/filters";
-import { Input } from "@/components/ui/input";
+import { MonthInput } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
 import { Sheet } from "@/components/ui/sheet";
@@ -164,7 +164,7 @@ export default function LeavesPage() {
           />
           <Toolbar>
             <SearchInput value={get("search")} onChange={(search) => update({ search })} placeholder="Cari nama karyawan..." className="min-w-0 flex-1" />
-            <Input type="month" aria-label="Bulan" value={month} onChange={(e) => update({ month: e.target.value || null })} className="sm:w-44" />
+            <MonthInput aria-label="Bulan" value={month} onChange={(e) => update({ month: e.target.value || null })} className="sm:w-44" />
             {filtered ? (
               <Button variant="ghost" onClick={() => update({ search: null, type: null, month: null })}>
                 <Icons.refresh /> Reset

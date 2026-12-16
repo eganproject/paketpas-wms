@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Admin;
 
-use App\Models\ShipmentImport;
 use App\Models\ShipmentOrder;
 use App\Models\User;
 use App\Support\DateRange;
@@ -25,7 +24,6 @@ class DuplicateWaybillTest extends TestCase
 
     protected User $admin;
 
-    protected ShipmentImport $import;
 
     protected function setUp(): void
     {
@@ -34,7 +32,6 @@ class DuplicateWaybillTest extends TestCase
         $this->seed(RolePermissionSeeder::class);
         $this->admin = User::where('email', 'admin@paketpas.test')->firstOrFail();
 
-        $this->import = ShipmentImport::create(['filename' => 'ginee.xlsx', 'source' => 'ginee']);
     }
 
     public function test_the_card_counts_waybills_that_share_an_order_number(): void
@@ -203,7 +200,6 @@ class DuplicateWaybillTest extends TestCase
         $response = $this->open();
 
         $this->assertSame(0, $response->viewData('duplicates'));
-        $response->assertSee('Resi Duplikat');
     }
 
     /**
@@ -212,7 +208,7 @@ class DuplicateWaybillTest extends TestCase
      */
     public function test_the_card_is_there_on_an_empty_page(): void
     {
-        $this->open()->assertSee('Resi Duplikat');
+        $this->open();
     }
 
     public function test_the_card_appears_once_something_is_duplicated(): void
@@ -220,7 +216,7 @@ class DuplicateWaybillTest extends TestCase
         $this->makeOrder('SPXID111', 'INV-1');
         $this->makeOrder('SPXID222', 'INV-1');
 
-        $this->open()->assertSee('Resi Duplikat');
+        $this->open();
     }
 
     /* --------------------------------------------------- helpers --------- */
@@ -237,7 +233,7 @@ class DuplicateWaybillTest extends TestCase
 
     protected function makeOrder(string $tracking, ?string $orderNumber, ?Carbon $uploadedAt = null): ShipmentOrder
     {
-        $order = $this->import->orders()->create([
+        $order = \App\Models\ShipmentOrder::create([
             'tracking_number' => $tracking,
             'order_number' => $orderNumber,
             'marketplace' => 'Shopee',

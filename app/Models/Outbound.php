@@ -231,6 +231,8 @@ class Outbound extends Model
             'is_posted' => $this->isPosted(),
             'is_marketplace' => $this->isMarketplace(),
             'is_resi_verified' => $this->isResiVerified(),
+            'uses_packing_flow' => $this->usesPackingFlow(),
+            'packing_code' => $this->packingCode(),
             'was_reversed' => $this->wasReversed(),
             'document_label' => $this->documentLabel(),
             'marketplace' => $this->isMarketplace() && $order ? $order->marketplace : null,

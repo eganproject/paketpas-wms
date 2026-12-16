@@ -171,7 +171,7 @@ class ProductLabelController extends Controller implements HasMiddleware
         }
         @set_time_limit(180);
 
-        $pdf = Pdf::loadView('admin.products.labels-pdf', [
+        $pdf = Pdf::loadView('pdf.product-labels', [
             'pages' => $pages,
             'layout' => $layout,
             'showName' => $showName,

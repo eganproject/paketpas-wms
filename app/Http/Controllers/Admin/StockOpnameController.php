@@ -179,16 +179,14 @@ class StockOpnameController extends Controller implements HasMiddleware
             ->paginate(Listing::perPage($request, self::PER_PAGE))
             ->withQueryString();
 
-        if (\App\Http\Middleware\NextFrontendResponses::wantsNext($request)) {
-            return view('admin.opnames.show', compact('opname', 'items', 'maySeeVariance') + $this->nextShowData($opname, $items, $maySeeVariance));
-        }
+        return view('admin.opnames.show', compact('opname', 'items', 'maySeeVariance') + $this->nextShowData($opname, $items, $maySeeVariance));
 
         return view('admin.opnames.show', compact('opname', 'items', 'maySeeVariance'));
     }
 
     /**
-     * Data tambahan khusus tampilan Next.js. Halaman Blade menghitung angka
-     * ini di view; JSON harus menyaringnya sendiri supaya saldo tercatat dan
+     * Data tambahan tampilan Next.js. JSON harus menyaring angkanya sendiri
+     * supaya saldo tercatat dan
      * selisih tidak terkirim kepada yang belum boleh melihatnya.
      *
      * @return array<string, mixed>
@@ -199,8 +197,7 @@ class StockOpnameController extends Controller implements HasMiddleware
 
         if (! $maySeeVariance) {
             // Saldo barang sendiri pun adalah saldo tercatat: yang dikirim
-            // hanya identitas barangnya. Objek biasa, bukan array, karena
-            // view Blade tetap dirender lebih dulu dan membaca $item->product->sku.
+            // hanya identitas barangnya.
             $items->getCollection()->each(function (StockOpnameItem $item) {
                 $item->makeHidden(['system_quantity', 'applied_difference']);
 

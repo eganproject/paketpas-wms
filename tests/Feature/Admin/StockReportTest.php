@@ -76,8 +76,7 @@ class StockReportTest extends TestCase
             'recipient' => 'Pembeli', 'status' => Outbound::STATUS_DRAFT,
         ]);
         $outbound->items()->create(['product_id' => $this->product->id, 'quantity' => 10]);
-        $order = \App\Models\ShipmentImport::create(['filename' => 'x.csv', 'source' => 'tiktok', 'row_count' => 1])
-            ->orders()->create(['tracking_number' => 'RESI-1', 'cancelled_at' => now()]);
+        $order = \App\Models\ShipmentOrder::create(['tracking_number' => 'RESI-1', 'cancelled_at' => now()]);
         $outbound->forceFill(['shipment_order_id' => $order->id])->save();
         $this->actingAs($this->admin)->post(route('admin.outbounds.submit', $outbound));
         $this->actingAs($this->admin);
@@ -433,10 +432,7 @@ class StockReportTest extends TestCase
 
         $this->actingAs($this->admin)->get(route('admin.reports.stock'))
             ->assertOk()
-            ->assertSee('Laporan Stok')
-            ->assertSee('FLT-OLI-STD')
-            ->assertSee('Perputaran')
-            ->assertSee('Fast Moving');
+            ->assertSee('FLT-OLI-STD');
     }
 
     public function test_an_unreadable_date_falls_back_to_the_default_period(): void

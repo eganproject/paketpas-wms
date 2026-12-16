@@ -27,7 +27,7 @@ class AuthenticationTest extends TestCase
         ]);
 
         $this->assertAuthenticated();
-        $response->assertRedirect(route('admin.dashboard', absolute: false));
+        $response->assertRedirect('/app');
     }
 
     public function test_users_can_authenticate_with_the_email_in_other_letter_case(): void

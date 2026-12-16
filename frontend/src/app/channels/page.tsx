@@ -28,6 +28,40 @@ interface ChannelsIndex {
   accounts: ChannelAccountRow[];
   lastRuns: Record<string, SyncRunRow[]> | [];
   syncEnabled: boolean;
+  connectError?: string | null;
+  missingCredentials?: Record<string, string[]>;
+}
+
+const CHANNEL_TITLES: Record<string, string> = { shopee: "Shopee", tiktok_shop: "TikTok Shop" };
+
+/** Tombol hubungkan toko belum bisa dipakai karena kunci aplikasi marketplace belum diisi. */
+function MissingCredentials({ missing, platformAdmin }: { missing: Record<string, string[]>; platformAdmin: boolean }) {
+  const entries = Object.entries(missing).filter(([, keys]) => keys.length > 0);
+  if (entries.length === 0) return null;
+
+  return (
+    <>
+      {entries.map(([channel, keys]) => {
+        const title = CHANNEL_TITLES[channel] ?? channel;
+        return (
+          <Alert key={channel} tone="warning" title={`Hubungkan toko ${title} belum bisa dipakai.`}>
+            <span data-missing-credentials={channel}>
+              {platformAdmin ? (
+                <>
+                  Kunci aplikasi yang belum diisi: {keys.join(", ")}.{" "}
+                  <Link href="/platform/marketplace-credentials" className="font-medium underline">
+                    Isi di Kunci Marketplace
+                  </Link>
+                </>
+              ) : (
+                <>Admin Paketpas belum mengisi kunci aplikasi {title}. Hubungi admin Paketpas.</>
+              )}
+            </span>
+          </Alert>
+        );
+      })}
+    </>
+  );
 }
 
 const RUN_NAMES: Array<[string, string]> = [
@@ -164,6 +198,14 @@ export default function ChannelsPage() {
           </Can>
         }
       />
+
+      {data.connectError ? (
+        <Alert tone="danger" title="Toko belum terhubung">
+          <span data-connect-error>{data.connectError}</span>
+        </Alert>
+      ) : null}
+
+      {data.missingCredentials ? <MissingCredentials missing={data.missingCredentials} platformAdmin={Boolean(session?.user.is_platform_admin)} /> : null}
 
       {!data.syncEnabled ? (
         <Alert tone="warning" title="Sinkron otomatis belum dinyalakan di server">

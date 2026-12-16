@@ -171,27 +171,6 @@ class AdminPanelTest extends TestCase
             ->assertSessionHas('error');
     }
 
-    public function test_the_role_page_greys_out_what_the_editor_can_not_grant(): void
-    {
-        $editorRole = Role::create(['name' => 'Supervisor', 'slug' => 'supervisor']);
-        $editorRole->permissions()->sync(Permission::whereIn('slug', ['dashboard.view', 'roles.view', 'roles.update'])->pluck('id'));
-        $editor = User::factory()->create(['role_id' => $editorRole->id]);
-        $staff = Role::where('slug', 'staff-gudang')->firstOrFail();
-
-        $foreign = Permission::where('slug', 'users.delete')->firstOrFail();
-        $own = Permission::where('slug', 'roles.view')->firstOrFail();
-        $this->assertFalse($staff->permissions->contains($foreign));
-
-        $html = $this->actingAs($editor)->get(route('admin.roles.edit', $staff))
-            ->assertOk()
-            ->assertSee('Akses yang abu-abu tidak Anda miliki sendiri')
-            ->getContent();
-
-        $tag = fn (Permission $permission) => preg_match('/<input[^>]*value="'.$permission->id.'"[^>]*>/', $html, $m) ? $m[0] : '';
-        $this->assertStringContainsString('disabled', $tag($foreign));
-        $this->assertStringNotContainsString('disabled', $tag($own));
-    }
-
     public function test_user_without_permission_cannot_access_user_management(): void
     {
         $role = Role::where('slug', 'staff-gudang')->firstOrFail();

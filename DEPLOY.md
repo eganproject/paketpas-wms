@@ -414,9 +414,11 @@ Detail di `docs/BILLING.md`, bagian "Modul per paket". Ringkasnya:
 
 Tampilan admin baru (gaya "nomor 5") ada di folder `frontend/`. Ia **tidak
 butuh Node di server**: hasil build berupa berkas statis yang dilayani
-Laravel sendiri. Controller, aturan bisnis, izin, dan data tetap yang
-sama dengan halaman Blade; tampilan baru mengambil data dari alamat
-`/admin/...` yang sama dalam bentuk JSON.
+Laravel sendiri. Ini satu-satunya tampilan admin: halaman Blade admin
+sudah dihapus. Tampilan ini mengambil data dari controller di alamat
+`/admin/...` dalam bentuk JSON; alamat `/admin/...` yang dibuka langsung
+di peramban (bookmark lama, kembali dari otorisasi Shopee/TikTok)
+dialihkan ke halaman yang sama di `/app`.
 
 **Asumsi server** (spesifikasi VPS belum diketahui, jadi dibuat seringan
 mungkin):
@@ -432,8 +434,8 @@ mungkin):
 1. Naikkan kode seperti biasa (`git pull`, `composer install --no-dev`,
    `php artisan migrate --force`, `php artisan config:cache`,
    `php artisan route:cache`, `php artisan view:clear`).
-   Sampai langkah 2 selesai, pengguna tetap masuk ke `/admin` seperti
-   sekarang — kode baru saja tidak mengubah apa pun.
+   Tampilan admin hanya ada di `/app`, jadi langkah 2 wajib dikerjakan
+   langsung setelah langkah 1.
 2. Pasang hasil build, pilih salah satu:
    - **Dari GitHub Actions (disarankan).** Buka tab *Actions* → workflow
      *Tampilan admin (Next.js)* → run terbaru di `main` → unduh artefak
@@ -457,9 +459,7 @@ mungkin):
      lalu unggah dua folder itu ke tempat yang sama di server.
    - **Build di VPS** hanya bila Node 20.9+ terpasang dan RAM ≥ 2 GB:
      sama dengan perintah di atas, dijalankan di server.
-3. Selesai. Setelah masuk, pengguna dibawa ke `/app`. Halaman lama tetap
-   bisa dibuka: menu pengguna di tampilan baru punya **Buka tampilan
-   lama**, dan menu pengguna di Blade punya **Buka tampilan baru**.
+3. Selesai. Setelah masuk, pengguna dibawa ke `/app`.
 
 Setiap kali isi `frontend/` berubah, ulangi langkah 2 saja.
 
@@ -480,19 +480,19 @@ Setiap kali isi `frontend/` berubah, ulangi langkah 2 saja.
   }
   ```
 
-### Kembali ke tampilan lama
+### Bila ada masalah
 
-Bila ada masalah, tanpa membatalkan deploy: tambahkan `FRONTEND_UI=blade`
-di `.env`, lalu `php artisan config:cache`. Pengguna kembali masuk ke
-`/admin`; `/app` tetap bisa dibuka manual. Hapus baris itu untuk kembali
-ke tampilan baru.
+Tampilan lama (Blade) sudah tidak ada, jadi tidak ada saklar untuk kembali
+ke sana. Bila build baru bermasalah, pasang lagi artefak build sebelumnya
+(langkah 2) lalu `php artisan config:cache`. Baris `FRONTEND_UI` di `.env`
+tidak dipakai lagi dan boleh dihapus.
 
 ### Pemeriksaan setelah pasang
 
 - `https://domain/app` saat belum login → diarahkan ke `/login`.
 - Setelah login → beranda baru tampil, menu kiri sesuai izin pengguna.
 - `https://domain/frontend-assets/_next/...` (lihat sumber halaman) → 200.
-- Pengguna tanpa izin HPP tidak melihat kolom HPP/laba (sama seperti Blade).
+- Pengguna tanpa izin HPP tidak melihat kolom HPP/laba .
 
 Panduan untuk pengembang (memindahkan atau mengubah halaman, jembatan
 JSON, tes) ada di `frontend/PORTING.md` dan `frontend/README.md`.
@@ -503,15 +503,35 @@ Desain: `docs/FULFILLMENT.md`. Setelah deploy: `php artisan migrate`.
 
 | Variabel | Bawaan | Arti |
 |---|---|---|
-| `SHIPMENT_IMPORT_ENABLED` | `false` | `true` memunculkan lagi menu Import Resi. Nyalakan selama toko belum terhubung atau sinkron pesanan (`CHANNEL_SYNC_ENABLED`) belum aktif, supaya gudang tetap punya jalan masuk pesanan. |
 | `CHANNEL_SHIPPING_ENABLED` | `false` | Tombol Atur kirim & Label. Nyalakan hanya setelah diuji di sandbox Shopee/TikTok. |
 | `CHANNEL_SHIP_METHOD` | `dropoff` | `dropoff` atau `pickup`; bisa ditimpa per toko (`ship_method`). |
 | `CHANNEL_LABEL_DISK` | `local` | Disk penyimpanan label PDF. |
 
-Urutan aman:
-1. Deploy dengan `SHIPMENT_IMPORT_ENABLED=true` bila sinkron pesanan belum jalan.
-2. Hubungkan toko, petakan SKU, nyalakan `CHANNEL_SYNC_ENABLED`. Cek Pesanan › Dari Toko: pesanan dengan resi muncul di Pesanan.
-3. Matikan Import Resi (`SHIPMENT_IMPORT_ENABLED=false`). Resi lama yang masih terbuka tetap bisa diselesaikan di QC Kemas.
-4. Setelah uji sandbox, nyalakan `CHANNEL_SHIPPING_ENABLED`.
+Pesanan gudang hanya datang dari toko yang terhubung (Import Resi dan
+Pre Order sudah dihapus, lihat bagian 19). Urutan aman:
+1. Hubungkan toko, petakan SKU, nyalakan `CHANNEL_SYNC_ENABLED`. Cek Pesanan › Dari Toko: pesanan dengan resi muncul di Pesanan.
+2. Setelah uji sandbox, nyalakan `CHANNEL_SHIPPING_ENABLED`.
 
 Rollback migrasi ditolak selama ada pesanan gudang yang berasal dari toko.
+
+## 19. Pre Order dan Import Resi dihapus
+
+Pre Order (periode PO, produk PO) dan Import Resi (unggah Excel resi,
+riwayat batch) sudah dihapus. Pesanan gudang hanya datang dari toko
+Shopee/TikTok Shop yang terhubung; penjualan di luar toko dicatat di
+Pesanan › Penjualan Manual.
+
+Batas kirim pesanan biasa kini satu angka untuk semua pesanan: tombol
+**Batas kirim: N hari** di halaman Pesanan (bawaan 2 hari, atau angka yang
+sudah tersimpan). Pesanan express tetap harus dikirim hari itu.
+
+Setelah deploy: `php artisan migrate --force`. Migrasi
+`2026_12_17_000001_drop_pre_order_and_shipment_import` **menghapus permanen**
+tabel `product_po_periods`, `shipment_imports`, `shipment_import_failures`
+beserta kolom `products.is_preorder`, `products.po_days`, dan
+`shipment_orders.shipment_import_id`. Pesanan yang sudah ada tetap ada.
+Cadangkan database dulu bila data itu masih ingin disimpan
+(`pg_dump -t product_po_periods -t shipment_imports -t shipment_import_failures`).
+Rollback membuat ulang tabel dan kolomnya dalam keadaan kosong.
+
+Baris `SHIPMENT_IMPORT_ENABLED` di `.env` tidak dipakai lagi dan boleh dihapus.

@@ -34,27 +34,41 @@ class NavigationTest extends TestCase
 
     public function test_the_sidebar_groups_pages_by_the_work_they_serve(): void
     {
-        $sidebar = $this->sidebar();
+        $sections = collect($this->sectionsFor($this->admin));
 
-        // Kelompok menu mengikuti pekerjaan, seperti sidebar workspace ERPNext.
-        foreach (['Penjualan Marketplace', 'Transaksi Stok', 'Master Data', 'Laporan', 'Pengaturan', 'Admin Platform'] as $group) {
-            $this->assertStringContainsString($group, $sidebar);
-        }
+        // Kelompok menu mengikuti pekerjaan.
+        $this->assertSame(['Penjualan', 'Transaksi Stok', 'Master Data', 'Absensi', 'Laporan', 'Pengaturan', 'Admin Platform'],
+            $sections->pluck('label')->filter()->values()->all());
 
         // Menu samping dibuat pendek: halaman berkaitan menjadi tab.
-        foreach (['Beranda', 'Persetujuan', 'Pesanan', 'Pre Order', 'Stasiun Gudang', 'Barang Masuk', 'Retur',
-            'Penjualan Manual', 'Koreksi Stok', 'Barang', 'Pemasok', 'Kehadiran', 'Karyawan',
-            'Laporan Stok', 'Laporan Penjualan', 'Pengguna &amp; Akses', 'Akses API Stok', 'Langganan',
+        $menu = $sections->flatMap(fn (array $section) => collect($section['items'])->pluck('label'))->all();
+        foreach (['Beranda', 'Persetujuan', 'Pesanan', 'Stasiun Gudang', 'Barang Masuk', 'Retur',
+            'Koreksi Stok', 'Barang', 'Pemasok', 'Kehadiran', 'Karyawan',
+            'Laporan Stok', 'Laporan Penjualan', 'Pengguna & Akses', 'Akses API Stok', 'Langganan',
             'Klien', 'Tagihan Klien', 'Paket Langganan', 'Aplikasi Android'] as $entry) {
-            $this->assertStringContainsString('>'.$entry, preg_replace('/>\s+/', '>', $sidebar));
+            $this->assertContains($entry, $menu);
         }
 
-        // Halaman yang sudah menjadi tab tidak lagi punya menu sendiri.
-        foreach (['Packing List', 'Import Resi', 'QC Kemas', 'Serah Terima Paket', 'Lama PO', 'Stok Opname',
+        // Halaman yang sudah menjadi tab tidak punya menu sendiri, dan Pre Order
+        // serta Import Resi sudah tidak ada sama sekali.
+        foreach (['Packing List', 'Import Resi', 'QC Kemas', 'Serah Terima Paket', 'Lama PO', 'Pre Order', 'Stok Opname',
             'Barang Rusak', 'Mutasi Stok', 'Kebutuhan Restock', 'Resi per Ekspedisi', 'Hak Akses',
-            'Jam Kerja', 'Rekap'] as $entry) {
-            $this->assertStringNotContainsString($entry, $sidebar);
+            'Jam Kerja', 'Rekap', 'Penjualan Manual'] as $entry) {
+            $this->assertNotContains($entry, $menu);
         }
+
+        $everything = json_encode($sections->all());
+        $this->assertStringNotContainsString('Import Resi', $everything);
+        $this->assertStringNotContainsString('Pre Order', $everything);
+    }
+
+    public function test_manual_sales_sit_under_orders(): void
+    {
+        $orders = $this->item($this->sectionsFor($this->admin), 'Pesanan');
+
+        $this->assertSame(['Daftar Pesanan', 'Dari Toko', 'Packing List', 'Penjualan Manual'],
+            collect($orders['tabs'])->pluck('label')->all());
+        $this->assertSame(route('admin.outbounds.index'), collect($orders['tabs'])->firstWhere('label', 'Penjualan Manual')['href']);
     }
 
     public function test_platform_pages_have_their_own_group_hidden_from_client_admins(): void
@@ -73,12 +87,10 @@ class NavigationTest extends TestCase
 
     public function test_profit_per_order_sits_with_the_sales_reports(): void
     {
-        $sections = collect($this->sectionsFor($this->admin));
-        $reports = collect($sections->firstWhere('key', 'report')['items'])->firstWhere('label', 'Laporan Penjualan');
-        $stores = collect($sections->firstWhere('key', 'marketplace')['items'])->firstWhere('label', 'Toko Marketplace');
+        $sections = $this->sectionsFor($this->admin);
 
-        $this->assertContains('Laba per Pesanan', collect($reports['tabs'])->pluck('label')->all());
-        $this->assertNotContains('Laba per Pesanan', collect($stores['tabs'])->pluck('label')->all());
+        $this->assertContains('Laba per Pesanan', collect($this->item($sections, 'Laporan Penjualan')['tabs'])->pluck('label')->all());
+        $this->assertNotContains('Laba per Pesanan', collect($this->item($sections, 'Toko Marketplace')['tabs'])->pluck('label')->all());
     }
 
     public function test_users_without_the_dashboard_land_on_their_first_page_instead_of_an_error(): void
@@ -89,8 +101,7 @@ class NavigationTest extends TestCase
 
         $this->actingAs($user)->get(route('admin.dashboard'))->assertRedirect(route('admin.movements.index'));
 
-        $sidebar = $this->sidebar($user);
-        $this->assertStringNotContainsString('>Beranda', preg_replace('/>\s+/', '>', $sidebar));
+        $this->assertNull($this->item($this->sectionsFor($user), 'Beranda'));
 
         // Tanpa satu halaman pun, tetap ditolak.
         $nothing = Role::create(['name' => 'Kosong', 'slug' => 'kosong']);
@@ -98,62 +109,32 @@ class NavigationTest extends TestCase
             ->get(route('admin.dashboard'))->assertForbidden();
     }
 
-    /**
-     * @return array<int, array<string, mixed>>
-     */
-    protected function sectionsFor(User $user): array
-    {
-        $this->actingAs($user);
-        request()->attributes->remove('navigation.sections');
-
-        return \App\Support\Navigation::sections();
-    }
-
     public function test_the_sidebar_hides_pages_the_user_may_not_open(): void
     {
         $role = Role::create(['name' => 'Mutasi Saja', 'slug' => 'mutasi-saja']);
         $role->permissions()->sync(Permission::whereIn('slug', ['dashboard.view', 'movements.view'])->pluck('id'));
 
-        $sidebar = $this->sidebar(User::factory()->create(['role_id' => $role->id]));
+        $sections = collect($this->sectionsFor(User::factory()->create(['role_id' => $role->id])));
+        $json = json_encode($sections->all());
 
-        $this->assertStringContainsString(route('admin.movements.index'), $sidebar);
-        $this->assertStringNotContainsString(route('admin.products.index'), $sidebar);
+        $this->assertStringContainsString(json_encode(route('admin.movements.index')), $json);
+        $this->assertStringNotContainsString(json_encode(route('admin.products.index')), $json);
 
         // Kelompok yang seluruh isinya tertutup tidak ditampilkan sama sekali.
-        $this->assertStringNotContainsString('Pengaturan', $sidebar);
-        $this->assertStringNotContainsString('Penjualan Marketplace', $sidebar);
-    }
-
-    public function test_the_active_page_is_marked_in_the_sidebar(): void
-    {
-        $html = $this->actingAs($this->admin)->get(route('admin.suppliers.index'))->assertOk()->getContent();
-
-        $this->assertMatchesRegularExpression(
-            '/href="'.preg_quote(route('admin.suppliers.index'), '/').'"[^>]*aria-current="page"/',
-            $html
-        );
+        $this->assertNull($sections->firstWhere('key', 'settings'));
+        $this->assertNull($sections->firstWhere('key', 'marketplace'));
     }
 
     /* --------------------------------------------------- tab ------------- */
 
     public function test_related_pages_open_as_tabs_under_one_menu(): void
     {
-        $html = $this->actingAs($this->admin)->get(route('admin.movements.index'))->assertOk()->getContent();
-        $tabs = $this->tabs($html);
+        $stock = $this->item($this->sectionsFor($this->admin), 'Laporan Stok');
 
-        foreach (['reports.stock', 'movements.index', 'reports.restock'] as $route) {
-            $this->assertStringContainsString('href="'.route('admin.'.$route).'"', $tabs);
-        }
-        $this->assertMatchesRegularExpression(
-            '/href="'.preg_quote(route('admin.movements.index'), '/').'"[^>]*aria-current="page"/', $tabs);
-
-        // Menu samping menunjuk ke tab pertama dan tetap aktif di tab mana pun.
-        $this->assertMatchesRegularExpression(
-            '/href="'.preg_quote(route('admin.reports.stock'), '/').'"[^>]*aria-current="page"/', $this->sidebarOf($html));
-
-        // Breadcrumb: kelompok › menu › tab.
-        $this->assertStringContainsString('Laporan Stok', $html);
-        $this->assertMatchesRegularExpression('/id="page-heading"[^>]*>Mutasi Stok</', $html);
+        $this->assertSame(['admin.reports.stock', 'admin.movements.index', 'admin.reports.restock'],
+            collect($stock['tabs'])->pluck('route')->all());
+        // Menu samping menunjuk ke tab pertama.
+        $this->assertSame(route('admin.reports.stock'), $stock['href']);
     }
 
     public function test_tabs_the_user_may_not_open_are_hidden(): void
@@ -162,62 +143,47 @@ class NavigationTest extends TestCase
         $role->permissions()->sync(Permission::whereIn('slug', ['dashboard.view', 'movements.view', 'reports.view'])->pluck('id'));
         $user = User::factory()->create(['role_id' => $role->id]);
 
-        $tabs = $this->tabs($this->actingAs($user)->get(route('admin.movements.index'))->assertOk()->getContent());
-        $this->assertStringContainsString(route('admin.reports.stock'), $tabs);
+        $this->assertContains('admin.reports.stock', collect($this->item($this->sectionsFor($user), 'Laporan Stok')['tabs'])->pluck('route')->all());
 
-        // Hanya satu tab yang boleh dibuka: bilah tab tidak perlu tampil.
         $role->permissions()->sync(Permission::whereIn('slug', ['dashboard.view', 'movements.view'])->pluck('id'));
-        $html = $this->actingAs($user->fresh())->get(route('admin.movements.index'))->assertOk()->getContent();
-        $this->assertStringNotContainsString('data-page-tabs', $html);
-        $this->assertStringContainsString('href="'.route('admin.movements.index').'"', $this->sidebarOf($html));
+        $stock = $this->item($this->sectionsFor($user->fresh()), 'Laporan Stok');
+        $this->assertSame(['admin.movements.index'], collect($stock['tabs'])->pluck('route')->all());
+        $this->assertSame(route('admin.movements.index'), $stock['href']);
     }
 
-    public function test_detail_and_standalone_pages_show_no_tab_bar(): void
+    public function test_every_tab_page_opens(): void
     {
-        foreach ([route('admin.products.index'), route('admin.suppliers.index'), route('admin.imports.create'), route('admin.inbounds.index')] as $url) {
-            $this->actingAs($this->admin)->get($url)->assertOk()->assertDontSee('data-page-tabs', false);
-        }
-    }
-
-    public function test_every_tab_page_renders_its_tab_bar(): void
-    {
-        foreach (['orders.index', 'orders.packing', 'channels.orders.index', 'imports.batches', 'orders.deadlines', 'po-periods.index',
+        foreach (['orders.index', 'orders.packing', 'channels.orders.index', 'outbounds.index',
             'outbounds.marketplace', 'outbounds.handover', 'returns.marketplace', 'returns.index',
             'opnames.index', 'adjustments.index', 'disposals.index', 'attendance.index', 'attendance-leaves.index',
             'attendance.report', 'employees.index', 'work-shifts.index', 'attendance-settings.index',
             'reports.stock', 'movements.index', 'reports.restock', 'reports.owner', 'imports.daily', 'imports.couriers',
             'users.index', 'roles.index', 'channels.returns.index'] as $route) {
-            $html = $this->actingAs($this->admin)->get(route('admin.'.$route))->assertOk()->getContent();
-
-            $this->assertStringContainsString('data-page-tabs', $html, $route);
-            $this->assertMatchesRegularExpression(
-                '/href="'.preg_quote(route('admin.'.$route), '/').'"[^>]*aria-current="page"/', $this->tabs($html), $route);
+            $this->actingAs($this->admin)->get(route('admin.'.$route))->assertOk();
         }
     }
 
     public function test_the_three_return_pages_share_one_menu(): void
     {
-        foreach (['returns.marketplace', 'returns.index', 'channels.returns.index'] as $route) {
-            $tabs = $this->tabs($this->actingAs($this->admin)->get(route('admin.'.$route))->assertOk()->getContent());
+        $sections = $this->sectionsFor($this->admin);
 
-            foreach (['Stasiun Retur', 'Dokumen Retur', 'Retur dari Toko'] as $label) {
-                $this->assertStringContainsString($label, $tabs, $route);
-            }
-        }
+        $this->assertSame(['Stasiun Retur', 'Dokumen Retur', 'Retur dari Toko'],
+            collect($this->item($sections, 'Retur')['tabs'])->pluck('label')->all());
 
         // Halaman Hak Akses tersendiri sudah tidak ada; hak akses diatur di Peran.
-        $sidebar = preg_replace('/>\s+/', '>', $this->sidebar());
-        $this->assertStringNotContainsString('>Hak Akses', $sidebar);
-        $this->assertStringNotContainsString('>Retur Toko', $sidebar);
+        $this->assertNull($this->item($sections, 'Hak Akses'));
+        $this->assertNull($this->item($sections, 'Retur Toko'));
     }
 
     public function test_the_command_palette_still_finds_pages_inside_tabs(): void
     {
-        $this->actingAs($this->admin)->get(route('admin.dashboard'))
-            ->assertOk()
-            ->assertSee('Mutasi Stok')
-            ->assertSee('Rekap Absensi')
-            ->assertSee('Buat Penerimaan Retur Baru');
+        $this->actingAs($this->admin);
+        request()->attributes->remove('navigation.sections');
+        $labels = \App\Support\Navigation::searchIndex()->pluck('label')->all();
+
+        foreach (['Mutasi Stok', 'Rekap Absensi', 'Buat Penerimaan Retur Baru'] as $label) {
+            $this->assertContains($label, $labels);
+        }
     }
 
     public function test_the_command_palette_lists_only_permitted_pages(): void
@@ -225,11 +191,12 @@ class NavigationTest extends TestCase
         $role = Role::create(['name' => 'Barang Saja', 'slug' => 'barang-saja']);
         $role->permissions()->sync(Permission::whereIn('slug', ['dashboard.view', 'products.view', 'products.create'])->pluck('id'));
 
-        $this->actingAs(User::factory()->create(['role_id' => $role->id]))
-            ->get(route('admin.dashboard'))
-            ->assertOk()
-            ->assertSee('Buat Barang Baru')
-            ->assertDontSee('Buat Pengguna Baru');
+        $this->actingAs(User::factory()->create(['role_id' => $role->id]));
+        request()->attributes->remove('navigation.sections');
+        $labels = \App\Support\Navigation::searchIndex()->pluck('label')->all();
+
+        $this->assertContains('Buat Barang Baru', $labels);
+        $this->assertNotContains('Buat Pengguna Baru', $labels);
     }
 
     public function test_the_ready_queue_tab_carries_its_backlog_count(): void
@@ -244,68 +211,32 @@ class NavigationTest extends TestCase
         ]);
         $outbound->items()->create(['product_id' => $product->id, 'quantity' => 2, 'scanned_quantity' => 2]);
 
-        $html = $this->actingAs($this->admin)->get(route('admin.outbounds.marketplace'))->assertOk()->getContent();
-
         // Tab Serah Terima Paket membawa jumlah antrean, dan menu Stasiun
         // Gudang di samping ikut menampilkannya.
-        $this->assertMatchesRegularExpression(
-            '/href="'.preg_quote(route('admin.outbounds.handover'), '/').'".*?Serah Terima Paket\s*<span[^>]*>1</s', $this->tabs($html));
-        $this->assertMatchesRegularExpression('/Stasiun Gudang<\/span>\s*<span[^>]*>1</', $this->sidebarOf($html));
+        $station = $this->item($this->sectionsFor($this->admin), 'Stasiun Gudang');
+        $this->assertSame(1, collect($station['tabs'])->firstWhere('label', 'Serah Terima Paket')['badge']);
+        $this->assertSame(1, $station['badge']);
     }
 
     /* --------------------------------------------------- helpers --------- */
 
     /**
-     * Potongan HTML menu samping saja — label seperti "Serah Terima Paket" juga
-     * muncul sebagai isi halaman, dan itu bukan yang sedang diuji di sini.
+     * @return array<int, array<string, mixed>>
      */
-    protected function sidebar(?User $user = null): string
+    protected function sectionsFor(User $user): array
     {
-        $html = $this->actingAs($user ?? $this->admin)
-            ->followingRedirects()
-            ->get(route('admin.dashboard'))
-            ->assertOk()
-            ->getContent();
+        $this->actingAs($user);
+        request()->attributes->remove('navigation.sections');
 
-        return $this->sidebarOf($html);
+        return \App\Support\Navigation::sections();
     }
 
-    protected function sidebarOf(string $html): string
+    /**
+     * @param  array<int, array<string, mixed>>  $sections
+     * @return array<string, mixed>|null
+     */
+    protected function item(array $sections, string $label): ?array
     {
-        $start = strpos($html, 'data-sidebar-nav');
-        $end = strpos($html, '</nav>', $start);
-
-        return substr($html, $start, $end - $start);
-    }
-
-    protected function tabs(string $html): string
-    {
-        $start = strpos($html, 'data-page-tabs');
-        $this->assertNotFalse($start, 'Bilah tab tidak ditemukan.');
-
-        return substr($html, $start, strpos($html, '</nav>', $start) - $start);
-    }
-
-    /* --------------------------------------------------- paginasi -------- */
-
-    public function test_a_single_page_list_renders_no_pagination_bar(): void
-    {
-        Product::create(['sku' => 'FLT-1', 'name' => 'Filter', 'unit' => 'pcs', 'min_stock' => 0]);
-
-        $this->actingAs($this->admin)->get(route('admin.products.index'))
-            ->assertOk()
-            // Laravel menandai navigasi paginasi dengan role="navigation".
-            ->assertDontSee('role="navigation"', false);
-    }
-
-    public function test_a_longer_list_still_paginates(): void
-    {
-        foreach (range(1, 30) as $i) {
-            Product::create(['sku' => "FLT-{$i}", 'name' => "Filter {$i}", 'unit' => 'pcs', 'min_stock' => 0]);
-        }
-
-        $this->actingAs($this->admin)->get(route('admin.products.index'))
-            ->assertOk()
-            ->assertSee('role="navigation"', false);
+        return collect($sections)->flatMap(fn (array $section) => $section['items'])->firstWhere('label', $label);
     }
 }

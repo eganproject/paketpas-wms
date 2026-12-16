@@ -1,16 +1,13 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { Icons } from "@/components/icons";
 import { DropdownMenu } from "@/components/ui/dropdown";
 import { request } from "@/lib/api";
-import { APP_BASE, bladeUrl } from "@/lib/routes";
 import type { SessionData } from "@/lib/types";
 
 export function UserMenu({ session }: { session: SessionData | undefined }) {
-  const pathname = usePathname();
   const router = useRouter();
-  const searchParams = useSearchParams();
   const user = session?.user;
 
   const logout = async () => {
@@ -37,11 +34,6 @@ export function UserMenu({ session }: { session: SessionData | undefined }) {
       }
       items={[
         { label: "Profil saya", icon: <Icons.userRound />, onSelect: () => router.push("/profile") },
-        {
-          label: "Buka tampilan lama",
-          icon: <Icons.external />,
-          onSelect: () => window.location.assign(bladeUrl(`${APP_BASE}${pathname === "/" ? "" : pathname}`, searchParams.toString())),
-        },
         { label: "Keluar", icon: <Icons.logout />, onSelect: logout, danger: true, separatorBefore: true },
       ]}
     />

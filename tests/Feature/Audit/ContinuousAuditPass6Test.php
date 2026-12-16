@@ -63,7 +63,7 @@ class ContinuousAuditPass6Test extends TestCase
         $admin = \App\Models\User::where('email', 'admin@paketpas.test')->firstOrFail();
         $product = Product::create(['sku' => 'FLT-OLI-STD', 'name' => 'Filter Oli', 'unit' => 'pcs']);
 
-        $order = \App\Models\ShipmentImport::create(['filename' => 't.xlsx', 'source' => 'tiktok'])->orders()->create([
+        $order = \App\Models\ShipmentOrder::create([
             'tracking_number' => 'SPXTOLAK', 'order_number' => 'INV9', 'marketplace' => 'TikTok Shop',
         ]);
         $order->items()->create(['sku' => 'FLT-OLI-STD', 'product_id' => $product->id, 'quantity' => 1]);

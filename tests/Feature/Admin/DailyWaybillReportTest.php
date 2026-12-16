@@ -6,7 +6,6 @@ use App\Models\Outbound;
 use App\Models\Permission;
 use App\Models\Product;
 use App\Models\Role;
-use App\Models\ShipmentImport;
 use App\Models\ShipmentOrder;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
@@ -133,29 +132,6 @@ class DailyWaybillReportTest extends TestCase
         ]))->assertOk();
     }
 
-    public function test_each_number_links_to_the_matching_status_list(): void
-    {
-        $date = Carbon::parse('2026-09-04');
-        $this->makeOrder('SPX', 'SPX-111', $date, 2);
-
-        $this->actingAs($this->admin)->get(route('admin.imports.daily', [
-            'from' => '2026-09-04', 'to' => '2026-09-04', 'courier' => 'SPX',
-        ]))
-            ->assertOk()
-            ->assertSee('Laporan Resi per Hari')
-            ->assertSee(route('admin.orders.index', [
-                'from' => '2026-09-04',
-                'to' => '2026-09-04',
-                'courier' => 'SPX',
-            ]))
-            ->assertSee(route('admin.orders.index', [
-                'from' => '2026-09-04',
-                'to' => '2026-09-04',
-                'courier' => 'SPX',
-                'stage' => ShipmentOrder::STAGE_AWAITING_QC,
-            ]));
-    }
-
     public function test_opening_and_exporting_the_report_never_changes_source_data(): void
     {
         $order = $this->makeOrder('SPX', 'SPX-READONLY', Carbon::today(), 2);
@@ -218,12 +194,8 @@ class DailyWaybillReportTest extends TestCase
     {
         $this->travelTo($date);
 
-        $import = ShipmentImport::create([
-            'filename' => "ginee-{$tracking}.csv", 'source' => 'ginee', 'row_count' => 1,
-            'detected_columns' => ['tracking_number', 'sku'],
-        ]);
 
-        $order = $import->orders()->create([
+        $order = \App\Models\ShipmentOrder::create([
             'tracking_number' => $tracking,
             'order_number' => 'INV-'.$tracking,
             'marketplace' => 'Shopee',

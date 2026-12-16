@@ -38,7 +38,7 @@ class ProductImportController extends Controller implements HasMiddleware
 
     public function store(Request $request): RedirectResponse
     {
-        // Lihat catatan pada ShipmentImportController: pemeriksaan memakai
+        // Pemeriksaan memakai
         // akhiran berkas karena `mimes:` bergantung pada ekstensi PHP
         // `fileinfo` yang belum tentu aktif di server.
         $request->validate([

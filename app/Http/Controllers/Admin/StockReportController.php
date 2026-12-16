@@ -47,35 +47,29 @@ class StockReportController extends Controller implements HasMiddleware
         ]);
 
         $rows = $this->report->paginate($filters, Listing::perPage($request));
-        $next = \App\Http\Middleware\NextFrontendResponses::wantsNext($request);
-        $computed = [];
-
-        if ($next) {
-            // Blade memanggil method baris (badge, rata-rata, label). Baris tetap
-            // objek untuk Blade; tampilan Next.js menerima hasil method-nya di sini.
-            $computed = $rows->getCollection()->map(fn (\App\Support\StockReportRow $row) => [
-                'id' => $row->id,
-                'sku' => $row->sku,
-                'name' => $row->name,
-                'category' => $row->category,
-                'unit' => $row->unit,
-                'min_stock' => $row->minStock,
-                'damaged' => $row->damaged,
-                'opening' => $row->opening,
-                'incoming' => $row->incoming,
-                'outgoing' => $row->outgoing,
-                'closing' => $row->closing,
-                'last_out_at' => $row->lastOutAt ? \Illuminate\Support\Carbon::parse($row->lastOutAt)->toIso8601String() : null,
-                'sold' => $row->sold,
-                'frequency' => $row->frequency,
-                'per_day' => round($row->perDay(), 4),
-                'share' => round($row->share(), 4),
-                'share_label' => $row->shareLabel(),
-                'cover_label' => $row->coverLabel(),
-                'urgency_badge' => $row->urgencyBadge(),
-                'movement_badge' => $row->movementBadge(),
-            ])->values()->all();
-        }
+        // Nilai hasil method tiap baris, untuk tampilan Next.js.
+        $computed = $rows->getCollection()->map(fn (\App\Support\StockReportRow $row) => [
+            'id' => $row->id,
+            'sku' => $row->sku,
+            'name' => $row->name,
+            'category' => $row->category,
+            'unit' => $row->unit,
+            'min_stock' => $row->minStock,
+            'damaged' => $row->damaged,
+            'opening' => $row->opening,
+            'incoming' => $row->incoming,
+            'outgoing' => $row->outgoing,
+            'closing' => $row->closing,
+            'last_out_at' => $row->lastOutAt ? \Illuminate\Support\Carbon::parse($row->lastOutAt)->toIso8601String() : null,
+            'sold' => $row->sold,
+            'frequency' => $row->frequency,
+            'per_day' => round($row->perDay(), 4),
+            'share' => round($row->share(), 4),
+            'share_label' => $row->shareLabel(),
+            'cover_label' => $row->coverLabel(),
+            'urgency_badge' => $row->urgencyBadge(),
+            'movement_badge' => $row->movementBadge(),
+        ])->values()->all();
 
         return view('admin.reports.stock', [
             'filters' => $filters,
@@ -83,15 +77,17 @@ class StockReportController extends Controller implements HasMiddleware
             'summary' => $this->report->summary($filters),
             'classes' => $this->report->classSummary($filters),
             'categories' => $this->report->categories(),
-        ] + ($next ? ['computed' => $computed, 'options' => [
-            'views' => StockReportFilters::VIEWS,
-            'sorts' => StockReportFilters::SORTS,
-            'class_labels' => \App\Support\StockVelocity::classes(),
-            'rule_label' => \App\Support\StockContribution::ruleLabel(),
-            'period_label' => $filters->label(),
-            'from' => $filters->from->toDateString(),
-            'to' => $filters->to->toDateString(),
-        ]] : []));
+            'computed' => $computed,
+            'options' => [
+                'views' => StockReportFilters::VIEWS,
+                'sorts' => StockReportFilters::SORTS,
+                'class_labels' => \App\Support\StockVelocity::classes(),
+                'rule_label' => \App\Support\StockContribution::ruleLabel(),
+                'period_label' => $filters->label(),
+                'from' => $filters->from->toDateString(),
+                'to' => $filters->to->toDateString(),
+            ],
+        ]);
     }
 
     /**

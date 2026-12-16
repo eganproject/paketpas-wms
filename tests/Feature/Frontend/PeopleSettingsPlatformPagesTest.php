@@ -308,8 +308,6 @@ class PeopleSettingsPlatformPagesTest extends TestCase
         $this->next("/admin/roles/{$staff->id}/edit")->assertOk()
             ->assertJsonPath('data.role.slug', 'staff-gudang')
             ->assertJsonPath('data.usersCount', $staff->users()->count());
-        // Blade tetap menghitung sendiri.
-        $this->actingAs($this->admin)->get("/admin/roles/{$staff->id}/edit")->assertOk()->assertViewMissing('usersCount');
 
         $this->send('POST', '/admin/roles', ['name' => ''])->assertStatus(422)->assertJsonValidationErrors(['name']);
 
@@ -380,7 +378,6 @@ class PeopleSettingsPlatformPagesTest extends TestCase
         $this->next('/admin/mobile-app', $platform)->assertOk()
             ->assertJsonPath('view', 'admin.mobile-app.index')
             ->assertJsonStructure(['data' => ['releases' => ['data', 'meta'], 'latest', 'requiredCode', 'downloadUrl', 'pageUrl', 'maxUploadMb', 'pageQrSvg']]);
-        $this->actingAs($platform)->get('/admin/mobile-app')->assertOk()->assertViewMissing('pageQrSvg');
     }
 
     public function test_platform_tenants_never_send_token_hash_and_rotation_shows_token_once(): void
@@ -431,7 +428,6 @@ class PeopleSettingsPlatformPagesTest extends TestCase
             ->assertJsonPath('data.openInvoices.0.tenant_id', $this->tenantB->id)
             ->assertJsonStructure(['data' => ['tenants', 'warnings', 'pending', 'plans']]);
         $this->assertNoSecrets($response);
-        $this->actingAs($platform)->get('/admin/platform/billing')->assertOk()->assertViewMissing('schedulerEnabled');
 
         $invoice = $response->json('data.openInvoices.0.id');
         $this->send('POST', "/admin/platform/billing/invoices/{$invoice}/record", [], $platform)->assertStatus(422)->assertJsonValidationErrors(['reference']);

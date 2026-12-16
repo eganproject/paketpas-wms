@@ -241,7 +241,6 @@ class ChannelOrderFulfillment
     private function attributes(ChannelOrder $order): array
     {
         return [
-            'shipment_import_id' => null,
             'tracking_number' => $order->tracking_number,
             'order_number' => $order->external_order_id,
             'marketplace' => ChannelReturnLinker::marketplaceLabel($order->account->channel),

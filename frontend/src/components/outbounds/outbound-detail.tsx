@@ -49,7 +49,11 @@ export function OutboundActions({ outbound, onDeleted }: { outbound: OutboundRow
 
   if (!outbound.is_editable) return <ApprovalActions document={outbound} prefix="outbounds" />;
 
-  const needsScan = outbound.is_marketplace && outbound.is_ready_to_post === false;
+  const packingFlow = outbound.uses_packing_flow ?? outbound.is_marketplace;
+  const needsScan = packingFlow && outbound.is_ready_to_post === false;
+  // Penjualan Manual yang sudah lewat QC Kemas diproses di Serah Terima.
+  const atHandover = packingFlow && !outbound.is_marketplace && outbound.is_draft;
+  const canPack = !outbound.is_marketplace && !outbound.is_resi_verified && outbound.is_draft;
 
   const submit = async () => {
     if (canApprove) {
@@ -83,7 +87,15 @@ export function OutboundActions({ outbound, onDeleted }: { outbound: OutboundRow
         <Can ability="outbounds.scan">
           <Button asChild variant="primary">
             <Link href={`/outbounds/detail/scan?id=${outbound.id}`}>
-              <Icons.scanBarcode /> Verifikasi Scan
+              <Icons.scanBarcode /> Lanjutkan Scan
+            </Link>
+          </Button>
+        </Can>
+      ) : atHandover ? (
+        <Can ability="outbounds.post">
+          <Button asChild variant="primary">
+            <Link href="/outbounds/handover">
+              <Icons.truck /> Buka Serah Terima
             </Link>
           </Button>
         </Can>
@@ -91,6 +103,15 @@ export function OutboundActions({ outbound, onDeleted }: { outbound: OutboundRow
         <Button variant="primary" onClick={submit} loading={action.isPending && action.variables?.method === "POST"}>
           {canApprove ? <Icons.check /> : <Icons.clock />} {canApprove ? "Setujui & Kurangi Stok" : "Ajukan Persetujuan"}
         </Button>
+      ) : null}
+      {canPack ? (
+        <Can ability="outbounds.scan">
+          <Button asChild variant="secondary">
+            <Link href={`/outbounds/marketplace?outbound=${outbound.id}`}>
+              <Icons.scanBarcode /> Kemas di QC Kemas
+            </Link>
+          </Button>
+        </Can>
       ) : null}
       <Can ability="outbounds.update">
         <Button asChild variant="secondary">

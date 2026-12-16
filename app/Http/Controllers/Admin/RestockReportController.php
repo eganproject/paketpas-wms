@@ -46,51 +46,47 @@ class RestockReportController extends Controller implements HasMiddleware
         ]);
 
         $rows = $this->report->paginate($filters, Listing::perPage($request));
-        $next = \App\Http\Middleware\NextFrontendResponses::wantsNext($request);
-        $computed = [];
-
-        if ($next) {
-            // Blade memanggil method baris (saran pesan, alasan, badge). Baris
-            // tetap objek untuk Blade; tampilan Next.js menerima hasilnya di sini.
-            $computed = $rows->getCollection()->map(fn (\App\Support\RestockRow $row) => [
-                'id' => $row->id,
-                'sku' => $row->sku,
-                'name' => $row->name,
-                'category' => $row->category,
-                'location' => $row->location,
-                'unit' => $row->unit,
-                'stock' => $row->stock,
-                'damaged' => $row->damaged,
-                'committed' => $row->committed,
-                'min_stock' => $row->minStock,
-                'outgoing' => $row->outgoing,
-                'available' => $row->available(),
-                'per_day' => round($row->perDay(), 4),
-                'velocity_30' => round($row->velocity30Days(), 2),
-                'suggested' => $row->suggested(),
-                'needs_restock' => $row->needsRestock(),
-                'is_out_of_stock' => $row->isOutOfStock(),
-                'reason' => $row->reason(),
-                'cover_label' => $row->coverLabel(),
-                'urgency_badge' => $row->urgencyBadge(),
-                'movement_badge' => $row->movementBadge(),
-            ])->values()->all();
-        }
+        // Nilai hasil method tiap baris, untuk tampilan Next.js.
+        $computed = $rows->getCollection()->map(fn (\App\Support\RestockRow $row) => [
+            'id' => $row->id,
+            'sku' => $row->sku,
+            'name' => $row->name,
+            'category' => $row->category,
+            'location' => $row->location,
+            'unit' => $row->unit,
+            'stock' => $row->stock,
+            'damaged' => $row->damaged,
+            'committed' => $row->committed,
+            'min_stock' => $row->minStock,
+            'outgoing' => $row->outgoing,
+            'available' => $row->available(),
+            'per_day' => round($row->perDay(), 4),
+            'velocity_30' => round($row->velocity30Days(), 2),
+            'suggested' => $row->suggested(),
+            'needs_restock' => $row->needsRestock(),
+            'is_out_of_stock' => $row->isOutOfStock(),
+            'reason' => $row->reason(),
+            'cover_label' => $row->coverLabel(),
+            'urgency_badge' => $row->urgencyBadge(),
+            'movement_badge' => $row->movementBadge(),
+        ])->values()->all();
 
         return view('admin.reports.restock', [
             'filters' => $filters,
             'rows' => $rows,
             'summary' => $this->report->summary($filters),
             'categories' => $this->report->categories(),
-        ] + ($next ? ['computed' => $computed, 'options' => [
-            'views' => RestockFilters::VIEWS,
-            'sorts' => RestockFilters::SORTS,
-            'threshold_label' => \App\Support\StockVelocity::thresholdLabel(),
-            'period_label' => $filters->label(),
-            'days' => $filters->days(),
-            'from' => $filters->from->toDateString(),
-            'to' => $filters->to->toDateString(),
-        ]] : []));
+            'computed' => $computed,
+            'options' => [
+                'views' => RestockFilters::VIEWS,
+                'sorts' => RestockFilters::SORTS,
+                'threshold_label' => \App\Support\StockVelocity::thresholdLabel(),
+                'period_label' => $filters->label(),
+                'days' => $filters->days(),
+                'from' => $filters->from->toDateString(),
+                'to' => $filters->to->toDateString(),
+            ],
+        ]);
     }
 
     public function export(Request $request, RestockExportService $exporter): StreamedResponse

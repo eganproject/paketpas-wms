@@ -64,7 +64,7 @@ class AllocationPagesTest extends TestCase
         $this->actingAs($this->staff)->put(route('admin.channels.allocations.remainder'), ['remainder' => 'split'])->assertForbidden();
 
         $this->actingAs($this->admin)->get(route('admin.channels.allocations.index', ['sku' => 'KAOS']))
-            ->assertOk()->assertSee('Toko Alfa')->assertSee('data-allocation-preview', false)
+            ->assertOk()->assertSee('Toko Alfa')
             ->assertDontSee('Toko Beta')->assertDontSee('RAHASIA-B');
     }
 

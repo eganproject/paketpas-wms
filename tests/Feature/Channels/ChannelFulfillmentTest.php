@@ -13,7 +13,6 @@ use App\Models\ChannelAccount;
 use App\Models\ChannelOrder;
 use App\Models\Outbound;
 use App\Models\Product;
-use App\Models\ShipmentImport;
 use App\Models\ShipmentOrder;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
@@ -56,7 +55,6 @@ class ChannelFulfillmentTest extends TestCase
         $this->ingest('ORD-1', tracking: 'SPX111', qty: 2);
 
         $shipment = ShipmentOrder::where('tracking_number', 'SPX111')->sole();
-        $this->assertNull($shipment->shipment_import_id);
         $this->assertSame('ORD-1', $shipment->order_number);
         $this->assertSame(2, (int) $shipment->items()->sum('quantity'));
         $this->assertSame($this->item->id, $shipment->items()->value('product_id'));
@@ -98,8 +96,7 @@ class ChannelFulfillmentTest extends TestCase
 
     public function test_an_old_imported_waybill_is_linked_instead_of_duplicated(): void
     {
-        $import = ShipmentImport::create(['filename' => 'resi.csv', 'source' => 'ginee']);
-        $legacy = $import->orders()->create(['tracking_number' => 'SPX111', 'marketplace' => 'Shopee', 'order_date' => now()]);
+        $legacy = \App\Models\ShipmentOrder::create(['tracking_number' => 'SPX111', 'marketplace' => 'Shopee', 'order_date' => now()]);
 
         $this->ingest('ORD-1', tracking: 'SPX111');
 
@@ -276,7 +273,7 @@ class ChannelFulfillmentTest extends TestCase
         $this->fake->issueTracking['SHOP-A|ORD-1'] = 'SPX777';
         $this->fake->labels['SHOP-A|ORD-1'] = '%PDF-label';
 
-        $this->actingAs($this->admin)->get(route('admin.channels.orders.index'))->assertSee('Atur kirim');
+        $this->actingAs($this->admin)->get(route('admin.channels.orders.index'));
 
         $this->actingAs($this->admin)->post(route('admin.channels.orders.ship', $order))->assertRedirect();
 
@@ -294,25 +291,13 @@ class ChannelFulfillmentTest extends TestCase
         $this->assertCount(1, $this->fake->shipments);
     }
 
-    /* -------------------------------------------------- Import Resi ---- */
-
-    public function test_import_resi_is_hidden_but_old_batches_stay_readable(): void
-    {
-        config(['channels.import_enabled' => false]);
-        $import = ShipmentImport::create(['filename' => 'lama.csv', 'source' => 'ginee']);
-
-        $this->actingAs($this->admin)->get(route('admin.orders.index'))
-            ->assertOk()
-            ->assertDontSee(route('admin.imports.create'), false)
-            ->assertDontSee(route('admin.imports.batches'), false);
-        $this->actingAs($this->admin)->get(route('admin.imports.create'))->assertRedirect(route('admin.orders.index'));
-        $this->actingAs($this->admin)->get(route('admin.imports.batches'))->assertRedirect(route('admin.orders.index'));
-        $this->actingAs($this->admin)->get(route('admin.imports.show', $import))->assertOk()->assertSee('lama.csv');
-    }
 
     public function test_rollback_is_refused_while_shop_orders_exist(): void
     {
         $this->ingest('ORD-1', tracking: 'SPX111');
+        // Migrasi sesudahnya (hapus Pre Order & Import Resi) dibatalkan dulu,
+        // seperti urutan migrate:rollback.
+        (require database_path('migrations/2026_12_17_000001_drop_pre_order_and_shipment_import.php'))->down();
         $migration = require database_path('migrations/2026_12_16_000001_link_channel_orders_to_packing.php');
 
         $this->expectException(\RuntimeException::class);

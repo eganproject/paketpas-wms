@@ -1,4 +1,4 @@
-import { adminToApp, appToAdmin, bladeUrl, isDownload, linkHref } from "../routes";
+import { adminToApp, appToAdmin, isDownload, linkHref } from "../routes";
 
 describe("pemetaan alamat /admin ↔ /app", () => {
   it.each([
@@ -7,7 +7,6 @@ describe("pemetaan alamat /admin ↔ /app", () => {
     ["/admin/products?search=kaos&page=2", "/app/products?search=kaos&page=2"],
     ["/admin/products/5", "/app/products/detail?id=5"],
     ["/admin/products/5/edit", "/app/products/detail/edit?id=5"],
-    ["/admin/orders/po-deadlines/2026-12-01", "/app/orders/po-deadlines/detail?id=2026-12-01"],
     ["http://paketpas.test/admin/inbounds/12/edit", "/app/inbounds/detail/edit?id=12"],
   ])("%s → %s", (admin, app) => {
     expect(adminToApp(admin)).toBe(app);
@@ -44,8 +43,4 @@ describe("pemetaan alamat /admin ↔ /app", () => {
     expect(linkHref("/admin/products/export")).toBe("/admin/products/export");
   });
 
-  it("bladeUrl membuka halaman lama yang sama", () => {
-    expect(bladeUrl("/app/products/detail", "?id=5")).toBe("/admin/products/5");
-    expect(bladeUrl("/app/orders", "status=baru")).toBe("/admin/orders?status=baru");
-  });
 });

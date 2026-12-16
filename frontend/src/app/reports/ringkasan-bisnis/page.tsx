@@ -150,19 +150,6 @@ export default function OwnerReportPage() {
               ) : null}
             </>
           ) : null}
-          {tab === "kirim" ? (
-            <Select
-              aria-label="Jenis pesanan"
-              value={get("jenis")}
-              onChange={(e) => update({ jenis: e.target.value })}
-              placeholder="PO dan Normal"
-              options={[
-                { value: "po", label: "Hanya PO" },
-                { value: "normal", label: "Hanya Normal" },
-              ]}
-              className="sm:w-44"
-            />
-          ) : null}
         </div>
       </Card>
     ) : null;

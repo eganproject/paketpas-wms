@@ -11,7 +11,7 @@ use Illuminate\Support\Collection;
 /**
  * Cocokkan baris pesanan lama ke barang yang baru didaftarkan.
  *
- * Hal yang sama bisa dikerjakan dari halaman Import Resi lewat tombol
+ * Hal yang sama bisa dikerjakan dari halaman Pesanan lewat tombol
  * "Cocokkan Ulang", dan itulah jalan yang lebih lazim. Perintah ini untuk
  * pengerjaan borongan setelah banyak barang didaftarkan sekaligus, dan
  * keduanya memakai service yang sama supaya tidak bisa berbeda hasil.

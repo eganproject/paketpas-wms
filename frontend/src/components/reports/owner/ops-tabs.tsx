@@ -30,7 +30,6 @@ interface LateRow {
   tracking_number: string;
   order_number: string | null;
   courier: string | null;
-  is_preorder: boolean;
   ship_by: string;
   shipped_at: string | null;
   late_hours: number;
@@ -89,7 +88,7 @@ export function ShippingTab({ data, update, rangeLabel }: TabProps<ShippingData>
             {r.tracking_number}
           </Link>
           <p className="text-xs text-stone-500">
-            {r.courier || "—"} · {r.is_preorder ? "PO" : "Normal"}
+            {r.courier || "—"}
           </p>
         </div>
       ),
@@ -112,7 +111,7 @@ export function ShippingTab({ data, update, rangeLabel }: TabProps<ShippingData>
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
         <StatCard label="Tepat Waktu" tone="brand" value={pct(t.rate)} hint={`${n(t.on_time)} resi tepat waktu`} icon={<Icons.circleCheck />} />
         <StatCard label="Telat Dikirim" tone={t.late ? "warning" : "neutral"} value={n(t.late)} hint="Berangkat setelah batas kirim" icon={<Icons.clock />} />
-        <StatCard label="Lewat Batas" tone={t.overdue ? "danger" : "neutral"} value={n(t.overdue)} hint="Belum berangkat, sudah lewat batas" href={linkHref("/admin/orders/po-deadlines")} icon={<Icons.warning />} />
+        <StatCard label="Lewat Batas" tone={t.overdue ? "danger" : "neutral"} value={n(t.overdue)} hint="Belum berangkat, sudah lewat batas" href={linkHref("/admin/orders?deadline=overdue")} icon={<Icons.warning />} />
         <StatCard label="Belum Jatuh Tempo" value={n(t.pending)} hint="Belum dikirim, masih ada waktu" icon={<Icons.calendar />} />
         <StatCard label="Rata-rata Telat" value={t.avg_late_hours ? hours(Math.round(t.avg_late_hours)) : "—"} hint="Dari resi yang telat atau lewat batas" icon={<Icons.history />} />
       </div>

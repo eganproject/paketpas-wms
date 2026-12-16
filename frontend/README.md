@@ -1,8 +1,8 @@
 # Tampilan admin Paketpas (Next.js)
 
-Tampilan admin baru di alamat `/app`. Halaman dibangun sebagai berkas
+Tampilan admin Paketpas di alamat `/app` (satu-satunya tampilan admin). Halaman dibangun sebagai berkas
 statis (`output: "export"`) dan dilayani Laravel; datanya diambil dari
-controller admin yang sama dengan halaman Blade (`/admin/...`), yang
+controller admin (`/admin/...`), yang
 menjawab JSON bila permintaan membawa header `X-Paketpas-Client: next`.
 
 ## Perintah

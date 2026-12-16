@@ -16,6 +16,7 @@ use App\Services\StockApiSyncService;
 use App\Tenancy\TenantAgnosticUserProvider;
 use App\Tenancy\TenantContext;
 use App\Tenancy\TenantScope;
+use App\View\PageViewFinder;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -35,6 +36,9 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(ChannelRegistry::class);
         // Kunci marketplace dibaca sekali per permintaan / per pekerjaan antrean.
         $this->app->scoped(MarketplaceCredentials::class);
+
+        // Halaman admin dilayani Next.js; view tanpa berkas Blade jadi pengalih.
+        $this->app->bind('view.finder', fn ($app) => new PageViewFinder($app['files'], $app['config']['view.paths']));
     }
 
     /**

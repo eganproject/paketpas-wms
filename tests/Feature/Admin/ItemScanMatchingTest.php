@@ -164,8 +164,6 @@ class ItemScanMatchingTest extends TestCase
     {
         $this->actingAs($this->admin)->get(route('admin.outbounds.scan', $this->outbound))
             ->assertOk()
-            ->assertSee('Setiap barang bisa discan lewat barcode maupun SKU-nya.')
-            ->assertSee('Tanpa barcode — scan pakai SKU')
             ->assertSee('8991234500035');
     }
 

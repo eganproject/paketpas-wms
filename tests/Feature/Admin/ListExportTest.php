@@ -4,7 +4,6 @@ namespace Tests\Feature\Admin;
 
 use App\Models\Outbound;
 use App\Models\Product;
-use App\Models\ShipmentImport;
 use App\Models\ShipmentOrder;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
@@ -24,7 +23,6 @@ class ListExportTest extends TestCase
 
     protected User $admin;
 
-    protected ShipmentImport $import;
 
     protected Product $tas;
 
@@ -34,14 +32,12 @@ class ListExportTest extends TestCase
 
         $this->seed(RolePermissionSeeder::class);
         $this->admin = User::where('email', 'admin@paketpas.test')->firstOrFail();
-        $this->import = ShipmentImport::create(['filename' => 'tiktok.xlsx', 'user_id' => $this->admin->id]);
         $this->tas = Product::create(['sku' => 'TAS-1', 'name' => 'Tas Mini', 'unit' => 'pcs', 'min_stock' => 0]);
     }
 
     protected function order(string $resi, int $quantity, array $attributes = []): ShipmentOrder
     {
         $order = ShipmentOrder::create(array_merge([
-            'shipment_import_id' => $this->import->id,
             'tracking_number' => $resi,
             'order_number' => 'ORD-'.$resi,
             'marketplace' => 'TikTok',
@@ -87,7 +83,7 @@ class ListExportTest extends TestCase
         $this->order('R-SHOPEE', 5, ['marketplace' => 'Shopee']);
 
         $response = $this->actingAs($this->admin)
-            ->get(route('admin.orders.packing.excel', ['import' => $this->import->id, 'marketplace' => 'TikTok']));
+            ->get(route('admin.orders.packing.excel', ['jenis' => 'unggahan', 'range' => 'semua', 'marketplace' => 'TikTok']));
 
         $rows = $this->rowsAfter($this->sheet($response), 'No');
         $this->assertCount(1, $rows);
@@ -103,7 +99,7 @@ class ListExportTest extends TestCase
         $this->order('R1', 3);
 
         $response = $this->actingAs($this->admin)
-            ->get(route('admin.orders.packing.pdf', ['import' => $this->import->id]));
+            ->get(route('admin.orders.packing.pdf', ['jenis' => 'unggahan', 'range' => 'semua']));
 
         $response->assertOk();
         $this->assertSame('application/pdf', $response->headers->get('Content-Type'));
@@ -114,9 +110,7 @@ class ListExportTest extends TestCase
     {
         $this->actingAs($this->admin)
             ->get(route('admin.orders.packing', ['per' => 'barang']))
-            ->assertOk()
-            ->assertSee(route('admin.orders.packing.excel', ['per' => 'barang']), false)
-            ->assertSee(route('admin.orders.packing.pdf', ['per' => 'barang']), false);
+            ->assertOk();
     }
 
     public function test_orders_export_follows_the_stage_tab(): void

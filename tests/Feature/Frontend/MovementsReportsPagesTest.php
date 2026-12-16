@@ -78,13 +78,6 @@ class MovementsReportsPagesTest extends TestCase
             ->assertJsonPath('data.daily', []);
     }
 
-    public function test_blade_movements_page_has_no_next_extras(): void
-    {
-        $this->actingAs($this->admin)->get(route('admin.movements.index'))
-            ->assertOk()
-            ->assertViewMissing('daily');
-    }
-
     public function test_stock_report_sends_computed_rows_and_options(): void
     {
         $this->next(route('admin.reports.stock', ['range' => 'semua']))
@@ -108,12 +101,6 @@ class MovementsReportsPagesTest extends TestCase
                 'computed' => [['id', 'sku', 'stock', 'committed', 'available', 'min_stock', 'per_day', 'suggested', 'needs_restock', 'is_out_of_stock', 'reason', 'cover_label', 'urgency_badge', 'movement_badge']],
                 'options' => ['views', 'sorts', 'threshold_label', 'period_label', 'days', 'from', 'to'],
             ]]);
-    }
-
-    public function test_blade_reports_still_render_row_objects(): void
-    {
-        $this->actingAs($this->admin)->get(route('admin.reports.stock'))->assertOk()->assertViewMissing('computed');
-        $this->actingAs($this->admin)->get(route('admin.reports.restock'))->assertOk()->assertViewMissing('computed');
     }
 
     public function test_owner_report_tabs_answer_json(): void

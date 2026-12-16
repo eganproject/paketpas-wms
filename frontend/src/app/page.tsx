@@ -63,7 +63,6 @@ const SHORTCUTS = [
   { label: "QC Kemas", icon: Icons.packageCheck, href: "/admin/outbounds/marketplace", can: "outbounds.scan" },
   { label: "Serah Terima Paket", icon: Icons.truck, href: "/admin/outbounds/handover", can: "outbounds.view" },
   { label: "Stasiun Retur", icon: Icons.scan, href: "/admin/returns/marketplace", can: "returns.scan" },
-  { label: "Import Resi", icon: Icons.import, href: "/admin/imports/create", can: "imports.create" },
   { label: "Barang", icon: Icons.package, href: "/admin/products", can: "products.view" },
   { label: "Laporan Stok", icon: Icons.chart, href: "/admin/reports/stock", can: "reports.view" },
 ];
@@ -199,7 +198,7 @@ export default function DashboardPage() {
 
       {data?.trend?.length ? (
         <Card>
-          <CardHeader title="Aktivitas 14 hari terakhir" description="Unit masuk, unit terkirim, dan resi yang diunggah per hari." />
+          <CardHeader title="Aktivitas 14 hari terakhir" description="Unit masuk, unit terkirim, dan pesanan masuk per hari." />
           <CardBody>
             <ActivityTrend data={data.trend} />
           </CardBody>
@@ -278,7 +277,7 @@ export default function DashboardPage() {
         </Card>
 
         <Card>
-          <CardHeader title="Pesanan" description={`Resi yang diunggah ${period}, posisinya di alur gudang`} />
+          <CardHeader title="Pesanan" description={`Pesanan masuk ${period}, posisinya di alur gudang`} />
           <CardBody className="space-y-4">
             {STAGES.map((stage) => (
               <StageBar key={stage.key} label={stage.label} icon={stage.icon} value={data?.waybills[stage.key] ?? 0} max={waybillTotal} tone={stage.tone} bar={stage.bar} hint={stage.hint} />
@@ -300,7 +299,7 @@ export default function DashboardPage() {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
-          <CardHeader title="Pesanan per Ekspedisi" description={`Resi yang diunggah ${period}`} />
+          <CardHeader title="Pesanan per Ekspedisi" description={`Pesanan masuk ${period}`} />
           <CardBody className="space-y-4">
             {data && data.couriers.length === 0 ? (
               <EmptyState icon={Icons.clipboard} title="Belum ada data resi" description="Import berkas TikTok Shop atau Shopee untuk melihat sebaran ekspedisi." />
@@ -326,8 +325,8 @@ export default function DashboardPage() {
               })
             )}
             <Can ability="imports.view">
-              <Link href="/imports" className="flex items-center justify-between rounded-lg bg-stone-100 px-3 py-2 text-sm font-medium text-stone-800 transition-colors hover:bg-stone-200">
-                Lihat data resi <Icons.chevronRight className="size-4" aria-hidden="true" />
+              <Link href="/orders" className="flex items-center justify-between rounded-lg bg-stone-100 px-3 py-2 text-sm font-medium text-stone-800 transition-colors hover:bg-stone-200">
+                Lihat pesanan <Icons.chevronRight className="size-4" aria-hidden="true" />
               </Link>
             </Can>
           </CardBody>

@@ -10,13 +10,14 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Can, useSession } from "@/components/session";
 import { Icons } from "@/components/icons";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm";
-import { Input } from "@/components/ui/input";
+import { RangeField } from "@/components/orders/date-range-filter";
+import { DateRangePicker, standardPresets } from "@/components/ui/date-picker";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { getView, type Query } from "@/lib/api";
 import { showFlash } from "@/lib/flash";
@@ -258,15 +259,9 @@ export function useDocumentPage<T>(path: string | null, query?: Query, options: 
 
 /* ----------------------------------------------------- saringan tanggal -- */
 
-function shiftDays(iso: string, days: number): string {
-  const d = new Date(`${iso}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-}
-
 /**
- * Saringan rentang tanggal (x-ui.date-filter). Tanpa from/to Laravel memakai
- * hari ini; "Semua" dikirim sebagai range=semua.
+ * Saringan rentang tanggal. Tanpa from/to Laravel memakai hari ini; "Semua
+ * tanggal" dikirim sebagai range=semua.
  */
 export function DateRangeFilter({
   label = "Rentang tanggal",
@@ -283,59 +278,18 @@ export function DateRangeFilter({
   const all = get("range") === "semua";
   const from = all ? "" : get("from") || (get("to") ? "" : today);
   const to = all ? "" : get("to") || (get("from") ? "" : today);
-  const [open, setOpen] = useState(false);
-
-  const presets: Array<{ key: string; label: string; from: string | null; to: string | null; range?: string }> = [
-    { key: "today", label: "Hari ini", from: today, to: today },
-    { key: "7", label: "7 hari", from: shiftDays(today, -6), to: today },
-    { key: "month", label: "Bulan ini", from: `${today.slice(0, 8)}01`, to: today },
-  ];
-  if (allowAll) presets.push({ key: "all", label: "Semua", from: null, to: null, range: "semua" });
-
-  const active = all ? "all" : presets.find((p) => p.from === from && p.to === to)?.key ?? "custom";
 
   return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-xs font-medium text-stone-500">{label}</span>
-      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={label}>
-        {presets.map((preset) => (
-          <button
-            key={preset.key}
-            type="button"
-            aria-pressed={active === preset.key}
-            onClick={() => {
-              setOpen(false);
-              update(preset.range ? { range: preset.range, from: null, to: null } : { range: null, from: preset.from, to: preset.to });
-            }}
-            className={cn(
-              "h-8 rounded-full px-3 text-xs font-medium ring-1 ring-inset transition-colors",
-              active === preset.key ? "bg-ink text-white ring-ink" : "bg-white text-stone-600 ring-line hover:bg-stone-50",
-            )}
-          >
-            {preset.label}
-          </button>
-        ))}
-        <button
-          type="button"
-          aria-expanded={open || active === "custom"}
-          onClick={() => setOpen((v) => !v)}
-          className={cn(
-            "inline-flex h-8 items-center gap-1 rounded-full px-3 text-xs font-medium ring-1 ring-inset transition-colors",
-            active === "custom" ? "bg-ink text-white ring-ink" : "bg-white text-stone-600 ring-line hover:bg-stone-50",
-          )}
-        >
-          <Icons.calendar className="size-3.5" aria-hidden="true" />
-          {active === "custom" ? `${from || "…"} s/d ${to || "…"}` : "Pilih tanggal"}
-        </button>
-      </div>
-      {open || active === "custom" ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <Input type="date" aria-label="Dari tanggal" value={from} max={to || undefined} onChange={(e) => update({ range: null, from: e.target.value || null, to: to || null })} className="h-9 w-auto" />
-          <span className="text-xs text-stone-400">s/d</span>
-          <Input type="date" aria-label="Sampai tanggal" value={to} min={from || undefined} onChange={(e) => update({ range: null, from: from || null, to: e.target.value || null })} className="h-9 w-auto" />
-        </div>
-      ) : null}
-    </div>
+    <RangeField label={label}>
+      <DateRangePicker
+        label={label}
+        from={from}
+        to={to}
+        all={all}
+        presets={standardPresets({ allowAll })}
+        onChange={(next) => update(next.all ? { range: "semua", from: null, to: null } : { range: null, from: next.from, to: next.to })}
+      />
+    </RangeField>
   );
 }
 

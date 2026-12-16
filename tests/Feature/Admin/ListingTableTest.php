@@ -3,7 +3,6 @@
 namespace Tests\Feature\Admin;
 
 use App\Models\Product;
-use App\Models\ShipmentImport;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -46,9 +45,7 @@ class ListingTableTest extends TestCase
 
         $this->actingAs($this->admin)->get(route('admin.products.index'))
             ->assertOk()
-            ->assertViewHas('products', fn ($p) => $p->perPage() === 25 && $p->total() === 60)
-            ->assertSee('Baris per halaman')
-            ->assertSee('Menampilkan');
+            ->assertViewHas('products', fn ($p) => $p->perPage() === 25 && $p->total() === 60);
 
         $this->get(route('admin.products.index', ['per_page' => 50]))
             ->assertViewHas('products', fn ($p) => $p->perPage() === 50);
@@ -75,31 +72,6 @@ class ListingTableTest extends TestCase
             ->assertOk();
     }
 
-    public function test_sortable_header_links_keep_filters_and_reset_the_page(): void
-    {
-        $this->products(30);
-
-        $response = $this->actingAs($this->admin)
-            ->get(route('admin.products.index', ['search' => 'Barang', 'page' => 2, 'sort' => 'stock', 'dir' => 'desc']))
-            ->assertOk();
-
-        // Klik lagi kolom yang aktif membalik arah; filter tetap, halaman kembali ke 1.
-        $html = $response->getContent();
-        $this->assertMatchesRegularExpression('/href="[^"]*search=Barang[^"]*sort=stock[^"]*dir=asc"/', html_entity_decode($html));
-        $this->assertDoesNotMatchRegularExpression('/href="[^"]*page=2[^"]*sort=stock[^"]*dir=asc"/', html_entity_decode($html));
-    }
-
-    public function test_page_jump_and_numbers_render_when_there_are_many_pages(): void
-    {
-        $this->products(70);
-
-        $this->actingAs($this->admin)
-            ->get(route('admin.products.index', ['per_page' => 10]))
-            ->assertOk()
-            ->assertSee('data-page-jump', false)
-            ->assertSee('aria-current="page"', false);
-    }
-
     public function test_every_list_page_accepts_sort_and_page_size(): void
     {
         $this->products(3);
@@ -122,7 +94,6 @@ class ListingTableTest extends TestCase
             'admin.attendance.index' => ['name', 'shift', 'in', 'out', 'status'],
             'admin.attendance.report' => ['name', 'workdays', 'present', 'late', 'rate'],
             'admin.stock-api-access.index' => ['ip', 'label', 'status'],
-            'admin.imports.batches' => ['file', 'orders', 'items', 'unmatched', 'date'],
             'admin.imports.daily' => ['date', 'total', 'readiness'],
             'admin.imports.couriers' => ['courier', 'total', 'readiness'],
             'admin.orders.index' => [],
@@ -158,11 +129,7 @@ class ListingTableTest extends TestCase
 
         foreach (['JNE' => 3, 'J&T' => 1, 'SiCepat' => 2] as $courier => $count) {
             foreach (range(1, $count) as $i) {
-                $import = ShipmentImport::create([
-                    'filename' => 'tiktok.xlsx', 'source' => 'tiktok', 'row_count' => 1,
-                    'detected_columns' => ['tracking_number', 'sku'],
-                ]);
-                $order = $import->orders()->create([
+                $order = \App\Models\ShipmentOrder::create([
                     'tracking_number' => "{$courier}-{$i}",
                     'order_number' => "INV-{$courier}-{$i}",
                     'marketplace' => 'TikTok',
@@ -179,15 +146,13 @@ class ListingTableTest extends TestCase
         $this->actingAs($this->admin)
             ->get(route('admin.imports.couriers', ['sort' => 'total', 'dir' => 'asc']))
             ->assertOk()
-            ->assertSee('Belum QC')
             ->assertViewHas('couriers', fn ($p) => $p->first()->courier === 'J&T' && $p->total() === 3);
 
         $this->get(route('admin.imports.couriers', ['sort' => 'courier', 'dir' => 'desc']))
             ->assertViewHas('couriers', fn ($p) => $p->first()->courier === 'SiCepat');
 
         $this->get(route('admin.imports.couriers', ['sort' => 'awaiting', 'dir' => 'desc']))
-            ->assertOk()
-            ->assertSee('sort=awaiting', false);
+            ->assertOk();
 
         $this->get(route('admin.imports.daily', ['sort' => 'total', 'dir' => 'desc']))
             ->assertOk()
@@ -207,10 +172,6 @@ class ListingTableTest extends TestCase
                 $this->get(route('admin.orders.packing', ['jenis' => $type, 'resi_sort' => $key, 'resi_dir' => 'asc', 'resi_per_page' => 25]))->assertOk();
             }
         }
-
-        $this->get(route('admin.po-periods.index', ['sort' => 'current', 'dir' => 'desc']))
-            ->assertOk()
-            ->assertViewHas('owners', fn ($p) => $p->total() === 3);
 
         foreach (['name', 'start', 'end', 'tolerance', 'employees', 'status'] as $key) {
             $this->get(route('admin.work-shifts.index', ['sort' => $key, 'dir' => 'asc']))->assertOk();

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Http\Middleware\NextFrontendResponses;
 use App\Http\Requests\Admin\StoreRoleRequest;
 use App\Http\Requests\Admin\UpdateRoleRequest;
 use App\Models\Permission;
@@ -70,10 +69,7 @@ class RoleController extends Controller implements HasMiddleware
             'permissionGroups' => $this->permissionGroups(),
             'assigned' => $role->permissions->pluck('id')->all(),
             'grantable' => $this->grantable($role),
-        ] + (NextFrontendResponses::wantsNext($request)
-            // Blade menghitung ini langsung di view; tampilan Next.js butuh angkanya.
-            ? ['usersCount' => $role->users()->count()]
-            : []));
+        ] + (['usersCount' => $role->users()->count()]));
     }
 
     public function update(UpdateRoleRequest $request, Role $role): RedirectResponse
