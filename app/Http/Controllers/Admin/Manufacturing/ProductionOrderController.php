@@ -6,10 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\Bom;
 use App\Models\Material;
 use App\Models\MaterialWarehouseStock;
-use App\Models\Warehouse;
 use App\Models\Product;
 use App\Models\ProductionOrder;
+use App\Models\Warehouse;
 use App\Production\Production;
+use App\Support\DateRange;
 use App\Support\Listing;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
@@ -39,8 +40,11 @@ class ProductionOrderController extends Controller implements HasMiddleware
             ->search($request->string('search')->trim()->value())
             ->inWarehouse($request->input('warehouse'))
             ->when($request->filled('status'), fn ($query) => $query->where('status', $request->input('status')))
-            ->when($request->filled('from'), fn ($query) => $query->whereDate('date', '>=', $request->input('from')))
-            ->when($request->filled('to'), fn ($query) => $query->whereDate('date', '<=', $request->input('to')))
+            ->tap(fn ($query) => DateRange::constrain($query, 'date', $request->input('from'), $request->input('to')))
+            // Lewat target: belum selesai dan tanggal targetnya sudah lewat.
+            ->when($request->boolean('late'), fn ($query) => $query
+                ->whereIn('status', [ProductionOrder::STATUS_DRAFT, ProductionOrder::STATUS_IN_PROGRESS])
+                ->whereNotNull('target_date')->where('target_date', '<', today()->toDateString()))
             ->latest('date')->latest('id')
             ->paginate(Listing::perPage($request))
             ->withQueryString();
@@ -95,7 +99,7 @@ class ProductionOrderController extends Controller implements HasMiddleware
         return view('admin.production-orders.show', [
             'order' => $productionOrder,
             'materials' => $options,
-            'warehouse_name' => \App\Models\Warehouse::isMulti() ? $productionOrder->warehouse?->name : null,
+            'warehouse_name' => Warehouse::isMulti() ? $productionOrder->warehouse?->name : null,
         ]);
     }
 

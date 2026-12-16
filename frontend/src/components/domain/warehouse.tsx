@@ -82,3 +82,8 @@ export function WarehouseFilter({
     <Select aria-label="Gudang" value={value} onChange={(e) => onChange(e.target.value)} placeholder="Semua gudang" options={warehouseOptions(warehouses)} className={className} />
   );
 }
+
+/** Saringan gudang untuk FilterBar; tersembunyi bila hanya satu gudang. */
+export function warehouseFilterDef(warehouses: WarehouseOption[] | undefined | null, { primary = true, key = "warehouse" }: { primary?: boolean; key?: string } = {}) {
+  return { kind: "select" as const, key, label: "Gudang", options: warehouseOptions(warehouses), primary, hidden: !hasManyWarehouses(warehouses) };
+}

@@ -13,6 +13,7 @@ use App\Models\PurchaseOrderItem;
 use App\Models\Supplier;
 use App\Models\Warehouse;
 use App\Purchasing\Purchasing;
+use App\Support\DateRange;
 use App\Support\Listing;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
@@ -20,6 +21,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class PurchaseOrderController extends Controller implements HasMiddleware
@@ -44,8 +46,7 @@ class PurchaseOrderController extends Controller implements HasMiddleware
             ->when($request->filled('status'), fn ($query) => $query->where('status', $request->input('status')))
             ->when($request->filled('supplier'), fn ($query) => $query->where('supplier_id', $request->integer('supplier')))
             ->inWarehouse($request->input('warehouse'))
-            ->when($request->filled('from'), fn ($query) => $query->whereDate('date', '>=', $request->input('from')))
-            ->when($request->filled('to'), fn ($query) => $query->whereDate('date', '<=', $request->input('to')));
+            ->tap(fn ($query) => DateRange::constrain($query, 'date', $request->input('from'), $request->input('to')));
 
         $orders = (clone $base)
             ->with(['supplier:id,code,name', 'warehouse:id,name'])
@@ -276,7 +277,7 @@ class PurchaseOrderController extends Controller implements HasMiddleware
             $errors["items.{$index}.".($data['items'][$index]['item_type'] === 'material' ? 'material_id' : 'product_id')] = 'Barang yang sama sudah ada di baris lain.';
         }
         if ($errors) {
-            throw \Illuminate\Validation\ValidationException::withMessages($errors);
+            throw ValidationException::withMessages($errors);
         }
 
         return [

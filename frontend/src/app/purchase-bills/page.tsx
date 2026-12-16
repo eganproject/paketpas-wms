@@ -1,6 +1,7 @@
 "use client";
 
-import { Select } from "@/components/ui/input";
+import { toOptions } from "@/components/ui/filter-bar";
+
 import { StatCard, StatGrid } from "@/components/ui/stat";
 import { ListPage, StatusBadge } from "@/components/manufacturing/kit";
 import type { OptionRowList, PurchaseBillRow, SupplierRef } from "@/components/manufacturing/types";
@@ -31,9 +32,11 @@ export default function PurchaseBillsPage() {
       detailHref={(row) => `/admin/purchase-bills/${row.id}`}
       emptyTitle="Belum ada tagihan"
       emptyDescription="Tagihan dicatat dari halaman PO setelah barang diterima."
-      extraFilters={({ get, update }, data) =>
-        data?.suppliers.length ? <Select className="w-48" value={get("supplier")} onChange={(e) => update({ supplier: e.target.value })} placeholder="Semua pemasok" options={data.suppliers.map((s) => ({ value: s.id, label: s.name }))} aria-label="Pemasok" /> : null
-      }
+      filters={(data) => [
+        { kind: "date", label: "Tanggal tagihan", primary: true },
+        { kind: "select", key: "supplier", label: "Pemasok", options: toOptions(data?.suppliers), primary: true },
+        { kind: "date", label: "Jatuh tempo", from: "due_from", to: "due_to", range: "due_range" },
+      ]}
       stats={(d) => (
         <StatGrid>
           <StatCard label="Tagihan belum lunas" value={formatNumber(d.summary.open)} />

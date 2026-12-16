@@ -1,6 +1,6 @@
 "use client";
 
-import { WarehouseFilter, type WarehouseOption } from "@/components/domain/warehouse";
+import { warehouseFilterDef, type WarehouseOption } from "@/components/domain/warehouse";
 import { ListPage } from "@/components/manufacturing/kit";
 import type { MaterialAdjustmentRow, OptionRowList } from "@/components/manufacturing/types";
 import { formatDate, formatNumber } from "@/lib/format";
@@ -31,7 +31,7 @@ export default function MaterialAdjustmentsPage() {
         { value: "usage", label: "Pemakaian lain" },
         { value: "transfer", label: "Pindah gudang" },
       ]}
-      extraFilters={({ get, update }, data) => <WarehouseFilter warehouses={data?.warehouses} value={get("warehouse")} onChange={(warehouse) => update({ warehouse })} />}
+      filters={(data) => [{ kind: "date", label: "Tanggal", primary: true }, warehouseFilterDef(data?.warehouses)]}
       searchPlaceholder="Cari nomor atau catatan…"
       detailHref={(row) => `/admin/material-adjustments/${row.id}`}
       emptyTitle="Belum ada penyesuaian bahan"

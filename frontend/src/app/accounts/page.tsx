@@ -11,7 +11,8 @@ import { DataTable } from "@/components/ui/data-table";
 import { Modal } from "@/components/ui/dialog";
 import { ErrorState } from "@/components/ui/feedback";
 import { Field } from "@/components/ui/field";
-import { FilterChips } from "@/components/ui/filters";
+import { FilterBar } from "@/components/ui/filter-bar";
+import { useQueryState } from "@/hooks/use-query-state";
 import { Checkbox, Input, Select } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import type { OptionRow } from "@/components/manufacturing/kit";
@@ -86,10 +87,19 @@ function AccountModal({ account, types, onClose }: { account: AccountBalanceRow 
 }
 
 export default function AccountsPage() {
-  const [type, setType] = useState("");
+  const { get } = useQueryState();
+  const type = get("type");
+  const term = get("search").trim().toLowerCase();
+  const status = get("status");
   const [editing, setEditing] = useState<AccountBalanceRow | null | undefined>(undefined);
   const { data, isLoading, error, refetch } = useAdminPage<Data>("/admin/accounts");
-  const rows = (data?.accounts ?? []).filter((a) => !type || a.type === type);
+  // Bagan akun kecil dan tidak berhalaman, jadi disaring di peramban.
+  const rows = (data?.accounts ?? []).filter(
+    (a) =>
+      (!type || a.type === type) &&
+      (!term || a.code.toLowerCase().includes(term) || a.name.toLowerCase().includes(term)) &&
+      (!status || (status === "active" && a.is_active) || (status === "inactive" && !a.is_active) || (status === "system" && Boolean(a.system_key))),
+  );
   const typeLabel = (value: string) => data?.types.find((t) => t.value === value)?.label ?? value;
 
   return (
@@ -107,7 +117,23 @@ export default function AccountsPage() {
       />
       <Card className="overflow-hidden">
         <div className="border-b border-line p-3 sm:p-4">
-          <FilterChips label="Tipe" value={type} onChange={setType} chips={[{ value: "", label: "Semua" }, ...(data?.types ?? [])]} />
+          <FilterBar
+            search="Cari kode atau nama akun…"
+            chips={{ key: "type", label: "Tipe", chips: data?.types ?? [] }}
+            filters={[
+              {
+                kind: "select",
+                key: "status",
+                label: "Status",
+                primary: true,
+                options: [
+                  { value: "active", label: "Aktif" },
+                  { value: "inactive", label: "Nonaktif" },
+                  { value: "system", label: "Akun sistem" },
+                ],
+              },
+            ]}
+          />
         </div>
         {error ? (
           <ErrorState error={error} onRetry={() => refetch()} />

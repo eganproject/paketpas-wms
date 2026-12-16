@@ -34,11 +34,16 @@ class BomController extends Controller implements HasMiddleware
             ->with(['product:id,sku,name,unit,cost,stock', 'items.material:id,code,name,unit,cost'])
             ->withCount('items')
             ->when($term, fn ($query) => $query->whereHas('product', fn ($query) => $query->whereLike('name', "%{$term}%")->orWhereLike('sku', "%{$term}%")))
+            // Resep mana saja yang memakai satu bahan (mis. sebelum mengganti kain).
+            ->when($request->integer('material'), fn ($query, int $material) => $query->whereHas('items', fn ($items) => $items->where('material_id', $material)))
             ->latest('id')
             ->paginate(Listing::perPage($request))
             ->withQueryString();
 
-        return view('admin.boms.index', ['boms' => $boms]);
+        return view('admin.boms.index', [
+            'boms' => $boms,
+            'materials' => Material::query()->orderBy('name')->get(['id', 'code', 'name']),
+        ]);
     }
 
     public function create(Request $request): View

@@ -1,8 +1,9 @@
 "use client";
 
-import { Select } from "@/components/ui/input";
+import { toOptions } from "@/components/ui/filter-bar";
+
 import { StatCard, StatGrid } from "@/components/ui/stat";
-import { WarehouseFilter, type WarehouseOption } from "@/components/domain/warehouse";
+import { warehouseFilterDef, type WarehouseOption } from "@/components/domain/warehouse";
 import { ListPage, StatusBadge } from "@/components/manufacturing/kit";
 import type { OptionRowList, PurchaseOrderRow, SupplierRef } from "@/components/manufacturing/types";
 import { formatDate, formatNumber, formatRupiah } from "@/lib/format";
@@ -38,12 +39,11 @@ export default function PurchaseOrdersPage() {
       detailHref={(row) => `/admin/purchase-orders/${row.id}`}
       emptyTitle="Belum ada PO"
       emptyDescription="Buat PO ke pemasok untuk bahan baku atau barang jadi."
-      extraFilters={({ get, update }, data) => (
-        <>
-          <WarehouseFilter warehouses={data?.warehouses} value={get("warehouse")} onChange={(warehouse) => update({ warehouse })} />
-          {data?.suppliers.length ? <Select className="w-48" value={get("supplier")} onChange={(e) => update({ supplier: e.target.value })} placeholder="Semua pemasok" options={data.suppliers.map((s) => ({ value: s.id, label: s.name }))} aria-label="Pemasok" /> : null}
-        </>
-      )}
+      filters={(data) => [
+        { kind: "date", label: "Tanggal PO", primary: true },
+        { kind: "select", key: "supplier", label: "Pemasok", options: toOptions(data?.suppliers), primary: true },
+        warehouseFilterDef(data?.warehouses, { primary: false }),
+      ]}
       stats={(d) => (
         <StatGrid>
           <StatCard label="PO berjalan" value={formatNumber(d.summary.open)} hint="Dipesan atau diterima sebagian" />

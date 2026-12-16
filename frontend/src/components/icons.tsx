@@ -5,6 +5,8 @@
 import type { LucideIcon, LucideProps } from "lucide-react";
 import {
   BookOpen,
+  Pin,
+  PinOff,
   Factory,
   Scissors,
   ShoppingBasket,
@@ -226,6 +228,8 @@ export const Icons = {
   wallet: Wallet,
   warehouse: Warehouse,
   close: X,
+  pin: Pin,
+  unpin: PinOff,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof Icons;
@@ -253,6 +257,7 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   layers: Layers,
   list: List,
   "map-pin": MapPin,
+  percent: Percent,
   marketplace: StoreIcon,
   material: Scissors,
   move: ArrowLeftRight,

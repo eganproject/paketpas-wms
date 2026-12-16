@@ -1,8 +1,7 @@
 "use client";
 
-import { DateRangePicker } from "@/components/ui/date-picker";
 import { StatCard, StatGrid } from "@/components/ui/stat";
-import { WarehouseFilter, type WarehouseOption } from "@/components/domain/warehouse";
+import { warehouseFilterDef, type WarehouseOption } from "@/components/domain/warehouse";
 import { ListPage, StatusBadge, formatQty } from "@/components/manufacturing/kit";
 import type { ProductionOrderRow } from "@/components/manufacturing/types";
 import { formatDate, formatNumber, formatRupiah } from "@/lib/format";
@@ -34,12 +33,11 @@ export default function ProductionOrdersPage() {
       detailHref={(row) => `/admin/production-orders/${row.id}`}
       emptyTitle="Belum ada produksi"
       emptyDescription="Buat rencana produksi dari resep barang jadi."
-      extraFilters={({ get, update }, data) => (
-        <>
-          <WarehouseFilter warehouses={data?.warehouses} value={get("warehouse")} onChange={(warehouse) => update({ warehouse })} />
-          <DateRangePicker from={get("from")} to={get("to")} all={!get("from") && !get("to")} onChange={(next) => update({ from: next.from ?? "", to: next.to ?? "" })} />
-        </>
-      )}
+      filters={(data) => [
+        { kind: "date", label: "Tanggal", primary: true },
+        warehouseFilterDef(data?.warehouses),
+        { kind: "select", key: "late", label: "Target", options: [{ value: "1", label: "Lewat target" }], placeholder: "Semua target" },
+      ]}
       stats={(d) => (
         <StatGrid>
           <StatCard label="Rencana" value={formatNumber(d.summary.draft)} />

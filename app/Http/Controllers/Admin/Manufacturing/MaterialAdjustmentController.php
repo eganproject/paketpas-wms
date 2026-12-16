@@ -2,13 +2,17 @@
 
 namespace App\Http\Controllers\Admin\Manufacturing;
 
+use App\Events\InventoryDocumentPosted;
 use App\Http\Controllers\Controller;
 use App\Inventory\MaterialStock;
 use App\Models\Material;
 use App\Models\MaterialAdjustment;
+use App\Models\MaterialMovement;
 use App\Models\MaterialWarehouseStock;
 use App\Models\Warehouse;
+use App\Support\DateRange;
 use App\Support\Listing;
+use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -37,6 +41,7 @@ class MaterialAdjustmentController extends Controller implements HasMiddleware
             ->withCount('items')
             ->search($request->string('search')->trim()->value())
             ->when($request->filled('reason'), fn ($query) => $query->where('reason', $request->input('reason')))
+            ->tap(fn ($query) => DateRange::constrain($query, 'date', $request->input('from'), $request->input('to')))
             ->when($request->filled('warehouse'), fn ($query) => $query->where(fn ($q) => $q->where('warehouse_id', $request->integer('warehouse'))
                 ->orWhere('to_warehouse_id', $request->integer('warehouse'))))
             ->latest('date')->latest('id')
@@ -73,7 +78,7 @@ class MaterialAdjustmentController extends Controller implements HasMiddleware
             'to_warehouse_id' => ['nullable', 'required_if:reason,'.MaterialAdjustment::REASON_TRANSFER, ...array_slice(Warehouse::rule(), 1), 'different:warehouse_id'],
             'note' => ['nullable', 'string', 'max:255'],
             'items' => ['required', 'array', 'min:1', 'max:200'],
-            'items.*.material_id' => ['required', 'integer', 'distinct', Rule::exists('materials', 'id')->where('tenant_id', \App\Tenancy\TenantContext::current()->require())],
+            'items.*.material_id' => ['required', 'integer', 'distinct', Rule::exists('materials', 'id')->where('tenant_id', TenantContext::current()->require())],
             'items.*.direction' => ['nullable', 'required_unless:reason,'.MaterialAdjustment::REASON_TRANSFER, Rule::in(['in', 'out'])],
             'items.*.quantity' => ['required', 'numeric', 'gt:0', 'max:9999999999'],
             'items.*.unit_cost' => ['nullable', 'numeric', 'min:0', 'max:9999999999'],
@@ -144,7 +149,7 @@ class MaterialAdjustmentController extends Controller implements HasMiddleware
             return $adjustment;
         });
 
-        event(new \App\Events\InventoryDocumentPosted($adjustment));
+        event(new InventoryDocumentPosted($adjustment));
 
         return redirect()
             ->route('admin.material-adjustments.show', $adjustment)
@@ -157,7 +162,7 @@ class MaterialAdjustmentController extends Controller implements HasMiddleware
 
         return view('admin.material-adjustments.show', [
             'adjustment' => $materialAdjustment,
-            'movements' => $materialAdjustment->getMorphClass() ? \App\Models\MaterialMovement::query()
+            'movements' => $materialAdjustment->getMorphClass() ? MaterialMovement::query()
                 ->where('reference_type', $materialAdjustment->getMorphClass())
                 ->where('reference_id', $materialAdjustment->id)
                 ->with('material:id,code,name,unit', 'warehouse:id,name')->orderBy('id')->get() : collect(),

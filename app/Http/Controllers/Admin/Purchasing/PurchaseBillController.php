@@ -8,6 +8,7 @@ use App\Models\PurchaseBill;
 use App\Models\PurchasePayment;
 use App\Models\Supplier;
 use App\Purchasing\Purchasing;
+use App\Support\DateRange;
 use App\Support\Listing;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -41,6 +42,8 @@ class PurchaseBillController extends Controller implements HasMiddleware
                 ->whereNotNull('due_date')->whereDate('due_date', '<', today()))
             ->when($status && array_key_exists($status, PurchaseBill::STATUSES), fn ($query) => $query->where('status', $status))
             ->when($request->filled('supplier'), fn ($query) => $query->where('supplier_id', $request->integer('supplier')))
+            ->tap(fn ($query) => DateRange::constrain($query, 'date', $request->input('from'), $request->input('to')))
+            ->tap(fn ($query) => DateRange::constrain($query, 'due_date', $request->input('due_from'), $request->input('due_to')))
             ->latest('date')->latest('id')
             ->tap(fn ($query) => Listing::sort($query, $request, [
                 'code' => 'code', 'date' => 'date', 'due_date' => 'due_date', 'total' => 'total',
