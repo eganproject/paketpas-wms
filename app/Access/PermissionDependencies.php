@@ -23,6 +23,11 @@ final class PermissionDependencies
         // Buku besar memuat HPP dan penjualan per transaksi: sama dengan laporan keuangan.
         'journals.view' => ['fields.cost', 'fields.profit'],
         'accounts.view' => ['fields.cost', 'fields.profit'],
+        // Menghitung, menyetujui, dan mengatur gaji tidak mungkin tanpa melihat angkanya.
+        // payroll.view saja tanpa fields.salary = hanya status & daftar, tanpa nominal.
+        'payroll.manage' => ['fields.salary', 'payroll.view'],
+        'payroll.approve' => ['fields.salary', 'payroll.view'],
+        'payroll.settings' => ['fields.salary', 'payroll.view'],
     ];
 
     /** @return list<string> */

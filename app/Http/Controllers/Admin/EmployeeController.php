@@ -91,6 +91,10 @@ class EmployeeController extends Controller implements HasMiddleware
             return back()->with('error', 'Karyawan ini sudah punya riwayat absensi. Nonaktifkan saja supaya riwayatnya tetap ada.');
         }
 
+        if ($employee->payslips()->exists()) {
+            return back()->with('error', 'Karyawan ini sudah punya slip gaji. Nonaktifkan saja supaya riwayat gajinya tetap ada.');
+        }
+
         $employee->delete();
 
         return redirect()

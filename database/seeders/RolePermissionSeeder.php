@@ -147,6 +147,7 @@ class RolePermissionSeeder extends Seeder
             'fields.cost' => 'Melihat HPP / harga modal barang',
             'fields.profit' => 'Melihat laba, margin, potongan & dana cair marketplace',
             'fields.selling_price' => 'Melihat harga jual & nilai penjualan',
+            'fields.salary' => 'Melihat gaji pokok, tunjangan, potongan, iuran BPJS, PPh 21 & gaji bersih',
         ],
         'Langganan' => [
             'billing.view' => 'Melihat paket, pemakaian & invoice langganan Paketpas',
@@ -204,6 +205,12 @@ class RolePermissionSeeder extends Seeder
             'employees.delete' => 'Menghapus karyawan',
             'work-shifts.view' => 'Melihat jam kerja & hari libur',
             'work-shifts.update' => 'Mengatur jam kerja & hari libur',
+        ],
+        'Penggajian' => [
+            'payroll.view' => 'Melihat proses gaji, slip, dan profil gaji karyawan',
+            'payroll.manage' => 'Membuat dan menghitung gaji (draft), mengubah profil gaji karyawan',
+            'payroll.approve' => 'Menyetujui, membuka kembali, dan menandai gaji dibayar',
+            'payroll.settings' => 'Mengatur komponen gaji, BPJS, PPh 21, dan tabel pajak',
         ],
     ];
 

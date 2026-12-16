@@ -275,7 +275,7 @@ class PlanModulesTest extends TestCase
 
         // Kode modul tak dikenal ditolak.
         $this->actingAs($this->platformAdmin)
-            ->put(route('admin.platform.plans.update', $plan), $payload + ['modules' => ['payroll']])
+            ->put(route('admin.platform.plans.update', $plan), $payload + ['modules' => ['modul-tak-dikenal']])
             ->assertSessionHasErrors('modules.0');
 
         // Paket baru dengan modul.
