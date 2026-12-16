@@ -24,6 +24,8 @@ class ModuleAccess
 {
     public const ATTENDANCE = 'attendance';
 
+    public const MULTI_WAREHOUSE = 'multi_warehouse';
+
     /**
      * Modul yang bisa dijual terpisah.
      *
@@ -39,6 +41,11 @@ class ModuleAccess
             'label' => 'Absensi & Karyawan',
             'description' => 'Kehadiran, izin/cuti, rekap, data karyawan, jabatan, jam kerja, lokasi & mesin absen, absen dari HP.',
             'abilities' => ['attendance.', 'leaves.', 'attendance-settings.', 'employees.', 'work-shifts.'],
+        ],
+        self::MULTI_WAREHOUSE => [
+            'label' => 'Multi Gudang',
+            'description' => 'Stok per gudang, pindah stok antar gudang, gudang pengirim pesanan, sumber stok per toko marketplace.',
+            'abilities' => ['warehouses.', 'transfers.'],
         ],
     ];
 

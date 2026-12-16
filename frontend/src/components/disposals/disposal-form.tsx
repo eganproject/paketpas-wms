@@ -6,6 +6,7 @@
  * barcode bisa dipakai langsung di kotak pencarian (kode persis didahulukan).
  */
 
+import { defaultWarehouseId, hasManyWarehouses, WarehouseField, type WarehouseOption } from "@/components/domain/warehouse";
 import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Icons } from "@/components/icons";
@@ -30,6 +31,9 @@ export interface DisposalFormData {
   /** Tindakan yang dipilih dari tombol cepat di tab Stok Karantina. */
   preselectedAction?: string | null;
   suppliers: Array<{ id: number; name: string }>;
+  warehouses?: WarehouseOption[];
+  /** product_id => warehouse_id => saldo. */
+  warehouse_stocks?: Record<string, Record<string, { stock: number; damaged_stock: number }>> | [];
   /** Barang yang boleh menjadi hasil rakit ulang (semua barang satuan aktif). */
   outputProducts?: DisposalProduct[];
   canProcess?: boolean;
@@ -198,7 +202,17 @@ export function DisposalForm({ data }: { data: DisposalFormData }) {
   const listId = useId();
   const fromGood = data.bucket === "good";
   const balanceLabel = fromGood ? "layak jual" : "karantina";
-  const available = (p: DisposalProduct | undefined) => Number((fromGood ? p?.stock : p?.damaged_stock) ?? 0);
+  const [warehouseId, setWarehouseId] = useState(() => defaultWarehouseId(data.warehouses));
+  const balances = hasManyWarehouses(data.warehouses) && data.warehouse_stocks && !Array.isArray(data.warehouse_stocks) ? data.warehouse_stocks : null;
+  // Saldo yang bisa dikeluarkan: saldo gudang terpilih bila ada beberapa gudang.
+  const available = (p: DisposalProduct | undefined) => {
+    if (!p) return 0;
+    if (balances) {
+      const b = balances[String(p.id)]?.[warehouseId];
+      return Number((fromGood ? b?.stock : b?.damaged_stock) ?? 0);
+    }
+    return Number((fromGood ? p.stock : p.damaged_stock) ?? 0);
+  };
   const byId = useMemo(() => new Map(data.products.map((p) => [p.id, p])), [data.products]);
 
   const initialAction = data.preselectedAction && actionsFor(data.bucket).some((a) => a.value === data.preselectedAction) ? data.preselectedAction : "dibuang";
@@ -306,6 +320,7 @@ export function DisposalForm({ data }: { data: DisposalFormData }) {
       body: {
         bucket: data.bucket,
         date: v.date,
+        warehouse_id: warehouseId || null,
         action: v.action,
         supplier_id: v.action === "dikembalikan" ? v.supplier_id || null : null,
         note: v.note || null,
@@ -513,6 +528,7 @@ export function DisposalForm({ data }: { data: DisposalFormData }) {
               <Field label="Tanggal" error={form.error("date")} required>
                 <DateInput value={form.values.date} onChange={(e) => form.set("date", e.target.value)} />
               </Field>
+              <WarehouseField warehouses={data.warehouses} value={warehouseId} onChange={setWarehouseId} error={form.error("warehouse_id")} hint="Gudang asal barang. Saldo di daftar mengikuti gudang ini; hasil rakit ulang masuk ke gudang yang sama." />
               <fieldset className="space-y-2">
                 <legend className="sr-only">Tindakan</legend>
                 {actions.map((option) => (

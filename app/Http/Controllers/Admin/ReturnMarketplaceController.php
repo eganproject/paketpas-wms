@@ -617,6 +617,8 @@ class ReturnMarketplaceController extends Controller implements HasMiddleware
                 'code' => ReturnReceipt::nextCode(),
                 'date' => now()->toDateString(),
                 'type' => ReturnReceipt::TYPE_MARKETPLACE,
+                // Retur kembali ke gudang yang mengirim pesanannya.
+                'warehouse_id' => $order->warehouseId(),
                 'user_id' => auth()->id(),
             ]);
 

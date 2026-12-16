@@ -104,6 +104,9 @@ class OutboundMarketplaceController extends Controller implements HasMiddleware
 
     protected function payload(Outbound $outbound, ?ShipmentOrder $order): JsonResponse
     {
+        // Stok gudang pengirim, bukan total semua gudang.
+        $warehouseStock = \App\Models\WarehouseStock::goodIn($outbound->warehouseId(), $outbound->items->pluck('product_id'));
+
         return response()->json([
             'outbound' => [
                 'id' => $outbound->id,
@@ -123,7 +126,7 @@ class OutboundMarketplaceController extends Controller implements HasMiddleware
                 'barcode' => $item->product->barcode,
                 'image_url' => $item->product->image_url,
                 'unit' => $item->product->unit,
-                'stock' => $item->product->stock,
+                'stock' => $warehouseStock[$item->product_id] ?? 0,
                 'quantity' => $item->quantity,
             ])->values(),
             // Paket yang menghasilkan baris di atas. Yang discan tetap
@@ -190,7 +193,7 @@ class OutboundMarketplaceController extends Controller implements HasMiddleware
                 'quantity' => $item->quantity - $item->scanned_quantity,
             ])->all();
 
-            if ($shortages = $this->scanner->stockShortages($lines)) {
+            if ($shortages = $this->scanner->stockShortages($lines, $outbound->warehouseId())) {
                 throw ValidationException::withMessages(['code' => $shortages]);
             }
 
@@ -264,7 +267,7 @@ class OutboundMarketplaceController extends Controller implements HasMiddleware
         // Yang diperiksa adalah barang hasil pemecahan, bukan SKU paketnya —
         // sehingga pesannya menyebut komponen mana yang kurang, yang memang
         // satu-satunya hal yang bisa ditindaklanjuti operator.
-        if ($shortages = $this->scanner->stockShortages($lines->items)) {
+        if ($shortages = $this->scanner->stockShortages($lines->items, $order->warehouseId())) {
             throw ValidationException::withMessages([
                 'code' => $shortages,
             ]);
@@ -279,6 +282,8 @@ class OutboundMarketplaceController extends Controller implements HasMiddleware
             ]);
 
             $outbound->fill([
+                // Paket dikirim dari gudang pengirim pesanannya.
+                'warehouse_id' => $order->warehouseId(),
                 'recipient' => $order->buyer_name ?: ($order->store_name ?: 'Pembeli marketplace'),
                 'tracking_number' => $order->tracking_number,
                 'shipment_order_id' => $order->id,

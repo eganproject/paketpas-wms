@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Models\Warehouse;
 use App\Http\Controllers\Controller;
 use App\Support\DateRange;
 use App\Http\Requests\Admin\StoreInboundRequest;
@@ -45,7 +46,7 @@ class InboundController extends Controller implements HasMiddleware
     {
         $inbounds = $this->filtered($request)
             // Nama pemasok tampil di setiap baris tabel.
-            ->with(['user', 'supplier'])
+            ->with(['user', 'supplier', 'warehouse:id,name'])
             ->withCount('items')
             ->withSum('items', 'quantity')
             ->latest('date')
@@ -76,6 +77,7 @@ class InboundController extends Controller implements HasMiddleware
             ->map(fn ($count) => (int) $count);
 
         return view('admin.inbounds.index', [
+            'warehouses' => Warehouse::options(),
             'inbounds' => $inbounds,
             'status_counts' => $statusCounts,
         ]);
@@ -106,6 +108,7 @@ class InboundController extends Controller implements HasMiddleware
     protected function filtered(Request $request): Builder
     {
         return Inbound::query()
+            ->inWarehouse($request->input('warehouse'))
             ->search($request->string('search')->trim()->value())
             ->when($request->filled('status'), fn ($query) => $query->where('status', $request->string('status')))
             ->dateBetween(DateRange::fromRequest($request));
@@ -114,6 +117,7 @@ class InboundController extends Controller implements HasMiddleware
     public function create(): View
     {
         return view('admin.inbounds.create', [
+            'warehouses' => Warehouse::options(),
             'inbound' => null,
             'code' => Inbound::nextCode(),
             'products' => $this->products(),
@@ -128,6 +132,7 @@ class InboundController extends Controller implements HasMiddleware
 
         $inbound = DB::transaction(function () use ($data) {
             $inbound = Inbound::create([
+                'warehouse_id' => $data['warehouse_id'] ?? null,
                 'code' => Inbound::nextCode(),
                 'date' => $data['date'],
                 'supplier_id' => $data['supplier_id'] ?? null,
@@ -158,7 +163,7 @@ class InboundController extends Controller implements HasMiddleware
         $inbound->load(['items.product', 'user']);
 
         // Relasi persetujuan dibaca tampilan Next.js.
-        $inbound->load(['supplier', 'submitter', 'approver', 'rejecter']);
+        $inbound->load(['warehouse', 'supplier', 'submitter', 'approver', 'rejecter']);
 
         return view('admin.inbounds.show', compact('inbound'));
     }
@@ -174,6 +179,7 @@ class InboundController extends Controller implements HasMiddleware
         }
 
         return view('admin.inbounds.edit', [
+            'warehouses' => Warehouse::options(),
             'inbound' => $inbound->load('items.product'),
             'code' => $inbound->code,
             'products' => $this->products(),
@@ -198,6 +204,7 @@ class InboundController extends Controller implements HasMiddleware
             }
 
             $inbound->update([
+                'warehouse_id' => $data['warehouse_id'] ?? $inbound->warehouse_id,
                 'date' => $data['date'],
                 'supplier_id' => $data['supplier_id'] ?? null,
                 'reference' => $data['reference'] ?? null,

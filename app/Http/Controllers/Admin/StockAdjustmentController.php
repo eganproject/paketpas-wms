@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Models\Warehouse;
 use App\Http\Controllers\Controller;
 use App\Support\DateRange;
 use App\Http\Requests\Admin\StoreStockAdjustmentRequest;
@@ -135,6 +136,7 @@ class StockAdjustmentController extends Controller implements HasMiddleware
     protected function filtered(Request $request): \Illuminate\Database\Eloquent\Builder
     {
         return StockAdjustment::query()
+            ->inWarehouse($request->input('warehouse'))
             ->search($request->string('search')->trim()->value())
             ->when($request->filled('status'), fn ($query) => $query->where('status', $request->string('status')))
             ->when($request->filled('reason'), fn ($query) => $query->where('reason', $request->string('reason')))
@@ -148,7 +150,7 @@ class StockAdjustmentController extends Controller implements HasMiddleware
     public function index(Request $request): View
     {
         $adjustments = $this->filtered($request)
-            ->with(['user', 'items'])
+            ->with(['user', 'items', 'warehouse:id,name'])
             ->withCount('items')
             ->tap(fn ($query) => Listing::sort($query, $request, [
                 'date' => fn ($query, $dir) => $query->orderBy('date', $dir)->orderBy('id', $dir),
@@ -160,6 +162,7 @@ class StockAdjustmentController extends Controller implements HasMiddleware
             ->withQueryString();
 
         return view('admin.adjustments.index', [
+            'warehouses' => Warehouse::options(),
             'adjustments' => $adjustments,
             'reasons' => [...StockAdjustment::reasons(), ...StockAdjustment::legacyReasons()],
         ]);
@@ -168,6 +171,8 @@ class StockAdjustmentController extends Controller implements HasMiddleware
     public function create(): View
     {
         return view('admin.adjustments.create', [
+            'warehouses' => Warehouse::options(),
+            'warehouse_stocks' => $this->warehouseStocks(),
             'adjustment' => null,
             'code' => StockAdjustment::nextCode(),
             'products' => $this->products(),
@@ -181,6 +186,7 @@ class StockAdjustmentController extends Controller implements HasMiddleware
 
         $adjustment = DB::transaction(function () use ($data) {
             $adjustment = StockAdjustment::create([
+                'warehouse_id' => $data['warehouse_id'] ?? null,
                 'code' => StockAdjustment::nextCode(),
                 'date' => $data['date'],
                 'bucket' => $data['bucket'],
@@ -190,7 +196,7 @@ class StockAdjustmentController extends Controller implements HasMiddleware
                 'user_id' => auth()->id(),
             ]);
 
-            $adjustment->items()->createMany($this->buildLines($data['items'] ?? [], $data['bucket']));
+            $adjustment->items()->createMany($this->buildLines($data['items'] ?? [], $data['bucket'], $adjustment->warehouseId()));
 
             return $adjustment;
         });
@@ -207,7 +213,7 @@ class StockAdjustmentController extends Controller implements HasMiddleware
 
     public function show(StockAdjustment $adjustment): View
     {
-        $adjustment->load(['items.product', 'user', 'submitter', 'approver', 'rejecter']);
+        $adjustment->load(['warehouse', 'items.product', 'user', 'submitter', 'approver', 'rejecter']);
 
         return view('admin.adjustments.show', compact('adjustment'));
     }
@@ -223,6 +229,8 @@ class StockAdjustmentController extends Controller implements HasMiddleware
         }
 
         return view('admin.adjustments.edit', [
+            'warehouses' => Warehouse::options(),
+            'warehouse_stocks' => $this->warehouseStocks(),
             'adjustment' => $adjustment->load('items.product'),
             'code' => $adjustment->code,
             'products' => $this->products(),
@@ -244,6 +252,7 @@ class StockAdjustmentController extends Controller implements HasMiddleware
             }
 
             $adjustment->update([
+                'warehouse_id' => $data['warehouse_id'] ?? $adjustment->warehouse_id,
                 'date' => $data['date'],
                 'bucket' => $data['bucket'],
                 'reason' => $data['reason'],
@@ -251,7 +260,7 @@ class StockAdjustmentController extends Controller implements HasMiddleware
             ]);
 
             $adjustment->items()->delete();
-            $adjustment->items()->createMany($this->buildLines($data['items'] ?? [], $data['bucket']));
+            $adjustment->items()->createMany($this->buildLines($data['items'] ?? [], $data['bucket'], $adjustment->warehouseId()));
 
             return true;
         });
@@ -342,10 +351,12 @@ class StockAdjustmentController extends Controller implements HasMiddleware
      * @param  array<int, array<string, mixed>>  $lines
      * @return array<int, array<string, mixed>>
      */
-    protected function buildLines(array $lines, string $bucket): array
+    protected function buildLines(array $lines, string $bucket, int $warehouseId): array
     {
-        $stock = Product::whereIn('id', collect($lines)->pluck('product_id'))
-            ->pluck(StockAdjustment::columnFor($bucket), 'id');
+        // Saldo gudang dokumen ini, bukan total semua gudang.
+        $column = StockAdjustment::columnFor($bucket);
+        $stock = collect(\App\Models\WarehouseStock::breakdown(collect($lines)->pluck('product_id')))
+            ->map(fn (array $rows) => (int) ($rows[$warehouseId][$column] ?? 0));
 
         return collect($lines)
             ->groupBy('product_id')
@@ -369,5 +380,17 @@ class StockAdjustmentController extends Controller implements HasMiddleware
     protected function products()
     {
         return Product::singles()->where('is_active', true)->orderBy('name')->get();
+    }
+
+    /**
+     * Saldo per gudang untuk editor (product_id => warehouse_id => saldo),
+     * hanya bila ada lebih dari satu gudang. Dengan satu gudang, saldo
+     * barang sudah sama dengan saldo gudang.
+     *
+     * @return array<int, array<int, array{stock: int, damaged_stock: int}>>
+     */
+    protected function warehouseStocks(): array
+    {
+        return Warehouse::isMulti() ? \App\Models\WarehouseStock::breakdown(null) : [];
     }
 }

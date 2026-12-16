@@ -34,6 +34,7 @@ class StoreStockAdjustmentRequest extends FormRequest
     {
         return [
             'date' => ['required', 'date'],
+            'warehouse_id' => \App\Models\Warehouse::rule(),
             'bucket' => ['required', Rule::in(array_keys(StockAdjustment::buckets()))],
             'reason' => ['required', Rule::in(StockAdjustment::reasons())],
             'note' => ['nullable', 'string', 'max:1000'],
@@ -83,6 +84,7 @@ class StoreStockAdjustmentRequest extends FormRequest
     {
         return [
             'date' => 'tanggal',
+            'warehouse_id' => 'gudang',
             'bucket' => 'saldo yang dikoreksi',
             'reason' => 'alasan penyesuaian',
             'note' => 'catatan',

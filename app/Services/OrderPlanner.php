@@ -35,7 +35,7 @@ use Illuminate\Support\Facades\DB;
 class OrderPlanner
 {
     /** Naikkan bila rumusnya berubah, supaya semua resi dihitung ulang. */
-    public const VERSION = 2;
+    public const VERSION = 3;
 
     public const READY = 'siap';
 
@@ -137,7 +137,7 @@ class OrderPlanner
                     (SELECT MAX(updated_at) FROM app_settings WHERE tenant_id = :t) AS f12
             ) base
             CROSS JOIN (
-                SELECT COUNT(*) AS o0, MAX(updated_at) AS o1
+                SELECT COUNT(*) AS o0, MAX(updated_at) AS o1, SUM(warehouse_id) AS o2
                 FROM shipment_orders WHERE tenant_id = :t AND shipped_at IS NULL AND cancelled_at IS NULL
             ) open_orders
             CROSS JOIN (
@@ -211,23 +211,32 @@ class OrderPlanner
         }
         unset($order);
 
-        // 2. Kesiapan stok.
+        // 2. Kesiapan stok, per gudang pengirim: stok di gudang lain tidak
+        // membuat paket siap dikemas di gudang ini.
+        $defaultId = \App\Models\Warehouse::defaultId();
         $available = [];
 
-        foreach ($products as $productId => $product) {
-            $available[$productId] = (int) $product['stock'];
+        foreach (\App\Models\WarehouseStock::breakdown(null, $defaultId) as $productId => $rows) {
+            foreach ($rows as $warehouseId => $balance) {
+                $available[$warehouseId][$productId] = (int) $balance['stock'];
+            }
+        }
+
+        foreach ($orders as $id => $order) {
+            $orders[$id]['warehouse'] = $order['warehouse'] ?: $defaultId;
         }
 
         $queue = [];
 
         foreach ($orders as $id => $order) {
             $outbound = $outbounds[$id] ?? null;
+            $wh = $orders[$id]['warehouse'];
 
             // Barang yang sudah discan sudah turun dari rak, meskipun stoknya
             // baru dipotong saat serah terima.
             if ($outbound) {
                 foreach ($outbound['items'] as $productId => $line) {
-                    $available[$productId] = ($available[$productId] ?? 0) - min($line['scanned'], $line['quantity']);
+                    $available[$wh][$productId] = ($available[$wh][$productId] ?? 0) - min($line['scanned'], $line['quantity']);
                 }
 
                 if ($outbound['done']) {
@@ -259,9 +268,10 @@ class OrderPlanner
             }
 
             $short = [];
+            $wh = $orders[$id]['warehouse'];
 
             foreach ($needs as $productId => $quantity) {
-                $left = $available[$productId] ?? 0;
+                $left = $available[$wh][$productId] ?? 0;
 
                 if ($left < $quantity) {
                     $short[] = ($products[$productId]['sku'] ?? '?').' kurang '.($quantity - max(0, $left));
@@ -270,7 +280,7 @@ class OrderPlanner
 
             if ($short === []) {
                 foreach ($needs as $productId => $quantity) {
-                    $available[$productId] -= $quantity;
+                    $available[$wh][$productId] = ($available[$wh][$productId] ?? 0) - $quantity;
                 }
 
                 $orders[$id]['new']['stock_status'] = self::READY;
@@ -373,7 +383,7 @@ class OrderPlanner
                 ->whereColumn('outbounds.shipment_order_id', 'shipment_orders.id')
                 ->where('outbounds.status', Outbound::STATUS_POSTED))
             ->select([
-                'id', 'paid_at', 'order_date', 'created_at', 'shipping_method',
+                'id', 'warehouse_id', 'paid_at', 'order_date', 'created_at', 'shipping_method',
                 'computed_ship_by', 'ship_by', 'ship_by_source', 'is_priority',
                 'stock_status', 'stock_note',
             ])
@@ -382,6 +392,7 @@ class OrderPlanner
         foreach ($rows as $row) {
             $orders[(int) $row->id] = [
                 'ref' => (string) ($row->paid_at ?? $row->order_date ?? $row->created_at),
+                'warehouse' => (int) ($row->warehouse_id ?? 0),
                 'shipping_method' => $row->shipping_method,
                 'ship_by' => $row->ship_by ? Carbon::parse($row->ship_by)->toDateTimeString() : null,
                 'ship_by_source' => $row->ship_by_source,

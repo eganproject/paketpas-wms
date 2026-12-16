@@ -36,7 +36,7 @@ class StockMovementController extends Controller implements HasMiddleware
     public function index(Request $request): View
     {
         $movements = $this->filtered($request)
-            ->with(['product', 'user'])
+            ->with(['product', 'user', 'warehouse:id,name'])
             ->latest('created_at')
             ->latest('id')
             ->tap(fn ($query) => Listing::sort($query, $request, [
@@ -55,6 +55,8 @@ class StockMovementController extends Controller implements HasMiddleware
             'movements' => $movements,
             'summary' => $this->summary($request),
             'sources' => StockMovement::SOURCES,
+            'warehouses' => $warehouses = \App\Models\Warehouse::options(),
+            'multiWarehouse' => $warehouses->count() > 1,
             // Dipakai dropdown pencarian barang; hanya yang pernah bergerak.
             'products' => Product::query()
                 ->whereHas('movements')
@@ -131,6 +133,7 @@ class StockMovementController extends Controller implements HasMiddleware
             ->search($request->string('search')->trim()->value())
             ->fromSource($request->string('source')->value())
             ->inBucket($request->string('bucket')->value())
+            ->inWarehouse($request->input('warehouse'))
             ->when($request->filled('product_id'), fn ($query) => $query->where('product_id', $request->integer('product_id')))
             ->when(in_array($request->input('type'), ['in', 'out'], true), fn ($query) => $query->where('type', $request->input('type')))
             ->tap(fn ($query) => DateRange::constrain($query, 'created_at', $range->from, $range->to));

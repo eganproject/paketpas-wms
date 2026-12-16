@@ -2,6 +2,7 @@
 
 /** Form penerimaan retur (admin/returns/partials/form), untuk buat dan ubah. */
 
+import { defaultWarehouseId, WarehouseField, type WarehouseOption } from "@/components/domain/warehouse";
 import Link from "next/link";
 import { useState } from "react";
 import { Can, useSession } from "@/components/session";
@@ -27,6 +28,7 @@ export interface ReturnFormData {
   marketplaces: string[];
   reasons: string[];
   defaultType: "regular" | "marketplace";
+  warehouses?: WarehouseOption[];
 }
 
 const TYPES = [
@@ -42,6 +44,7 @@ export function ReturnForm({ data }: { data: ReturnFormData }) {
   const form = useForm({
     type: doc?.type ?? data.defaultType,
     date: doc ? isoDate(doc.date) : todayIso(),
+    warehouse_id: doc?.warehouse_id ? String(doc.warehouse_id) : defaultWarehouseId(data.warehouses),
     sender: doc?.sender ?? "",
     reference: doc?.reference ?? "",
     marketplace: doc?.marketplace ?? "",
@@ -88,6 +91,7 @@ export function ReturnForm({ data }: { data: ReturnFormData }) {
       body: {
         type: v.type,
         date: v.date,
+        warehouse_id: v.warehouse_id || null,
         sender: v.sender,
         reference: v.reference || null,
         // Blade hanya mengirim marketplace bila jenisnya marketplace.
@@ -152,6 +156,7 @@ export function ReturnForm({ data }: { data: ReturnFormData }) {
               <Field label="Tanggal Terima" hint="Tanggal paket retur tiba di gudang." error={form.error("date")} required>
                 <DateInput value={form.values.date} onChange={(e) => form.set("date", e.target.value)} />
               </Field>
+              <WarehouseField warehouses={data.warehouses} value={form.values.warehouse_id} onChange={(v) => form.set("warehouse_id", v)} error={form.error("warehouse_id")} hint="Gudang yang menerima paket retur." />
               <Field label="Pengirim" hint="Nama pembeli atau pihak yang mengembalikan barang." error={form.error("sender")} required>
                 <Input value={form.values.sender} maxLength={255} placeholder="Nama pembeli atau pelanggan" onChange={(e) => form.set("sender", e.target.value)} />
               </Field>

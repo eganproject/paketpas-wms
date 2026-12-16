@@ -124,9 +124,11 @@ class OutboundScanController extends Controller implements HasMiddleware
         $quantity = max(1, (int) ($data['quantity'] ?? 1));
         $packing = $outbound->packingCode();
 
-        $disposal = DB::transaction(function () use ($item, $quantity, $data, $packing) {
+        $disposal = DB::transaction(function () use ($item, $quantity, $data, $packing, $outbound) {
             $disposal = DamagedDisposal::create([
                 'code' => DamagedDisposal::nextCode(),
+                // Unit rusak ada di gudang tempat paket ini dikemas.
+                'warehouse_id' => $outbound->warehouse_id,
                 'date' => now()->toDateString(),
                 'bucket' => StockMovement::BUCKET_GOOD,
                 'action' => DamagedDisposal::ACTION_WRITE_OFF,
@@ -150,7 +152,8 @@ class OutboundScanController extends Controller implements HasMiddleware
             return $disposal;
         });
 
-        $stock = (int) $item->product->refresh()->stock;
+        // Sisa stok di gudang paket ini, sama dengan yang dipakai saat scan.
+        $stock = \App\Models\WarehouseStock::goodFor($item->product->refresh(), (int) $outbound->warehouse_id);
         $posted = $disposal->refresh()->isPosted();
 
         return response()->json([

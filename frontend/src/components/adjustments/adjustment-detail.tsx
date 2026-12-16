@@ -212,6 +212,7 @@ export function AdjustmentBody({ adjustment, compact = false }: { adjustment: Ad
             </InfoRow>
             <InfoRow label="Alasan">{adjustment.reason}</InfoRow>
             <InfoRow label="Tanggal hitung">{formatDate(adjustment.date)}</InfoRow>
+            {adjustment.warehouse ? <InfoRow label="Gudang">{adjustment.warehouse.name}</InfoRow> : null}
             <InfoRow label="Dibuat oleh">{adjustment.user?.name ?? "-"}</InfoRow>
             <InfoRow label="Dibuat pada">{formatDateTime(adjustment.created_at)}</InfoRow>
           </dl>

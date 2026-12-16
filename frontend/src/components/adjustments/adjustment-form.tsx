@@ -2,6 +2,7 @@
 
 /** Form penyesuaian stok (admin/adjustments/partials/form), untuk buat dan ubah. */
 
+import { defaultWarehouseId, WarehouseField, type WarehouseOption } from "@/components/domain/warehouse";
 import Link from "next/link";
 import { useState } from "react";
 import { Can, useSession } from "@/components/session";
@@ -23,6 +24,9 @@ export interface AdjustmentFormData {
   code: string;
   products: LineProduct[];
   reasons: string[];
+  warehouses?: WarehouseOption[];
+  /** product_id => warehouse_id => saldo; kosong bila hanya satu gudang. */
+  warehouse_stocks?: Record<string, Record<string, { stock: number; damaged_stock: number }>> | [];
 }
 
 export const ADJUSTMENT_BUCKETS = [
@@ -35,8 +39,10 @@ export function AdjustmentForm({ data }: { data: AdjustmentFormData }) {
   const confirm = useConfirm();
   const go = useAdminRedirect();
   const adjustment = data.adjustment;
+  const balances = data.warehouse_stocks && !Array.isArray(data.warehouse_stocks) ? data.warehouse_stocks : null;
   const form = useForm({
     date: adjustment ? isoDate(adjustment.date) : todayIso(),
+    warehouse_id: adjustment?.warehouse_id ? String(adjustment.warehouse_id) : defaultWarehouseId(data.warehouses),
     bucket: adjustment?.bucket || "good",
     reason: adjustment?.reason ?? "",
     note: adjustment?.note ?? "",
@@ -66,6 +72,14 @@ export function AdjustmentForm({ data }: { data: AdjustmentFormData }) {
     });
   };
 
+  // Saldo tercatat mengikuti gudang terpilih.
+  const products: LineProduct[] = balances
+    ? data.products.map((p) => {
+        const b = balances[String(p.id)]?.[form.values.warehouse_id];
+        return { ...p, stock: b?.stock ?? 0, damaged_stock: b?.damaged_stock ?? 0, available_stock: b?.stock ?? 0 };
+      })
+    : data.products;
+
   return (
     <form
       className="space-y-5"
@@ -85,6 +99,7 @@ export function AdjustmentForm({ data }: { data: AdjustmentFormData }) {
             <Field label="Tanggal Hitung" hint="Tanggal stok dihitung fisik. Selisih dicatat pada tanggal ini." error={form.error("date")} required>
               <DateInput value={form.values.date} onChange={(e) => form.set("date", e.target.value)} />
             </Field>
+            <WarehouseField warehouses={data.warehouses} value={form.values.warehouse_id} onChange={(v) => form.set("warehouse_id", v)} error={form.error("warehouse_id")} hint="Gudang yang dihitung. Saldo tercatat di bawah adalah saldo gudang ini." />
             <Field
               label="Saldo yang Dikoreksi"
               hint="Stok layak jual, atau stok karantina bila angka barang rusak yang tercatat tidak sesuai kenyataan."
@@ -126,7 +141,7 @@ export function AdjustmentForm({ data }: { data: AdjustmentFormData }) {
         </Card>
       </div>
 
-      <LineEditor mode="adjustment" products={data.products} rows={rows} onChange={setRows} bucket={form.values.bucket} error={form.error} errorKeys={Object.keys(form.errors)} />
+      <LineEditor mode="adjustment" products={products} rows={rows} onChange={setRows} bucket={form.values.bucket} error={form.error} errorKeys={Object.keys(form.errors)} />
     </form>
   );
 }

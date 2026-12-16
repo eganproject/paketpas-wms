@@ -24,6 +24,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class DamagedDisposal extends Model
 {
     use \App\Tenancy\BelongsToTenant;
+    use \App\Models\Concerns\BelongsToWarehouse;
 
     use FiltersByDate, GeneratesDocumentCode, HasApprovalWorkflow;
 

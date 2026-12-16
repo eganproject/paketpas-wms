@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Models\Warehouse;
 use App\Http\Controllers\Controller;
 use App\Support\DateRange;
 use App\Http\Requests\Admin\StoreReturnReceiptRequest;
@@ -146,6 +147,7 @@ class ReturnReceiptController extends Controller implements HasMiddleware
     protected function filtered(Request $request): \Illuminate\Database\Eloquent\Builder
     {
         return ReturnReceipt::query()
+            ->inWarehouse($request->input('warehouse'))
             ->search($request->string('search')->trim()->value())
             ->when($request->filled('status'), fn ($query) => $query->where('status', $request->string('status')))
             ->when($request->filled('type'), fn ($query) => $query->where('type', $request->string('type')))
@@ -161,7 +163,7 @@ class ReturnReceiptController extends Controller implements HasMiddleware
     public function index(Request $request): View
     {
         $returns = $this->filtered($request)
-            ->with('user')
+            ->with('user', 'warehouse:id,name')
             ->withCount('items')
             ->withSum('items', 'quantity')
             ->tap(fn ($query) => Listing::sort($query, $request, [
@@ -176,6 +178,7 @@ class ReturnReceiptController extends Controller implements HasMiddleware
             ->withQueryString();
 
         return view('admin.returns.index', [
+            'warehouses' => Warehouse::options(),
             'returns' => $returns,
             'marketplaces' => Outbound::marketplaces(),
         ]);
@@ -184,6 +187,7 @@ class ReturnReceiptController extends Controller implements HasMiddleware
     public function create(Request $request): View
     {
         return view('admin.returns.create', [
+            'warehouses' => Warehouse::options(),
             'return' => null,
             'code' => ReturnReceipt::nextCode(),
             'products' => $this->products(),
@@ -201,6 +205,7 @@ class ReturnReceiptController extends Controller implements HasMiddleware
 
         $return = DB::transaction(function () use ($data) {
             $return = ReturnReceipt::create([
+                'warehouse_id' => $data['warehouse_id'] ?? null,
                 'code' => ReturnReceipt::nextCode(),
                 'date' => $data['date'],
                 'type' => $data['type'],
@@ -241,7 +246,7 @@ class ReturnReceiptController extends Controller implements HasMiddleware
         $return->load(['items.product', 'foreignItems', 'user', 'shipmentOrder.outbound']);
 
         // Tampilan Next.js membaca status persetujuan dari JSON.
-        $return->load(['submitter', 'approver', 'rejecter']);
+        $return->load(['warehouse', 'submitter', 'approver', 'rejecter']);
 
         return view('admin.returns.show', [
             'return' => $return,
@@ -261,6 +266,7 @@ class ReturnReceiptController extends Controller implements HasMiddleware
         }
 
         return view('admin.returns.edit', [
+            'warehouses' => Warehouse::options(),
             'return' => $return->load('items.product'),
             'code' => $return->code,
             'products' => $this->products(),
@@ -288,6 +294,7 @@ class ReturnReceiptController extends Controller implements HasMiddleware
             }
 
             $return->update([
+                'warehouse_id' => $data['warehouse_id'] ?? $return->warehouse_id,
                 'date' => $data['date'],
                 'type' => $data['type'],
                 'sender' => $data['sender'],

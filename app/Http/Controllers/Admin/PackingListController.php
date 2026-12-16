@@ -96,6 +96,8 @@ class PackingListController extends Controller implements HasMiddleware
             'marketplaces' => $distinct('marketplace'),
             'stores' => $distinct('store_name'),
             'couriers' => $distinct('courier'),
+            'warehouses' => $warehouses = \App\Models\Warehouse::options(),
+            'multiWarehouse' => $warehouses->count() > 1,
         ]));
     }
 
@@ -420,6 +422,8 @@ class PackingListController extends Controller implements HasMiddleware
             ->when($type === self::BY_UPLOAD, fn (Builder $query) => $query->dateBetween(DateRange::fromRequest($request)))
             ->when($request->filled('marketplace'), fn (Builder $query) => $query->where('marketplace', $request->string('marketplace')))
             ->when($request->filled('store'), fn (Builder $query) => $query->where('store_name', $request->string('store')))
-            ->when($request->filled('courier'), fn (Builder $query) => $query->where('courier', $request->string('courier')));
+            ->when($request->filled('courier'), fn (Builder $query) => $query->where('courier', $request->string('courier')))
+            // Daftar ambil barang per gudang pengirim.
+            ->inWarehouse($request->input('warehouse'));
     }
 }

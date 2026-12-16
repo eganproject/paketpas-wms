@@ -1,5 +1,6 @@
 "use client";
 
+import { hasManyWarehouses, WarehouseFilter, type WarehouseOption } from "@/components/domain/warehouse";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Can } from "@/components/session";
@@ -33,6 +34,8 @@ interface MovementRow {
   type: "in" | "out";
   quantity: number;
   balance_after: number;
+  warehouse_balance_after?: number | null;
+  warehouse?: { id: number; name: string } | null;
   description: string | null;
   created_at: string;
   bucket: string;
@@ -53,9 +56,10 @@ interface MovementsIndex {
   products: Array<{ id: number; sku: string; name: string }>;
   range: { from: string | null; to: string | null; all: boolean; label: string };
   daily: DailyFlowPoint[];
+  warehouses?: WarehouseOption[];
 }
 
-const FILTER_KEYS = ["search", "product_id", "type", "bucket", "source", "from", "to", "range"] as const;
+const FILTER_KEYS = ["search", "product_id", "type", "bucket", "source", "from", "to", "range", "warehouse"] as const;
 
 function shiftIso(iso: string, days: number): string {
   const date = new Date(`${iso}T00:00:00Z`);
@@ -189,6 +193,11 @@ export default function MovementsPage() {
       cell: (m) => (
         <span className="tabular">
           <span className="font-semibold text-ink">{formatNumber(m.balance_after)}</span> <span className="text-[11px] text-stone-400">{m.product?.unit}</span>
+          {hasManyWarehouses(data?.warehouses) && m.warehouse ? (
+            <span className="block text-[11px] text-stone-500" title="Saldo gudang ini sesudah mutasi">
+              {m.warehouse.name}: {formatNumber(m.warehouse_balance_after ?? 0)}
+            </span>
+          ) : null}
         </span>
       ),
     },
@@ -295,6 +304,7 @@ export default function MovementsPage() {
                 options={Object.entries(data?.sources ?? {}).map(([value, source]) => ({ value, label: source.label }))}
                 className="col-span-2 sm:w-48"
               />
+              <WarehouseFilter warehouses={data?.warehouses} value={get("warehouse")} onChange={(warehouse) => update({ warehouse })} className="col-span-2 sm:w-48" />
             </div>
             <DateRangeInputs
               from={get("from") || data?.range.from || ""}
@@ -302,7 +312,7 @@ export default function MovementsPage() {
               onChange={(changes) => update({ ...changes, range: null })}
             />
             {filtered ? (
-              <Button variant="ghost" onClick={() => update({ search: null, product_id: null, type: null, bucket: null, source: null, from: null, to: null, range: null })}>
+              <Button variant="ghost" onClick={() => update({ search: null, product_id: null, type: null, bucket: null, source: null, from: null, to: null, range: null, warehouse: null })}>
                 <Icons.refresh /> Reset
               </Button>
             ) : null}

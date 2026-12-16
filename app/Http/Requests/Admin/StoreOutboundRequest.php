@@ -24,6 +24,7 @@ class StoreOutboundRequest extends FormRequest
 
         return [
             'date' => ['required', 'date'],
+            'warehouse_id' => \App\Models\Warehouse::rule(),
             'type' => ['required', Rule::in([Outbound::TYPE_REGULAR, Outbound::TYPE_MARKETPLACE])],
             'recipient' => ['required', 'string', 'max:255'],
 
@@ -159,6 +160,7 @@ class StoreOutboundRequest extends FormRequest
     {
         return [
             'date' => 'tanggal',
+            'warehouse_id' => 'gudang',
             'type' => 'jenis pengiriman',
             'recipient' => 'penerima',
             'tracking_number' => 'nomor resi',

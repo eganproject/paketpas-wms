@@ -78,6 +78,8 @@ export interface PersonRef {
 
 export interface ApprovalDoc {
   id: number;
+  warehouse_id?: number | null;
+  warehouse?: { id: number; name: string } | null;
   code: string;
   status: string;
   status_label: string;

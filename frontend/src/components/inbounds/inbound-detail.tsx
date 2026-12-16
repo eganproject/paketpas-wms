@@ -179,6 +179,7 @@ export function InboundDetail({ id, variant = "sheet", onDeleted }: { id: string
         <ApprovalStatusBox document={inbound} />
         <dl className="space-y-3 text-sm">
           {[
+            ...(inbound.warehouse ? [["Gudang", inbound.warehouse.name]] : []),
             ["Pemasok", inbound.supplier?.name ?? "—"],
             ["Tanggal", formatDate(inbound.date)],
             ["Referensi", inbound.reference || "—"],

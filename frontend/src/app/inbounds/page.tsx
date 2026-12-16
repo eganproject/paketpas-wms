@@ -1,5 +1,6 @@
 "use client";
 
+import { hasManyWarehouses, WarehouseFilter } from "@/components/domain/warehouse";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Can, useSession } from "@/components/session";
@@ -25,7 +26,7 @@ import { buildUrl } from "@/lib/api";
 import { formatDate, formatNumber } from "@/lib/format";
 import { linkHref } from "@/lib/routes";
 
-const FILTER_KEYS = ["search", "status", "from", "to", "range"] as const;
+const FILTER_KEYS = ["search", "status", "from", "to", "range", "warehouse"] as const;
 
 export default function InboundsPage() {
   const router = useRouter();
@@ -56,6 +57,7 @@ export default function InboundsPage() {
       cell: (row) => (
         <div className="min-w-0">
           <p className="font-mono text-sm font-semibold text-ink">{row.code}</p>
+          {hasManyWarehouses(data?.warehouses) && row.warehouse ? <p className="truncate text-xs text-stone-500">{row.warehouse.name}</p> : null}
           <p className="mt-0.5 text-xs text-stone-500">{formatDate(row.date)}</p>
         </div>
       ),
@@ -156,6 +158,7 @@ export default function InboundsPage() {
           />
           <Toolbar className="items-end">
             <SearchInput value={get("search")} onChange={(search) => update({ search })} placeholder="Cari nomor dokumen, pemasok, atau referensi..." className="min-w-0 flex-1" />
+            <WarehouseFilter warehouses={data?.warehouses} value={get("warehouse")} onChange={(warehouse) => update({ warehouse })} />
             <DateRangeFilter
               label="Tanggal penerimaan"
               value={{ from: get("from"), to: get("to"), range: get("range") }}
@@ -163,7 +166,7 @@ export default function InboundsPage() {
               className="w-full sm:w-auto"
             />
             {filtered ? (
-              <Button variant="ghost" onClick={() => update({ search: null, status: null, from: null, to: null, range: null })}>
+              <Button variant="ghost" onClick={() => update({ search: null, status: null, from: null, to: null, range: null, warehouse: null })}>
                 <Icons.close /> Reset
               </Button>
             ) : null}

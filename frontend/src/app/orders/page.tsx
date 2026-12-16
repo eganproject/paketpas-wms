@@ -1,12 +1,13 @@
 "use client";
 
+import { hasManyWarehouses, type WarehouseOption } from "@/components/domain/warehouse";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Can, useSession } from "@/components/session";
 import { Icons } from "@/components/icons";
 import { DateRangeFilter } from "@/components/orders/date-range-filter";
 import { MarketplaceMark } from "@/components/orders/marketplace-mark";
-import { OrderCancelControl, OrderDeadlineControl, ORDER_FILTER_KEYS, ShipDaysControl } from "@/components/orders/order-controls";
+import { OrderCancelControl, OrderDeadlineControl, OrderWarehouseControl, ORDER_FILTER_KEYS, ShipDaysControl } from "@/components/orders/order-controls";
 import { OrderDetail } from "@/components/orders/order-detail";
 import { PillFilter } from "@/components/orders/pill-filter";
 import { ShopIntakeNotice, type ShopIntake } from "@/components/orders/shop-intake-notice";
@@ -49,6 +50,8 @@ interface OrdersIndex {
   searchTerms: number;
   normalShipDays?: number;
   shopIntake?: ShopIntake;
+  warehouses?: WarehouseOption[];
+  multiWarehouse?: boolean;
 }
 
 const SEARCH_FIELDS = [
@@ -230,6 +233,14 @@ export default function OrdersPage() {
               options={data.stores.map((s) => ({ value: s, label: s, title: s, icon: <Icons.store className="size-3.5" aria-hidden="true" /> }))}
             />
           ) : null}
+          {data && hasManyWarehouses(data.warehouses) ? (
+            <PillFilter
+              label="Gudang"
+              value={get("warehouse")}
+              onChange={(warehouse) => update({ warehouse })}
+              options={(data.warehouses ?? []).map((w) => ({ value: String(w.id), label: w.name, title: w.name, icon: <Icons.warehouse className="size-3.5" aria-hidden="true" /> }))}
+            />
+          ) : null}
           {data?.couriers.length ? (
             <PillFilter
               label="Kurir"
@@ -368,7 +379,7 @@ export default function OrdersPage() {
         ) : (
           <ul className={cn("divide-y divide-line", isFetching && "opacity-70")} aria-label="Daftar pesanan">
             {orders.map((order) => (
-              <OrderListItem key={order.id} order={order} twins={twinsOf(data?.twins, order)} filters={filters} canScan={can("outbounds.scan")} canViewOutbound={can("outbounds.view")} onOpen={() => openOrder(order.id)} active={open === String(order.id)} />
+              <OrderListItem key={order.id} order={order} twins={twinsOf(data?.twins, order)} filters={filters} canScan={can("outbounds.scan")} canViewOutbound={can("outbounds.view")} onOpen={() => openOrder(order.id)} active={open === String(order.id)} warehouses={data?.warehouses} />
             ))}
           </ul>
         )}
@@ -399,6 +410,7 @@ function OrderListItem({
   canViewOutbound,
   onOpen,
   active,
+  warehouses,
 }: {
   order: ShipmentOrderRow;
   twins: string[];
@@ -407,6 +419,7 @@ function OrderListItem({
   canViewOutbound: boolean;
   onOpen: () => void;
   active: boolean;
+  warehouses?: WarehouseOption[];
 }) {
   const stage = order.stage ?? "belum-qc";
   const items = order.items ?? [];
@@ -487,6 +500,11 @@ function OrderListItem({
         <div className="text-xs">
           <p className="mb-1 text-[11px] text-stone-400 md:sr-only">Pengiriman</p>
           <p className="text-stone-800">{order.courier || "Tanpa ekspedisi"}</p>
+          {hasManyWarehouses(warehouses) && order.warehouse ? (
+            <p className="mt-0.5 flex items-center gap-1 text-[11px] text-stone-600" title="Gudang pengirim">
+              <Icons.warehouse className="size-3" aria-hidden="true" /> {order.warehouse.name}
+            </p>
+          ) : null}
           {order.shipping_method ? <p className="text-[11px] text-stone-500">{order.shipping_method}</p> : null}
           {order.buyer_name ? (
             <p className="mt-1 flex items-center gap-1 text-[11px] text-stone-500">
@@ -563,6 +581,7 @@ function OrderListItem({
               </Button>
             </Tooltip>
           ) : null}
+          <OrderWarehouseControl order={order} warehouses={warehouses} />
           <OrderDeadlineControl order={order} />
           <OrderCancelControl order={order} filters={filters} />
         </div>
