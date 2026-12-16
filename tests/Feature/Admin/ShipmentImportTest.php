@@ -160,13 +160,20 @@ class ShipmentImportTest extends TestCase
         $import = \App\Models\ShipmentImport::firstOrFail();
 
         foreach ([
-            route('admin.imports.index'),
             route('admin.imports.create'),
             route('admin.imports.batches'),
             route('admin.imports.show', $import),
         ] as $page) {
             $this->actingAs($this->admin)->get($page)->assertOk();
         }
+    }
+
+    public function test_the_old_waybill_list_opens_the_orders_page(): void
+    {
+        $this->actingAs($this->admin)
+            ->get(route('admin.imports.index', ['search' => 'SPX', 'courier' => 'SPX', 'match' => 'unmatched']))
+            ->assertStatus(301)
+            ->assertRedirect(route('admin.orders.index', ['search' => 'SPX', 'courier' => 'SPX', 'unmatched' => 1]));
     }
 
     public function test_lookup_endpoint_returns_the_order_for_a_waybill(): void

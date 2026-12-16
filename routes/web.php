@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\Channels\ChannelListingController;
 use App\Http\Controllers\Admin\Channels\ChannelPriceController;
 use App\Http\Controllers\Admin\Channels\ChannelProfitController;
 use App\Http\Controllers\Admin\Channels\ChannelReturnController;
+use App\Http\Controllers\Admin\Channels\ChannelOrderController;
 use App\Http\Controllers\Admin\Channels\ChannelSyncLogController;
 use App\Http\Controllers\Admin\Channels\ShopeeConnectController;
 use App\Http\Controllers\Admin\Channels\TiktokShopConnectController;
@@ -318,6 +319,7 @@ Route::middleware('auth')
         Route::get('channels/profit/{order}', [ChannelProfitController::class, 'show'])->whereNumber('order')->name('channels.profit.show');
         Route::put('channels/profit/{order}', [ChannelProfitController::class, 'update'])->whereNumber('order')->name('channels.profit.update');
         Route::get('channels/returns', [ChannelReturnController::class, 'index'])->name('channels.returns.index');
+        Route::get('channels/orders', [ChannelOrderController::class, 'index'])->name('channels.orders.index');
         Route::post('channels/returns/retry', [ChannelReturnController::class, 'retry'])->name('channels.returns.retry');
         Route::get('channels/logs', [ChannelSyncLogController::class, 'index'])->name('channels.logs.index');
 

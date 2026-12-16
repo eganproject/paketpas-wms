@@ -5,13 +5,10 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\ShipmentImport;
 use App\Models\ShipmentOrder;
-use App\Models\ShipmentOrderItem;
 use App\Services\OrderFileImporter;
 use App\Services\ShipmentImportFailureExportService;
 use App\Services\ShipmentOrderResolver;
-use App\Support\DateRange;
 use App\Support\Listing;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -44,61 +41,26 @@ class ShipmentImportController extends Controller implements HasMiddleware
     }
 
     /**
-     * Daftar resi hasil import — tampilan harian yang paling sering dipakai.
-     */
-    public function index(Request $request): View
-    {
-        $orders = $this->filtered($request)
-            ->with(['items.product', 'import'])
-            ->when($request->input('match') === 'unmatched', fn ($query) => $query->whereHas('items', fn ($items) => $items->whereNull('product_id')))
-            ->when($request->input('match') === 'matched', fn ($query) => $query->whereDoesntHave('items', fn ($items) => $items->whereNull('product_id')))
-            ->latestFirst()
-            ->paginate(Listing::perPage($request))
-            ->withQueryString();
-
-        return view('admin.imports.index', [
-            'orders' => $orders,
-            'marketplaces' => ShipmentOrder::filterOptions('marketplace'),
-            'couriers' => ShipmentOrder::filterOptions('courier'),
-            'summary' => $this->summary($request),
-        ]);
-    }
-
-    /**
-     * Saringan atas pesanan, di luar kecocokan SKU — kartu "SKU Belum Cocok"
-     * justru pemilihnya.
-     */
-    protected function filtered(Request $request): Builder
-    {
-        return ShipmentOrder::query()
-            ->search($request->string('search')->trim()->value())
-            ->when($request->filled('marketplace'), fn (Builder $query) => $query->where('marketplace', $request->string('marketplace')))
-            ->when($request->filled('courier'), fn (Builder $query) => $query->where('courier', $request->string('courier')))
-            ->dateBetween(DateRange::fromRequest($request));
-    }
-
-    /**
-     * Angka kartu mengikuti saringan yang sedang berlaku.
+     * Halaman "Data Resi" lama.
      *
-     * Sebelumnya seluruhnya dihitung atas seluruh data sementara tabelnya sudah
-     * disaring, sehingga kartu dan daftar bercerita beda.
-     *
-     * Jumlah berkas import tetap dihitung apa adanya: ia menghitung unggahan,
-     * bukan pesanan, dan menyaringnya dengan saringan pesanan tidak punya arti.
-     *
-     * @return array<string, int>
+     * Isinya sama dengan daftar Pesanan (resi, barang, kecocokan SKU), jadi
+     * sekarang diarahkan ke sana dengan saringan yang sama. Riwayat berkas
+     * import tetap di halaman Riwayat Import.
      */
-    protected function summary(Request $request): array
+    public function index(Request $request): RedirectResponse
     {
-        $items = ShipmentOrderItem::query()
-            ->whereIn('shipment_order_id', $this->filtered($request)->select('shipment_orders.id'));
+        $query = array_filter([
+            'search' => $request->input('search'),
+            'marketplace' => $request->input('marketplace'),
+            'courier' => $request->input('courier'),
+            'from' => $request->input('from'),
+            'to' => $request->input('to'),
+            'range' => $request->input('range'),
+            'per_page' => $request->input('per_page'),
+            'unmatched' => $request->input('match') === 'unmatched' ? 1 : null,
+        ], fn ($value) => filled($value));
 
-        return [
-            'orders' => $this->filtered($request)->count(),
-            'items' => (clone $items)->count(),
-            'unmatched' => (clone $items)->whereNull('product_id')->count(),
-            'batches' => ShipmentImport::count(),
-        ];
+        return redirect()->route('admin.orders.index', $query, 301);
     }
 
     public function create(): View

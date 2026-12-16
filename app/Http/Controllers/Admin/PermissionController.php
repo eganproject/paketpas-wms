@@ -23,41 +23,22 @@ class PermissionController extends Controller implements HasMiddleware
     }
 
     /**
-     * Hak akses diatur satu role sekaligus: pilih role di kiri, centang
-     * aksesnya per kelompok menu di kanan.
+     * Halaman Hak Akses lama.
+     *
+     * Hak akses sekarang diatur di halaman Peran (satu tempat untuk nama
+     * peran dan aksesnya), jadi alamat lama diarahkan ke sana.
      */
-    public function index(Request $request): View
+    public function index(Request $request): RedirectResponse
     {
-        $roles = Role::query()
-            ->with(['permissions:id', 'jobPositions:id,name,role_id'])
-            ->withCount('users')
-            ->orderByDesc('is_super_admin')
-            ->orderBy('name')
-            ->get();
+        $role = $request->filled('role') ? Role::find($request->integer('role')) : null;
 
-        $role = $roles->firstWhere('id', $request->integer('role'))
-            ?? $roles->firstWhere('is_super_admin', false)
-            ?? $roles->first();
+        if ($role && $request->user()->can('roles.update')) {
+            return redirect()->route('admin.roles.edit', $role, 301);
+        }
 
-        $permissionGroups = Permission::orderBy('id')->get()->groupBy('group');
+        abort_unless($request->user()->can('roles.view'), 403);
 
-        // Selain super admin, hanya izin yang dimiliki sendiri (atau yang sudah
-        // dimiliki role ini) yang boleh dicentang.
-        $actor = $request->user()->loadMissing('role.permissions');
-        $grantable = $actor->isSuperAdmin()
-            ? null
-            : array_values(array_unique(array_merge(
-                $actor->role?->permissions->pluck('id')->all() ?? [],
-                $role?->permissions->pluck('id')->all() ?? [],
-            )));
-
-        return view('admin.permissions.index', [
-            'roles' => $roles,
-            'role' => $role,
-            'permissionGroups' => $permissionGroups,
-            'assigned' => $role?->permissions->pluck('id')->all() ?? [],
-            'grantable' => $grantable,
-        ]);
+        return redirect()->route('admin.roles.index', status: 301);
     }
 
     public function update(Request $request): RedirectResponse
@@ -69,7 +50,7 @@ class PermissionController extends Controller implements HasMiddleware
         ]);
 
         $role = Role::findOrFail($validated['role_id']);
-        $back = redirect()->route('admin.permissions.index', ['role' => $role->id]);
+        $back = redirect()->route('admin.roles.edit', $role);
 
         if ($role->is_super_admin) {
             return $back->with('error', 'Role super admin selalu memiliki semua hak akses dan tidak perlu diatur.');

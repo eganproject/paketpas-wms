@@ -47,6 +47,7 @@ class RoleController extends Controller implements HasMiddleware
         return view('admin.roles.create', [
             'permissionGroups' => $this->permissionGroups(),
             'assigned' => [],
+            'grantable' => $this->grantable(null),
         ]);
     }
 
@@ -68,6 +69,7 @@ class RoleController extends Controller implements HasMiddleware
             'role' => $role,
             'permissionGroups' => $this->permissionGroups(),
             'assigned' => $role->permissions->pluck('id')->all(),
+            'grantable' => $this->grantable($role),
         ] + (NextFrontendResponses::wantsNext($request)
             // Blade menghitung ini langsung di view; tampilan Next.js butuh angkanya.
             ? ['usersCount' => $role->users()->count()]
@@ -109,5 +111,27 @@ class RoleController extends Controller implements HasMiddleware
     protected function permissionGroups()
     {
         return Permission::orderBy('id')->get()->groupBy('group');
+    }
+
+    /**
+     * Akses yang boleh dicentang pengguna ini: null bagi super admin, selain
+     * itu akses miliknya sendiri ditambah yang sudah dimiliki peran ini.
+     * Penjaga sebenarnya tetap di validasi (AccessGuard); ini hanya supaya
+     * kotak yang pasti ditolak tampil abu-abu.
+     *
+     * @return array<int, int>|null
+     */
+    protected function grantable(?Role $role): ?array
+    {
+        $actor = request()->user()->loadMissing('role.permissions');
+
+        if ($actor->isSuperAdmin()) {
+            return null;
+        }
+
+        return array_values(array_unique(array_merge(
+            $actor->role?->permissions->pluck('id')->all() ?? [],
+            $role?->permissions->pluck('id')->all() ?? [],
+        )));
     }
 }

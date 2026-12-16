@@ -44,7 +44,7 @@ class ShipmentSkuRematchTest extends TestCase
 
         $this->actingAs($this->admin)
             ->post(route('admin.imports.orders.rematch', $order))
-            ->assertRedirect(route('admin.imports.index'))
+            ->assertRedirect(route('admin.orders.index'))
             ->assertSessionHas('success', fn (string $message) => str_contains($message, '1 baris'));
 
         $this->assertSame($product->id, $order->items()->first()->product_id);
@@ -214,20 +214,32 @@ class ShipmentSkuRematchTest extends TestCase
 
     public function test_the_page_offers_the_button_only_where_something_is_pending(): void
     {
-        $this->importOrder('SPXID111', ['BELUM-ADA']);
+        $order = $this->importOrder('SPXID111', ['BELUM-ADA']);
+        $button = route('admin.imports.orders.rematch', $order);
 
-        $this->actingAs($this->admin)->get(route('admin.imports.index'))
+        // Data Resi kini bagian dari Pesanan: tombolnya ada di baris resinya.
+        $this->actingAs($this->admin)->get(route('admin.orders.index'))
             ->assertOk()
-            ->assertSee('Cocokkan Ulang Semua')
+            ->assertSee($button, false)
             ->assertSee('Sudah mendaftarkan barangnya?');
 
-        // Resi kedua yang sudah cocok tidak menawarkan apa pun.
+        // Setelah cocok, resi itu tidak menawarkan apa pun.
         \App\Models\ShipmentOrderItem::query()->update(['product_id' => $this->makeProduct('BELUM-ADA')->id]);
         ShipmentImport::query()->update(['unmatched_sku_count' => 0]);
 
-        $this->actingAs($this->admin)->get(route('admin.imports.index'))
+        $this->actingAs($this->admin)->get(route('admin.orders.index'))
             ->assertOk()
-            ->assertDontSee('Cocokkan Ulang');
+            ->assertDontSee($button, false);
+    }
+
+    public function test_the_rematch_from_the_orders_page_keeps_its_filters(): void
+    {
+        $order = $this->importOrder('SPXID111', ['FLT-OLI-STD']);
+        $this->makeProduct('FLT-OLI-STD');
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.imports.orders.rematch', $order), ['return' => 'orders', 'search' => 'SPXID111'])
+            ->assertRedirect(route('admin.orders.index', ['search' => 'SPXID111']));
     }
 
     /* --------------------------------------------------- pembantu -------- */

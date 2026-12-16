@@ -2,6 +2,9 @@
     $role = $role ?? null;
     $isEdit = (bool) $role;
     $selected = collect(old('permissions', $assigned))->map(fn ($id) => (int) $id)->all();
+    // null = boleh memberi semua akses (super admin). Selain itu hanya akses
+    // yang dimiliki sendiri atau yang sudah dimiliki peran ini.
+    $grantable = $grantable ?? null;
 @endphp
 
 <form method="POST" action="{{ $isEdit ? route('admin.roles.update', $role) : route('admin.roles.store') }}"
@@ -62,16 +65,22 @@
             <x-ui.card title="Hak Akses" subtitle="Centang hak akses yang boleh diakses peran ini." padding="p-0">
                 <x-slot name="actions">
                     <x-ui.button type="button" variant="ghost" size="sm"
-                                 x-on:click="$root.querySelectorAll('.permission-check').forEach(el => el.checked = true)">
+                                 x-on:click="$root.querySelectorAll('.permission-check:not(:disabled)').forEach(el => el.checked = true)">
                         Pilih semua
                     </x-ui.button>
                     <x-ui.button type="button" variant="ghost" size="sm"
-                                 x-on:click="$root.querySelectorAll('.permission-check').forEach(el => el.checked = false)">
+                                 x-on:click="$root.querySelectorAll('.permission-check:not(:disabled)').forEach(el => el.checked = false)">
                         Kosongkan
                     </x-ui.button>
                 </x-slot>
 
                 <x-input-error :messages="$errors->get('permissions')" class="px-5 pt-4 sm:px-6" />
+                @if ($grantable !== null)
+                    <p class="flex items-start gap-1.5 px-5 pt-4 text-xs text-ink-500 sm:px-6">
+                        <x-icon name="info" class="mt-px h-3.5 w-3.5 shrink-0" />
+                        Akses yang abu-abu tidak Anda miliki sendiri, jadi tidak bisa Anda berikan.
+                    </p>
+                @endif
 
                 <div class="divide-y divide-ink-50">
                     @foreach ($permissionGroups as $group => $permissions)
@@ -86,9 +95,13 @@
 
                             <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
                                 @foreach ($permissions as $permission)
-                                    <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-ink-100 p-3 transition hover:border-ink-200 hover:bg-ink-50/50">
+                                    @php($locked = $grantable !== null && ! in_array($permission->id, $grantable, true))
+                                    <label @class(['flex items-start gap-3 rounded-xl border border-ink-100 p-3 transition',
+                                                   'cursor-pointer hover:border-ink-200 hover:bg-ink-50/50' => ! $locked,
+                                                   'cursor-not-allowed opacity-50' => $locked])>
                                         <x-ui.checkbox name="permissions[]" value="{{ $permission->id }}"
                                                        class="permission-check mt-0.5"
+                                                       :disabled="$locked"
                                                        :checked="in_array($permission->id, $selected, true)" />
                                         <span class="min-w-0">
                                             <span class="block text-sm font-medium text-ink-800">{{ $permission->name }}</span>

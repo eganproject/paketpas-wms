@@ -203,18 +203,51 @@ class StockAdjustment extends Model
     /**
      * Alasan penyesuaian yang tersedia di form.
      *
+     * Hitung fisik punya menu Stok Opname dan barang rusak punya menu Barang
+     * Rusak, jadi keduanya tidak lagi ditawarkan di sini supaya satu kejadian
+     * tidak dicatat lewat dua jalan. Dokumen lama tetap memakai alasannya.
+     *
      * @return array<int, string>
      */
     public static function reasons(): array
     {
         return [
-            'Stok opname',
-            'Barang rusak / kedaluwarsa',
             'Barang hilang',
             'Koreksi salah input',
             'Barang ditemukan kembali',
             'Lainnya',
         ];
+    }
+
+    /**
+     * Alasan yang dulu ada di form. Tetap sah untuk dokumen yang sudah
+     * memakainya dan tetap bisa dipakai menyaring daftar.
+     *
+     * @return array<int, string>
+     */
+    public static function legacyReasons(): array
+    {
+        return [
+            'Stok opname',
+            'Barang rusak / kedaluwarsa',
+        ];
+    }
+
+    /**
+     * Pilihan alasan untuk form: daftar aktif, ditambah alasan lama dokumen
+     * ini bila ada, supaya membuka dan menyimpan ulang tidak menghapusnya.
+     *
+     * @return array<int, string>
+     */
+    public static function reasonsFor(?self $adjustment): array
+    {
+        $reasons = static::reasons();
+
+        if ($adjustment?->reason && ! in_array($adjustment->reason, $reasons, true)) {
+            array_unshift($reasons, $adjustment->reason);
+        }
+
+        return $reasons;
     }
 
     /**

@@ -57,6 +57,14 @@ export default function packingStation(config) {
 
         init() {
             this.focusInput();
+
+            // Dibuka dari "Lanjutkan scan" untuk paket yang resinya sudah
+            // pernah discan: langsung buka barang yang tersisa. Paket yang
+            // resinya belum terverifikasi tetap harus discan dari labelnya.
+            if (config.resume) {
+                this.code = config.resume;
+                this.submit();
+            }
         },
 
         get isResiStage() {

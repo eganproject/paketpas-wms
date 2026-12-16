@@ -43,7 +43,6 @@ class AdminPanelTest extends TestCase
             route('admin.roles.index'),
             route('admin.roles.create'),
             route('admin.roles.edit', $role),
-            route('admin.permissions.index'),
             route('profile.edit'),
         ];
 
@@ -143,7 +142,7 @@ class AdminPanelTest extends TestCase
 
         $this->actingAs($this->admin)->put(route('admin.permissions.update'), [
             'role_id' => $role->id, 'permissions' => $permissions,
-        ])->assertRedirect(route('admin.permissions.index', ['role' => $role->id]));
+        ])->assertRedirect(route('admin.roles.edit', $role));
 
         $this->assertCount(3, $role->refresh()->permissions);
     }
@@ -154,10 +153,11 @@ class AdminPanelTest extends TestCase
         $super = Role::where('is_super_admin', true)->firstOrFail();
         \App\Models\JobPosition::create(['name' => 'Packer', 'role_id' => $staff->id, 'is_active' => true]);
 
+        // Halaman Hak Akses lama kini diarahkan ke halaman Peran.
         $this->actingAs($this->admin)->get(route('admin.permissions.index', ['role' => $staff->id]))
-            ->assertOk()->assertSee('Simpan hak akses Staff Gudang')->assertSee('Packer');
-        $this->actingAs($this->admin)->get(route('admin.permissions.index', ['role' => $super->id]))
-            ->assertOk()->assertSee('tidak perlu diatur');
+            ->assertRedirect(route('admin.roles.edit', $staff));
+        $this->actingAs($this->admin)->get(route('admin.permissions.index'))
+            ->assertRedirect(route('admin.roles.index'));
 
         // Role lain tidak ikut berubah saat satu role disimpan.
         $adminRole = Role::where('slug', 'admin')->firstOrFail();
@@ -169,6 +169,27 @@ class AdminPanelTest extends TestCase
 
         $this->actingAs($this->admin)->put(route('admin.permissions.update'), ['role_id' => $super->id, 'permissions' => []])
             ->assertSessionHas('error');
+    }
+
+    public function test_the_role_page_greys_out_what_the_editor_can_not_grant(): void
+    {
+        $editorRole = Role::create(['name' => 'Supervisor', 'slug' => 'supervisor']);
+        $editorRole->permissions()->sync(Permission::whereIn('slug', ['dashboard.view', 'roles.view', 'roles.update'])->pluck('id'));
+        $editor = User::factory()->create(['role_id' => $editorRole->id]);
+        $staff = Role::where('slug', 'staff-gudang')->firstOrFail();
+
+        $foreign = Permission::where('slug', 'users.delete')->firstOrFail();
+        $own = Permission::where('slug', 'roles.view')->firstOrFail();
+        $this->assertFalse($staff->permissions->contains($foreign));
+
+        $html = $this->actingAs($editor)->get(route('admin.roles.edit', $staff))
+            ->assertOk()
+            ->assertSee('Akses yang abu-abu tidak Anda miliki sendiri')
+            ->getContent();
+
+        $tag = fn (Permission $permission) => preg_match('/<input[^>]*value="'.$permission->id.'"[^>]*>/', $html, $m) ? $m[0] : '';
+        $this->assertStringContainsString('disabled', $tag($foreign));
+        $this->assertStringNotContainsString('disabled', $tag($own));
     }
 
     public function test_user_without_permission_cannot_access_user_management(): void

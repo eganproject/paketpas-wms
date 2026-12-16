@@ -95,7 +95,10 @@
                                         <div class="flex w-full shrink-0 flex-col gap-2 sm:w-48"
                                              x-data="{ rejecting: false }">
                                             <form method="POST" action="{{ route('admin.approvals.approve', [$group['key'], $document->id]) }}"
-                                                  x-show="! rejecting">
+                                                  x-show="! rejecting"
+                                                  data-confirm="Setujui {{ $document->code }}?"
+                                                  data-confirm-text="Saldo stok langsung berubah sesuai dokumen ini."
+                                                  data-confirm-button="Ya, setujui">
                                                 @csrf
                                                 {{-- Saringan jenis dokumen ikut terbawa agar tidak hilang setelah diputuskan. --}}
                                                 @if (request()->filled('type'))
