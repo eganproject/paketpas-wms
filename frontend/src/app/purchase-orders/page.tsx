@@ -2,6 +2,8 @@
 
 import { toOptions } from "@/components/ui/filter-bar";
 
+import { Badge } from "@/components/ui/badge";
+import { originLabel } from "@/components/manufacturing/po-share";
 import { StatCard, StatGrid } from "@/components/ui/stat";
 import { warehouseFilterDef, type WarehouseOption } from "@/components/domain/warehouse";
 import { ListPage, StatusBadge } from "@/components/manufacturing/kit";
@@ -53,7 +55,18 @@ export default function PurchaseOrdersPage() {
         </StatGrid>
       )}
       columns={[
-        { key: "code", header: "Nomor", sortKey: "code", primary: true, cell: (o) => <span className="font-mono text-sm">{o.code}</span> },
+        {
+          key: "code",
+          header: "Nomor",
+          sortKey: "code",
+          primary: true,
+          cell: (o) => (
+            <span className="inline-flex flex-wrap items-center gap-1.5">
+              <span className="font-mono text-sm">{o.code}</span>
+              {originLabel(o.origin) ? <Badge tone="purple">{originLabel(o.origin)}</Badge> : null}
+            </span>
+          ),
+        },
         { key: "supplier", header: "Pemasok", cell: (o) => o.supplier?.name ?? "-" },
         { key: "date", header: "Tanggal", sortKey: "date", cell: (o) => formatDate(o.date) },
         { key: "expected", header: "Perkiraan datang", cell: (o) => formatDate(o.expected_date), hideOnMobile: true },

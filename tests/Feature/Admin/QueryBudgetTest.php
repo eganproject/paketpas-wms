@@ -154,7 +154,9 @@ class QueryBudgetTest extends TestCase
 
         // Pilihan saringan disimpan di cache; tiap pengukuran mulai dari
         // keadaan yang sama supaya yang dibandingkan hanya pertumbuhan data.
-        \Illuminate\Support\Facades\Cache::flush();
+        // memo() ikut dikosongkan: setelan aplikasi dibaca lewat cache memo
+        // per permintaan, yang di tes tidak otomatis direset antar-permintaan.
+        \Illuminate\Support\Facades\Cache::memo()->flush();
 
         DB::flushQueryLog();
         DB::enableQueryLog();

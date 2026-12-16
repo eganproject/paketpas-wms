@@ -97,6 +97,12 @@ Route::middleware(['throttle:iclock', ResolveTenantFromAttendanceDevice::class])
     Route::post('iclock/devicecmd', [IclockController::class, 'devicecmd']);
 });
 
+// PDF PO untuk pemasok, dari tautan WhatsApp bertanda tangan (tanpa login).
+Route::get('po/{tenant}/{purchaseOrder}', \App\Http\Controllers\SharedPurchaseOrderController::class)
+    ->whereNumber(['tenant', 'purchaseOrder'])
+    ->middleware(['signed', 'throttle:30,1'])
+    ->name('purchase-orders.shared');
+
 // Isi QR koli: dibuka dari kamera HP, lalu diarahkan ke halaman kolinya.
 Route::middleware('auth')->get('k/{code}', [CartonController::class, 'scan'])->name('cartons.scan');
 

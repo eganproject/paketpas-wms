@@ -1,5 +1,7 @@
 "use client";
 
+import { Badge } from "@/components/ui/badge";
+import { originLabel } from "@/components/manufacturing/po-share";
 import { StatCard, StatGrid } from "@/components/ui/stat";
 import { warehouseFilterDef, type WarehouseOption } from "@/components/domain/warehouse";
 import { ListPage, StatusBadge, formatQty } from "@/components/manufacturing/kit";
@@ -47,7 +49,17 @@ export default function ProductionOrdersPage() {
         </StatGrid>
       )}
       columns={[
-        { key: "code", header: "Nomor", primary: true, cell: (o) => <span className="font-mono text-sm">{o.code}</span> },
+        {
+          key: "code",
+          header: "Nomor",
+          primary: true,
+          cell: (o) => (
+            <span className="inline-flex flex-wrap items-center gap-1.5">
+              <span className="font-mono text-sm">{o.code}</span>
+              {originLabel(o.origin) ? <Badge tone="purple">{originLabel(o.origin)}</Badge> : null}
+            </span>
+          ),
+        },
         { key: "outputs", header: "Barang", cell: (o) => (o.outputs ?? []).map((out) => `${out.product?.name ?? "-"} × ${formatQty(out.planned_quantity)}`).join(", ") },
         { key: "date", header: "Tanggal", cell: (o) => formatDate(o.date), hideOnMobile: true },
         { key: "target", header: "Target", cell: (o) => <span className={o.is_late ? "font-medium text-red-600" : undefined}>{formatDate(o.target_date)}</span>, hideOnMobile: true },

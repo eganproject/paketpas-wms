@@ -53,6 +53,27 @@ class ModuleSettingsTest extends TestCase
         $this->assertSame('both', module_setting(AppSetting::ATTENDANCE_DEFAULT_METHOD));
     }
 
+    public function test_settings_are_read_with_one_query_and_direct_writes_refresh_the_cache(): void
+    {
+        $this->actingAs($this->admin);
+        AppSetting::get(AppSetting::NORMAL_SHIP_DAYS);
+
+        \Illuminate\Support\Facades\DB::enableQueryLog();
+        foreach (app(ModuleRegistry::class)->all() as $definition) {
+            foreach ($definition->settings() as $setting) {
+                module_setting($setting->key);
+            }
+        }
+        $settingQueries = collect(\Illuminate\Support\Facades\DB::getQueryLog())->filter(fn ($q) => str_contains($q['query'], 'app_settings'));
+        $this->assertCount(0, $settingQueries, 'Setelan dibaca dari cache satu peta, bukan satu query per kunci.');
+
+        AppSetting::query()->updateOrCreate(['key' => AppSetting::NORMAL_SHIP_DAYS], ['value' => '7']);
+        $this->assertSame(7, AppSetting::normalShipDays());
+
+        AppSetting::query()->whereKey(AppSetting::NORMAL_SHIP_DAYS)->first()->delete();
+        $this->assertSame(2, AppSetting::normalShipDays());
+    }
+
     public function test_page_lists_modules_and_update_saves_casts_and_logs(): void
     {
         $this->actingAs($this->admin)

@@ -12,12 +12,14 @@ use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\Supplier;
 use App\Models\Warehouse;
+use App\Purchasing\PurchaseOrderShare;
 use App\Purchasing\Purchasing;
 use App\Support\DateRange;
 use App\Support\Listing;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Validation\Rule;
@@ -31,7 +33,7 @@ class PurchaseOrderController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('can:purchase-orders.view', only: ['index', 'show']),
+            new Middleware('can:purchase-orders.view', only: ['index', 'show', 'pdf']),
             new Middleware('can:purchase-orders.create', only: ['create', 'store', 'edit', 'update', 'destroy']),
             new Middleware('can:purchase-orders.update', only: ['place', 'cancel', 'close']),
             new Middleware('can:purchase-orders.receive', only: ['receiveForm', 'receive']),
@@ -100,7 +102,16 @@ class PurchaseOrderController extends Controller implements HasMiddleware
             'bills' => fn ($query) => $query->latest('id'),
         ]);
 
-        return view('admin.purchase-orders.show', ['order' => $purchaseOrder]);
+        return view('admin.purchase-orders.show', [
+            'order' => $purchaseOrder,
+            'share' => PurchaseOrderShare::forPage($purchaseOrder),
+        ]);
+    }
+
+    /** PDF PO untuk dikirim ke pemasok (draf diberi tanda belum disetujui). */
+    public function pdf(PurchaseOrder $purchaseOrder): Response
+    {
+        return PurchaseOrderShare::pdf($purchaseOrder)->download(PurchaseOrderShare::filename($purchaseOrder));
     }
 
     public function edit(PurchaseOrder $purchaseOrder): View|RedirectResponse
