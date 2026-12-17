@@ -76,20 +76,22 @@ class OrderPlanningTest extends TestCase
         $this->assertTrue($express->is_priority);
     }
 
-    public function test_ship_rule_can_be_changed_from_the_orders_page(): void
+    public function test_fallback_ship_rule_is_changed_from_module_settings(): void
     {
         $this->orders([
             ['580001', 'JX01', 'Helena 3', '1', '10/06/2026 10:00:00', '10/06/2026 11:00:00', 'Hemat'],
         ]);
 
-        $this->actingAs($this->admin)->put(route('admin.orders.settings'), ['normal_ship_days' => 4])
+        $this->actingAs($this->admin)
+            ->put(route('admin.settings.update', 'orders'), ['settings' => [AppSetting::NORMAL_SHIP_DAYS => 4]])
             ->assertSessionHas('success');
 
         $this->assertSame(4, AppSetting::normalShipDays());
+        app(OrderPlanner::class)->refresh();
         $this->assertSame('2026-06-14 11:00:00', $this->order('JX01')->ship_by->toDateTimeString());
 
-        $this->actingAs($this->admin)->put(route('admin.orders.settings'), ['normal_ship_days' => 99])
-            ->assertSessionHasErrors('normal_ship_days');
+        // Tombol lama di halaman Pesanan sudah tidak ada.
+        $this->assertFalse(\Illuminate\Support\Facades\Route::has('admin.orders.settings'));
     }
 
     public function test_a_manual_deadline_is_kept_until_reset(): void

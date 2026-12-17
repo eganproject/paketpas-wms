@@ -97,7 +97,8 @@ export function deadlineSource(order: { is_ship_by_locked?: boolean; ship_by_sou
     if (order.ship_by_source === "marketplace") return "Batas kirim dari marketplace";
     return "Diubah manual";
   }
-  return `Waktu bayar + ${order.order_kind || "aturan"}`;
+  if (order.order_kind === "Instan") return "Pengiriman Instan: harus dikirim hari yang sama";
+  return "Belum ada batas kirim dari marketplace: waktu bayar + batas kirim cadangan (Pengaturan Modul)";
 }
 
 /** Hanya filter yang terisi (untuk dibawa ke aksi POST, seperti kolom tersembunyi di Blade). */

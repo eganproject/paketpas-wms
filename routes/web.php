@@ -271,7 +271,6 @@ Route::middleware('auth')
         Route::put('orders/{order}/warehouse', [ShipmentOrderWarehouseController::class, 'update'])->name('orders.warehouse');
         Route::post('orders/warehouse', [ShipmentOrderWarehouseController::class, 'bulk'])->name('orders.warehouse.bulk');
         Route::get('orders/lookup', [OrderController::class, 'lookup'])->name('orders.lookup');
-        Route::put('orders/settings', [OrderController::class, 'settings'])->name('orders.settings');
         Route::get('orders', [OrderController::class, 'index'])->name('orders.index');
         Route::get('orders/packing-list/excel', [PackingListController::class, 'excel'])->name('orders.packing.excel');
         Route::get('orders/packing-list/pdf', [PackingListController::class, 'pdf'])->name('orders.packing.pdf');

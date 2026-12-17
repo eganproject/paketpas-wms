@@ -5,11 +5,11 @@ import { FilterBar } from "@/components/ui/filter-bar";
 import { warehouseFilterDef, hasManyWarehouses, type WarehouseOption } from "@/components/domain/warehouse";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Can, useSession } from "@/components/session";
+import { useSession } from "@/components/session";
 import { Icons } from "@/components/icons";
 import { DateRangeFilter } from "@/components/orders/date-range-filter";
 import { MarketplaceMark } from "@/components/orders/marketplace-mark";
-import { OrderCancelControl, OrderDeadlineControl, OrderWarehouseControl, ORDER_FILTER_KEYS, ShipDaysControl } from "@/components/orders/order-controls";
+import { OrderCancelControl, OrderDeadlineControl, OrderWarehouseControl, ORDER_FILTER_KEYS } from "@/components/orders/order-controls";
 import { OrderDetail } from "@/components/orders/order-detail";
 import { ShopIntakeNotice, type ShopIntake } from "@/components/orders/shop-intake-notice";
 import { ToggleChip } from "@/components/orders/toggle-chip";
@@ -49,7 +49,6 @@ interface OrdersIndex {
   stores: string[];
   couriers: string[];
   searchTerms: number;
-  normalShipDays?: number;
   shopIntake?: ShopIntake;
   warehouses?: WarehouseOption[];
   multiWarehouse?: boolean;
@@ -112,6 +111,11 @@ export default function OrdersPage() {
   const openOrder = (id: number | null) => update({ buka: id }, { resetPage: false, replace: false });
   const hasSearch = ["search", "search_by", "from", "to", "range", "sort"].some((key) => get(key));
 
+  // Penanda "perlu dicek" hanya muncul bila ada isinya (atau sedang dipakai),
+  // supaya baris saringan tidak dipenuhi chip bernilai 0.
+  const showDuplicate = (data?.duplicates ?? 0) > 0 || get("duplicate") === "1";
+  const showUnmatched = (data?.unmatched ?? 0) > 0 || get("unmatched") === "1";
+
   const togglePlan = (key: string) => {
     const [param, value] = key.split(".");
     const active = get(param) === value;
@@ -122,27 +126,13 @@ export default function OrdersPage() {
     <div className="space-y-5">
       <PageHeader
         title="Pesanan"
-        summary="Pesanan dari toko yang terhubung dan posisinya di gudang: belum QC, sudah QC (menunggu serah terima), dikirim, atau dibatalkan."
+        summary="Pesanan toko yang terhubung dan Penjualan Manual, dari belum QC sampai dikirim."
         actions={
-          <>
-            {data?.normalShipDays !== undefined ? (
-              <Can ability="products.update">
-                <ShipDaysControl days={data.normalShipDays} />
-              </Can>
-            ) : null}
-            <Button asChild variant="secondary">
-              <a href={buildUrl("/admin/orders/export", query)} download title="Unduh pesanan dan isi barangnya sesuai tab dan saringan yang aktif">
-                <Icons.download /> Unduh Excel
-              </a>
-            </Button>
-            <Can ability="outbounds.scan">
-              <Button asChild>
-                <Link href={linkHref("/admin/outbounds/marketplace")}>
-                  <Icons.packageCheck /> QC Kemas
-                </Link>
-              </Button>
-            </Can>
-          </>
+          <Button asChild variant="secondary">
+            <a href={buildUrl("/admin/orders/export", query)} download title="Unduh pesanan dan isi barangnya sesuai tab dan saringan yang aktif">
+              <Icons.download /> Unduh Excel
+            </a>
+          </Button>
         }
       />
 
@@ -161,31 +151,37 @@ export default function OrdersPage() {
       />
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Perlu dicek">
-          <span className="mr-1 text-[11px] font-medium uppercase tracking-wide text-stone-500" title="Penanda pesanan yang perlu diperiksa orang. Bisa dipakai bersama tab status mana pun; klik lagi untuk melepas.">
-            Perlu dicek
-          </span>
-          <ToggleChip
-            tone="rose"
-            active={get("duplicate") === "1"}
-            count={data?.duplicates ?? 0}
-            onClick={() => update({ duplicate: get("duplicate") === "1" ? null : 1 })}
-            icon={<Icons.warning />}
-            hint="Satu nomor pesanan punya lebih dari satu resi, biasanya karena resi dicetak ulang. Resi lama masih menunggu dipacking, jadi pesanannya berisiko dikirim dua kali. Tandai batal resi yang lama dari baris pesanannya."
-          >
-            Resi Duplikat
-          </ToggleChip>
-          <ToggleChip
-            tone="amber"
-            active={get("unmatched") === "1"}
-            count={data?.unmatched ?? 0}
-            onClick={() => update({ unmatched: get("unmatched") === "1" ? null : 1 })}
-            icon={<Icons.package />}
-            hint="Pesanan yang resinya memuat SKU yang tidak ada di master barang. Daftarkan SKU-nya di menu Barang; resinya langsung tertaut."
-          >
-            SKU tidak dikenal
-          </ToggleChip>
-        </div>
+        {showDuplicate || showUnmatched ? (
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Perlu dicek">
+            <span className="mr-1 text-[11px] font-medium uppercase tracking-wide text-stone-500" title="Penanda pesanan yang perlu diperiksa orang. Hanya tampil bila ada; bisa dipakai bersama tab status mana pun, klik lagi untuk melepas.">
+              Perlu dicek
+            </span>
+            {showDuplicate ? (
+              <ToggleChip
+                tone="rose"
+                active={get("duplicate") === "1"}
+                count={data?.duplicates ?? 0}
+                onClick={() => update({ duplicate: get("duplicate") === "1" ? null : 1 })}
+                icon={<Icons.warning />}
+                hint="Satu nomor pesanan punya lebih dari satu resi, biasanya karena resi dicetak ulang. Resi lama masih menunggu dipacking, jadi pesanannya berisiko dikirim dua kali. Tandai batal resi yang lama dari baris pesanannya."
+              >
+                Resi Duplikat
+              </ToggleChip>
+            ) : null}
+            {showUnmatched ? (
+              <ToggleChip
+                tone="amber"
+                active={get("unmatched") === "1"}
+                count={data?.unmatched ?? 0}
+                onClick={() => update({ unmatched: get("unmatched") === "1" ? null : 1 })}
+                icon={<Icons.package />}
+                hint="Pesanan yang resinya memuat SKU yang tidak ada di master barang. Daftarkan SKU-nya di menu Barang; resinya langsung tertaut."
+              >
+                SKU tidak dikenal
+              </ToggleChip>
+            ) : null}
+          </div>
+        ) : null}
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Pengiriman">
           <span className="mr-1 text-[11px] font-medium uppercase tracking-wide text-stone-500" title="Kesiapan stok dan batas kirim resi yang belum dikirim. Tanpa tanggal yang dipilih sendiri, dihitung atas seluruh resi.">
             Pengiriman
@@ -271,7 +267,7 @@ export default function OrdersPage() {
                   }
                 }}
               >
-                <SearchInput value={get("search")} onChange={(search) => update({ search })} placeholder="Cari no. resi, no. pesanan, pembeli, toko, atau SKU..." className="min-w-0 flex-1" />
+                <SearchInput value={get("search")} onChange={(search) => update({ search })} placeholder="Cari resi, no. pesanan, pembeli, SKU..." className="min-w-0 flex-1" />
                 <Button
                   variant="ghost"
                   size="icon"
@@ -291,6 +287,9 @@ export default function OrdersPage() {
                 </Button>
               </div>
             )}
+            <div className="sm:w-56">
+              <DateRangeFilter label="Tanggal pesanan masuk" hideLabel />
+            </div>
             <Select aria-label="Urutkan" value={get("sort")} onChange={(e) => update({ sort: e.target.value })} options={SORTS.map((o) => ({ ...o, label: `Urut: ${o.label}` }))} className="sm:w-52" />
             {hasSearch ? (
               <Button
@@ -306,23 +305,20 @@ export default function OrdersPage() {
             ) : null}
           </div>
 
-          {/* Marketplace, toko, gudang, kurir: daftar pilih ringkas (dulu baris
-              tombol per nilai yang memanjang ke bawah bila tokonya banyak). */}
-          <FilterBar
-            filters={[
-              { kind: "select", key: "marketplace", label: "Marketplace", options: (data?.marketplaces ?? []).map((m) => ({ value: m, label: m })), primary: true, hidden: !data?.marketplaces.length },
-              { kind: "select", key: "store", label: "Toko", options: (data?.stores ?? []).map((m) => ({ value: m, label: m })), primary: true, hidden: !data?.stores.length },
-              { kind: "select", key: "courier", label: "Kurir", options: (data?.couriers ?? []).map((m) => ({ value: m, label: m })), primary: true, hidden: !data?.couriers.length },
-              warehouseFilterDef(data?.warehouses),
-            ]}
-          >
-            <div className="min-w-0">
-              <DateRangeFilter label="Tanggal pesanan masuk" hideLabel />
-              {data && !data.explicitDate && (get("ready") || get("deadline")) ? (
-                <p className="mt-1 text-[11px] text-stone-500">Penanda pengiriman aktif: mencari di semua tanggal.</p>
-              ) : null}
-            </div>
-          </FilterBar>
+          {/* Marketplace, toko, kurir, gudang: hanya tampil bila ada nilainya. */}
+          {data?.marketplaces.length || data?.stores.length || data?.couriers.length || hasManyWarehouses(data?.warehouses) ? (
+            <FilterBar
+              filters={[
+                { kind: "select", key: "marketplace", label: "Marketplace", options: (data?.marketplaces ?? []).map((m) => ({ value: m, label: m })), primary: true, hidden: !data?.marketplaces.length },
+                { kind: "select", key: "store", label: "Toko", options: (data?.stores ?? []).map((m) => ({ value: m, label: m })), primary: true, hidden: !data?.stores.length },
+                { kind: "select", key: "courier", label: "Kurir", options: (data?.couriers ?? []).map((m) => ({ value: m, label: m })), primary: true, hidden: !data?.couriers.length },
+                warehouseFilterDef(data?.warehouses),
+              ]}
+            />
+          ) : null}
+          {data && !data.explicitDate && (get("ready") || get("deadline")) ? (
+            <p className="text-[11px] text-stone-500">Penanda pengiriman aktif: mencari di semua tanggal.</p>
+          ) : null}
 
           {searchTerms > 1 ? (
             <p className="flex items-center gap-1 text-xs text-stone-500">

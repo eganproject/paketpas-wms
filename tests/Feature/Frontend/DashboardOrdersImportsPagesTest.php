@@ -101,7 +101,7 @@ class DashboardOrdersImportsPagesTest extends TestCase
                     'id', 'tracking_number', 'courier', 'items', 'stage', 'stage_label', 'is_cancelled', 'is_open',
                     'deadline_state' => ['text', 'tone'], 'order_kind', 'total_quantity', 'unmatched_skus', 'is_fully_matched',
                 ]], 'meta'],
-                'counts', 'planCounts', 'normalShipDays',
+                'counts', 'planCounts',
             ]]);
 
         $rows = collect($response->json('data.orders.data'))->keyBy('tracking_number');
@@ -173,7 +173,7 @@ class DashboardOrdersImportsPagesTest extends TestCase
         $staff = User::factory()->create(['role_id' => Role::where('slug', 'staff-gudang')->value('id')]);
         $this->next(route('admin.orders.index'), $staff)->assertOk();
         $this->actingAs($this->userWith(['imports.view']))
-            ->putJson(route('admin.orders.settings'), ['normal_ship_days' => 3], ['X-Paketpas-Client' => 'next'])
+            ->putJson(route('admin.settings.update', 'orders'), ['settings' => ['orders.normal_ship_days' => 3]], ['X-Paketpas-Client' => 'next'])
             ->assertForbidden();
     }
 
