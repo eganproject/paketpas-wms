@@ -391,4 +391,17 @@ class ProductVariantTest extends TestCase
         $this->assertSame(['KAOS-BIRU-L'], Product::search('biru kaos')->pluck('sku')->all());
         $this->assertSame(2, Product::search('merah')->count());
     }
+
+    public function test_variation_form_suggests_active_location_codes(): void
+    {
+        $warehouse = \App\Models\Warehouse::default();
+        \App\Models\WarehouseLocation::create(['warehouse_id' => $warehouse->id, 'code' => 'B-02']);
+        \App\Models\WarehouseLocation::create(['warehouse_id' => $warehouse->id, 'code' => 'A-01']);
+        \App\Models\WarehouseLocation::create(['warehouse_id' => $warehouse->id, 'code' => 'Z-99', 'is_active' => false]);
+
+        $this->assertSame(['A-01', 'B-02'], \App\Models\WarehouseLocation::codeSuggestions());
+
+        $group = $this->makeGroup();
+        $this->actingAs($this->admin)->get(route('admin.products.groups.edit', $group))->assertOk()->assertSee('B-02');
+    }
 }

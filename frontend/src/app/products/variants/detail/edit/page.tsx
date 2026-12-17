@@ -24,15 +24,15 @@ const first = (errors: ValidationErrors, key: string) => errors[key]?.[0];
 
 export default function ProductGroupEditPage() {
   const { id } = useQueryState();
-  const { data, error, refetch } = useAdminPage<{ group: ProductGroupData; options: VariationOptions; variants: ExistingVariant[] }>(id ? `/admin/products/variants/${id}/edit` : null);
+  const { data, error, refetch } = useAdminPage<{ group: ProductGroupData; options: VariationOptions; variants: ExistingVariant[]; location_codes?: string[] }>(id ? `/admin/products/variants/${id}/edit` : null);
 
   if (error) return <ErrorState error={error} onRetry={() => refetch()} />;
   if (!data) return <PageSkeleton />;
 
-  return <GroupForm key={data.group.id} group={data.group} options={data.options} variants={data.variants} />;
+  return <GroupForm key={data.group.id} group={data.group} options={data.options} variants={data.variants} locationCodes={data.location_codes ?? []} />;
 }
 
-function GroupForm({ group, options, variants }: { group: ProductGroupData; options: VariationOptions; variants: ExistingVariant[] }) {
+function GroupForm({ group, options, variants, locationCodes }: { group: ProductGroupData; options: VariationOptions; variants: ExistingVariant[]; locationCodes: string[] }) {
   const { can } = useSession();
   const showCost = can("fields.cost");
   const [variation, setVariation] = useState(() => initVariation({ option1Name: group.option1_name, option2Name: group.option2_name, options, variants }));
@@ -131,7 +131,7 @@ function GroupForm({ group, options, variants }: { group: ProductGroupData; opti
                 {first(errors, "variants")}
               </p>
             ) : null}
-            <VariationEditor state={variation} onChange={setVariation} showCost={showCost} errors={errors} />
+            <VariationEditor state={variation} onChange={setVariation} showCost={showCost} errors={errors} locationCodes={locationCodes} />
           </CardBody>
         </Card>
         <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">

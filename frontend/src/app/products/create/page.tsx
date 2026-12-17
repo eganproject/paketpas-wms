@@ -10,7 +10,7 @@ import { useQueryState } from "@/hooks/use-query-state";
 
 export default function ProductCreatePage() {
   const { get } = useQueryState();
-  const { data, error, refetch } = useAdminPage<{ catalog: CatalogItem[] }>("/admin/products/create");
+  const { data, error, refetch } = useAdminPage<{ catalog: CatalogItem[]; location_codes?: string[] }>("/admin/products/create");
 
   return (
     <div className="space-y-5">
@@ -24,7 +24,7 @@ export default function ProductCreatePage() {
       ) : !data ? (
         <PageSkeleton />
       ) : (
-        <ProductForm catalog={data.catalog} initial={{ name: get("name"), sku: get("sku"), hasVariants: get("type") === "variant" }} />
+        <ProductForm catalog={data.catalog} locationCodes={data.location_codes ?? []} initial={{ name: get("name"), sku: get("sku"), hasVariants: get("type") === "variant" }} />
       )}
     </div>
   );

@@ -6,7 +6,7 @@ import { useSession } from "@/components/session";
 import { Icons } from "@/components/icons";
 import { BundleEditor, recipeRow, recipeStats, type CatalogItem, type RecipeRow } from "@/components/products/bundle-editor";
 import { ImagePicker } from "@/components/products/image-picker";
-import { initVariation, VariationEditor, variationPayload, variationProblems } from "@/components/products/variation-editor";
+import { initVariation, LocationCodeList, VariationEditor, variationPayload, variationProblems } from "@/components/products/variation-editor";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Alert } from "@/components/ui/feedback";
@@ -77,11 +77,14 @@ export function ProductForm({
   catalog,
   lockedToSingle = false,
   initial = {},
+  locationCodes = [],
 }: {
   product?: EditableProduct;
   catalog: CatalogItem[];
   lockedToSingle?: boolean;
   initial?: { name?: string; sku?: string; hasVariants?: boolean };
+  /** Kode lokasi aktif dari modul Lokasi Rak (kosong bila mati). */
+  locationCodes?: string[];
 }) {
   const { can } = useSession();
   const isEdit = Boolean(product);
@@ -296,8 +299,12 @@ export function ProductForm({
               <Input value={values.unit} onChange={(e) => set("unit", e.target.value)} placeholder="pcs" list="product-unit-options" />
             </Field>
             {!isBundle && !isVariant ? (
-              <Field label="Lokasi Rak" error={error("location")} hint="Posisi di gudang, mis. A-01-03. Ditampilkan saat packing.">
-                <Input value={values.location} onChange={(e) => set("location", e.target.value)} className="font-mono" placeholder="A-01-01" />
+              <Field
+                label={locationCodes.length ? "Lokasi Rak Utama" : "Lokasi Rak"}
+                error={error("location")}
+                hint={locationCodes.length ? "Keterangan rak utama; pilih dari kode Lokasi Rak. Saldo per rak diatur lewat Putaway & Pindah Rak." : "Posisi di gudang, mis. A-01-03. Ditampilkan saat packing."}
+              >
+                <Input value={values.location} onChange={(e) => set("location", e.target.value)} className="font-mono" placeholder="A-01-01" list={locationCodes.length ? "location-code-options" : undefined} />
               </Field>
             ) : null}
           </div>
@@ -306,6 +313,7 @@ export function ProductForm({
               <option key={option} value={option} />
             ))}
           </datalist>
+          {!isVariant ? <LocationCodeList codes={locationCodes} /> : null}
           <datalist id="product-unit-options">
             {UNIT_OPTIONS.map((option) => (
               <option key={option} value={option} />
@@ -402,7 +410,7 @@ export function ProductForm({
                   {first(errors, "variants")}
                 </p>
               ) : null}
-              <VariationEditor state={variation} onChange={setVariation} showCost={showCost} errors={errors} />
+              <VariationEditor state={variation} onChange={setVariation} showCost={showCost} errors={errors} locationCodes={locationCodes} />
             </div>
           ) : null}
         </FormCard>

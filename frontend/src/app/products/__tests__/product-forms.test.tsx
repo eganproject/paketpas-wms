@@ -324,6 +324,7 @@ describe("Produk bervarian", () => {
           group,
           options: { option1: [{ value: "Merah", image_url: null }, { value: "Biru", image_url: null }], option2: [{ value: "L" }] },
           variants: [existing(41, "Merah", "L", "KP-M-L", 7), existing(42, "Biru", "L", "KP-B-L", 3)],
+          location_codes: ["A-01-01", "A-01-02"],
         },
       },
       "POST /admin/products/variants/5": { redirect: "/admin/products/variants/5", flash: { success: "Variasi disimpan." } },
@@ -334,6 +335,10 @@ describe("Produk bervarian", () => {
     // Stok lama tampil di tabel.
     expect(await screen.findByDisplayValue("KP-M-L")).toBeInTheDocument();
     expect(screen.getByText("7")).toBeInTheDocument();
+    // Modul Lokasi Rak aktif: kolom lokasi menyarankan kode rak.
+    expect(screen.getByRole("columnheader", { name: "Rak Utama" })).toBeInTheDocument();
+    expect(document.querySelectorAll("#location-code-options option")).toHaveLength(2);
+    expect(screen.getByLabelText("Lokasi rak Merah / L")).toHaveAttribute("list", "location-code-options");
 
     const merah = screen.getByDisplayValue("Merah");
     await user.clear(merah);

@@ -91,6 +91,7 @@ class ProductGroupController extends Controller implements HasMiddleware
         return view('admin.products.groups.edit', [
             'group' => (clone $productGroup)->setRelations([]),
             'options' => $this->optionsPayload($productGroup),
+            'location_codes' => \App\Models\WarehouseLocation::codeSuggestions(),
             // Semua varian, termasuk yang nonaktif, supaya opsi yang ditambah
             // lagi memakai SKU lamanya alih-alih membuat SKU kembar.
             'variants' => $productGroup->variants->map(fn (Product $variant) => [
