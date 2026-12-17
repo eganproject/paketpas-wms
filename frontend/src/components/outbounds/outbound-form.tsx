@@ -134,7 +134,7 @@ export function OutboundForm({ data }: { data: OutboundFormData }) {
                 label="Total Harga Jual"
                 error={form.error("sale_amount")}
                 required={setting("sales.require_sale_amount") === true}
-                hint={setting("sales.require_sale_amount") === true ? "Rupiah. Wajib diisi (Pengaturan Modul)." : "Rupiah. Boleh dikosongkan bila harganya belum diketahui."} className="sm:col-span-2">
+                hint={setting("sales.require_sale_amount") === true ? "Wajib diisi (Pengaturan Modul)." : "Boleh dikosongkan bila harganya belum diketahui."} className="sm:col-span-2">
                 <MoneyInput value={form.values.sale_amount} onValueChange={(raw) => form.set("sale_amount", raw)} placeholder="mis. 450.000" />
               </Field>
             ) : null}
