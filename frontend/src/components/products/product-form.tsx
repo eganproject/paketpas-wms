@@ -6,7 +6,7 @@ import { useSession } from "@/components/session";
 import { Icons } from "@/components/icons";
 import { BundleEditor, recipeRow, recipeStats, type CatalogItem, type RecipeRow } from "@/components/products/bundle-editor";
 import { ImagePicker } from "@/components/products/image-picker";
-import { generateVariants, variantErrors, variantPayload, variantRow, VariantRowsTable, type VariantRow } from "@/components/products/variant-rows";
+import { initVariation, VariationEditor, variationPayload, variationProblems } from "@/components/products/variation-editor";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Alert } from "@/components/ui/feedback";
@@ -106,13 +106,12 @@ export function ProductForm({
   });
   const [image, setImage] = useState<{ file: File | null; remove: boolean }>({ file: null, remove: false });
   const [components, setComponents] = useState<RecipeRow[]>(() => (product?.bundle_components?.length ? product.bundle_components.map((c) => recipeRow({ component_id: String(c.component_id), quantity: c.quantity })) : [recipeRow()]));
-  const [variants, setVariants] = useState({ option1Name: "Warna", option2Name: "Ukuran", skuPrefix: "", values1: "", values2: "" });
-  const [variantRows, setVariantRows] = useState<VariantRow[]>([]);
+  const [variation, setVariation] = useState(() => initVariation());
+  const [problems, setProblems] = useState<string[]>([]);
   const [errors, setErrors] = useState<ValidationErrors>({});
 
   const isBundle = type === "bundle";
   const isVariant = hasVariants && !isBundle;
-  const hasSecond = variants.option2Name.trim() !== "";
   const stats = recipeStats(components, catalog);
   const action = useAdminAction();
 
@@ -134,6 +133,9 @@ export function ProductForm({
     let body: Record<string, unknown>;
 
     if (!isEdit && isVariant) {
+      const found = variationProblems(variation);
+      setProblems(found);
+      if (found.length) return;
       // Barang bervarian disimpan sebagai produk induk beserta SKU variannya.
       path = "/admin/products/variants";
       body = {
@@ -141,12 +143,10 @@ export function ProductForm({
         name: values.name,
         category: values.category,
         unit: values.unit,
-        option1_name: variants.option1Name,
-        option2_name: variants.option2Name,
         is_active: values.is_active,
         remove_image: 0,
         ...(image.file ? { image: image.file } : {}),
-        variants: variantPayload(variantRows, hasSecond, showCost),
+        ...variationPayload(variation, showCost),
       };
     } else {
       path = isEdit ? `/admin/products/${product!.id}` : "/admin/products";
@@ -171,8 +171,6 @@ export function ProductForm({
     setErrors({});
     action.mutate({ method, path, body: toFormData(body) }, { onError: (e) => setErrors(e.errors) });
   };
-
-  const rowErrors = variantErrors(errors);
 
   return (
     <form onSubmit={submit} noValidate className="grid grid-cols-1 gap-5 lg:grid-cols-3" aria-label={isEdit ? "Ubah barang" : "Tambah barang"}>
@@ -288,69 +286,6 @@ export function ProductForm({
 
         {isBundle ? <BundleEditor rows={components} catalog={catalog} onChange={setComponents} errors={error} /> : null}
 
-        {!isEdit && !isBundle ? (
-          <FormCard title="Varian" description="Untuk produk yang dijual dalam beberapa pilihan, mis. warna dan ukuran. Setiap varian menjadi SKU sendiri dengan stoknya sendiri.">
-            <Checkbox
-              checked={hasVariants}
-              onChange={(e) => setHasVariants(e.target.checked)}
-              label="Produk ini punya varian"
-              description="SKU, barcode, lokasi, dan stok minimum lalu diisi per varian di tabel bawah."
-            />
-            {isVariant ? (
-              <div className="mt-5 space-y-5 border-t border-line pt-5">
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <Field label="Nama Atribut Pertama" error={error("option1_name")} required hint="Jenis pembeda varian, mis. Warna, Model, atau Motif.">
-                    <Input value={variants.option1Name} onChange={(e) => setVariants((v) => ({ ...v, option1Name: e.target.value }))} />
-                  </Field>
-                  <Field label="Nama Atribut Kedua" error={error("option2_name")} hint="Opsional, mis. Ukuran. Kosongkan bila varian hanya dibedakan satu atribut.">
-                    <Input value={variants.option2Name} onChange={(e) => setVariants((v) => ({ ...v, option2Name: e.target.value }))} />
-                  </Field>
-                </div>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-4 sm:items-end">
-                  <Field label="Awalan SKU" hint="Mis. KAOS → KAOS-MERAH-L">
-                    <Input value={variants.skuPrefix} onChange={(e) => setVariants((v) => ({ ...v, skuPrefix: e.target.value }))} className="font-mono uppercase" placeholder="KAOS" />
-                  </Field>
-                  <Field label={`${variants.option1Name || "Atribut 1"} (pisah koma)`}>
-                    <Input value={variants.values1} onChange={(e) => setVariants((v) => ({ ...v, values1: e.target.value }))} placeholder="Merah, Biru, Hitam" />
-                  </Field>
-                  {hasSecond ? (
-                    <Field label={`${variants.option2Name || "Atribut 2"} (pisah koma)`}>
-                      <Input value={variants.values2} onChange={(e) => setVariants((v) => ({ ...v, values2: e.target.value }))} placeholder="S, M, L, XL" />
-                    </Field>
-                  ) : null}
-                  <div className="sm:pb-[1.375rem]">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={() => {
-                        const next = generateVariants(variantRows, variants.values1, variants.values2, hasSecond, variants.skuPrefix);
-                        if (next) setVariantRows(next);
-                      }}
-                    >
-                      <Icons.refresh /> Buat Kombinasi
-                    </Button>
-                  </div>
-                </div>
-                {error("variants") && !rowErrors.length ? (
-                  <p role="alert" className="text-xs font-medium text-red-600">
-                    {first(errors, "variants")}
-                  </p>
-                ) : null}
-                <VariantRowsTable rows={variantRows} onChange={setVariantRows} option1Label={variants.option1Name} option2Label={hasSecond ? variants.option2Name : null} showCost={showCost} />
-                {rowErrors.length ? (
-                  <ul className="space-y-1 text-xs text-red-600" role="alert">
-                    {rowErrors.map((message) => (
-                      <li key={message}>{message}</li>
-                    ))}
-                  </ul>
-                ) : null}
-                <Button type="button" variant="ghost" size="sm" onClick={() => setVariantRows((rows) => [...rows, variantRow()])}>
-                  <Icons.plus /> Tambah baris
-                </Button>
-              </div>
-            ) : null}
-          </FormCard>
-        ) : null}
 
         <FormCard title="Klasifikasi & Penyimpanan">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -443,14 +378,44 @@ export function ProductForm({
           </div>
         </FormCard>
 
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <Button type="submit" variant="primary" className="flex-1" loading={action.isPending}>
-            <Icons.check /> {isEdit ? "Simpan Perubahan" : "Simpan Barang"}
-          </Button>
-          <Button asChild variant="secondary" className="flex-1">
-            <Link href="/products">Batal</Link>
-          </Button>
+      </div>
+      {!isEdit && !isBundle ? (
+        <div className="lg:col-span-3">
+        <FormCard title="Variasi" description="Untuk produk yang dijual dalam beberapa pilihan, mis. warna dan ukuran, seperti variasi di Shopee dan TikTok Shop. Setiap kombinasi menjadi SKU sendiri dengan stoknya sendiri.">
+          <Checkbox
+            checked={hasVariants}
+            onChange={(e) => setHasVariants(e.target.checked)}
+            label="Aktifkan variasi"
+            description="Tulis variasi dan opsinya, lalu isi SKU, barcode, lokasi, dan stok minimum per kombinasi di tabel."
+          />
+          {isVariant ? (
+            <div className="mt-5 border-t border-line pt-5">
+              {problems.length ? (
+                <ul role="alert" className="mb-4 space-y-1 rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700 ring-1 ring-red-200 ring-inset">
+                  {problems.map((message) => (
+                    <li key={message}>{message}</li>
+                  ))}
+                </ul>
+              ) : null}
+              {errors.variants ? (
+                <p role="alert" className="mb-3 text-xs font-medium text-red-600">
+                  {first(errors, "variants")}
+                </p>
+              ) : null}
+              <VariationEditor state={variation} onChange={setVariation} showCost={showCost} errors={errors} />
+            </div>
+          ) : null}
+        </FormCard>
         </div>
+      ) : null}
+
+      <div className="flex flex-col gap-2 sm:flex-row sm:justify-end lg:col-span-3">
+        <Button asChild variant="secondary" className="sm:w-40">
+          <Link href="/products">Batal</Link>
+        </Button>
+        <Button type="submit" variant="primary" className="sm:w-56" loading={action.isPending}>
+          <Icons.check /> {isEdit ? "Simpan Perubahan" : "Simpan Barang"}
+        </Button>
       </div>
     </form>
   );

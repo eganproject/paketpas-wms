@@ -10,4 +10,6 @@ export interface ProductGroupData {
   is_active: boolean;
   image_url: string | null;
   has_second_option: boolean;
+  /** Foto per opsi variasi pertama, mis. { Merah: "https://..." }. */
+  option_images?: Record<string, string>;
 }

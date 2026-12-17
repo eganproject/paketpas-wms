@@ -114,6 +114,56 @@ describe("Tambah & ubah barang", () => {
     expect(body.get("type")).toBe("single");
   });
 
+  it("membuat produk bervarian dari opsi variasi seperti di Seller Centre", async () => {
+    const { calls } = mockApi({
+      "/admin/products/create": createPage,
+      "POST /admin/products/variants": { redirect: "/admin/products/variants/9", flash: { success: "Produk dibuat." } },
+    });
+    const user = userEvent.setup();
+    renderPage(<ProductCreatePage />, { url: "/products/create" });
+
+    await user.type(await screen.findByLabelText(/Nama Barang/), "Kaos Polos");
+    await user.click(screen.getByLabelText(/Aktifkan variasi/));
+    await user.type(screen.getByLabelText("Tambah opsi Warna"), "Hitam");
+    await user.type(screen.getByLabelText("Tambah opsi Warna"), "Putih");
+    await user.click(screen.getByRole("button", { name: /Tambah Variasi 2/ }));
+    // Menempel daftar langsung menjadi beberapa opsi.
+    await user.click(screen.getByLabelText("Tambah opsi Ukuran"));
+    await user.paste("M, L");
+
+    expect(screen.getByText(/4 dari 4 kombinasi aktif/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Awalan SKU"), "kaos");
+    expect(screen.getByLabelText("SKU Hitam / M")).toHaveAttribute("placeholder", "KAOS-HITAM-M");
+    await user.type(screen.getByLabelText("SKU Putih / L"), "KP-PTH-L");
+    await user.click(screen.getByLabelText("Aktifkan varian Putih / M"));
+
+    await user.click(screen.getByRole("button", { name: /Simpan Barang/ }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/admin/products/variants")).toBe(true));
+    const body = calls.find((c) => c.path === "/admin/products/variants")?.body as FormData;
+    expect(body.get("option1_name")).toBe("Warna");
+    expect(body.get("option2_name")).toBe("Ukuran");
+    expect(body.get("options1[1][value]")).toBe("Putih");
+    expect(body.get("options2[1][value]")).toBe("L");
+    expect(body.get("variants[0][sku]")).toBe("KAOS-HITAM-M");
+    expect(body.get("variants[2][sku]")).toBe("KP-PTH-L");
+    expect(body.get("variants[3][sku]")).toBeNull();
+  });
+
+  it("menolak opsi variasi kembar sebelum mengirim", async () => {
+    const { calls } = mockApi({ "/admin/products/create": createPage });
+    const user = userEvent.setup();
+    renderPage(<ProductCreatePage />, { url: "/products/create" });
+
+    await user.type(await screen.findByLabelText(/Nama Barang/), "Kaos");
+    await user.click(screen.getByLabelText(/Aktifkan variasi/));
+    await user.type(screen.getByLabelText("Tambah opsi Warna"), "Hitam");
+    await user.type(screen.getByLabelText("Tambah opsi Warna"), "hitam");
+    expect(screen.getAllByText("Opsi ini sudah ada.").length).toBeGreaterThan(0);
+    await user.click(screen.getByRole("button", { name: /Simpan Barang/ }));
+    expect(screen.getByText(/ditulis dua kali/)).toBeInTheDocument();
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+  });
+
   it("barang yang sudah punya stok tidak bisa dijadikan paket", async () => {
     const { calls } = mockApi({
       "/admin/products/2/edit": { view: "admin.products.edit", flash: [], data: { product: editable, catalog, locked_to_single: true } },
@@ -213,7 +263,7 @@ describe("Produk bervarian", () => {
     renderPage(<ProductGroupShowPage />, { url: "/products/variants/detail?id=5" });
 
     expect((await screen.findAllByText("Merah / L")).length).toBeGreaterThan(0);
-    expect(screen.getByText("Atribut: Warna × Ukuran")).toBeInTheDocument();
+    expect(screen.getByText("Variasi: Warna × Ukuran")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Cetak QR Varian/ })).toHaveAttribute("href", "/products/labels?group=5");
 
     await user.click(screen.getAllByRole("button", { name: "Lepas KP-M-L dari produk" })[0]);
@@ -252,23 +302,71 @@ describe("Produk bervarian", () => {
     expect(screen.queryByText("Tambah Varian Baru")).not.toBeInTheDocument();
   });
 
-  it("mengubah produk induk lewat PUT", async () => {
+  it("mengubah variasi: ganti nama opsi tetap memakai SKU lama, opsi baru jadi SKU baru", async () => {
+    const existing = (id: number, option1: string, option2: string, sku: string, stock: number) => ({
+      id,
+      option1,
+      option2,
+      sku,
+      barcode: null,
+      location: null,
+      min_stock: 0,
+      units_per_carton: null,
+      cost: null,
+      stock,
+      is_active: true,
+    });
     const { calls } = mockApi({
-      "/admin/products/variants/5/edit": { view: "admin.products.groups.edit", flash: [], data: { group } },
-      "POST /admin/products/variants/5": { redirect: "/admin/products/variants/5", flash: { success: "Produk induk diperbarui." } },
+      "/admin/products/variants/5/edit": {
+        view: "admin.products.groups.edit",
+        flash: [],
+        data: {
+          group,
+          options: { option1: [{ value: "Merah", image_url: null }, { value: "Biru", image_url: null }], option2: [{ value: "L" }] },
+          variants: [existing(41, "Merah", "L", "KP-M-L", 7), existing(42, "Biru", "L", "KP-B-L", 3)],
+        },
+      },
+      "POST /admin/products/variants/5": { redirect: "/admin/products/variants/5", flash: { success: "Variasi disimpan." } },
     });
     const user = userEvent.setup();
     renderPage(<ProductGroupEditPage />, { url: "/products/variants/detail/edit?id=5" });
 
-    const second = await screen.findByLabelText(/Nama Atribut Kedua/);
-    await user.clear(second);
-    expect(screen.getByText(/Atribut kedua dikosongkan/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /Simpan Perubahan/ }));
+    // Stok lama tampil di tabel.
+    expect(await screen.findByDisplayValue("KP-M-L")).toBeInTheDocument();
+    expect(screen.getByText("7")).toBeInTheDocument();
 
+    const merah = screen.getByDisplayValue("Merah");
+    await user.clear(merah);
+    await user.type(merah, "Maroon");
+    await user.type(screen.getByLabelText("Tambah opsi Ukuran"), "XL");
+
+    // Tabel: Maroon/L (SKU lama), Maroon/XL & Biru/XL (baru, saran SKU).
+    expect(screen.getByLabelText("SKU Maroon / L")).toHaveValue("KP-M-L");
+    expect(screen.getByLabelText("SKU Maroon / XL")).toHaveAttribute("placeholder", "KP-MAROON-XL");
+    await user.click(screen.getByLabelText("Aktifkan varian Biru / XL"));
+
+    // Atur sekaligus: stok minimum ke semua varian.
+    await user.type(screen.getByLabelText("Stok minimum sekaligus"), "5");
+    await user.click(screen.getByRole("button", { name: "Terapkan" }));
+    expect(screen.getByLabelText("Stok minimum Biru / L")).toHaveValue(5);
+
+    await user.click(screen.getByRole("button", { name: /Simpan Perubahan/ }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT" && c.path === "/admin/products/variants/5")).toBe(true));
     const body = calls.find((c) => c.method === "PUT")?.body as FormData;
-    expect(body.get("option2_name")).toBe("");
-    expect(body.get("name")).toBe("Kaos Polos");
+    expect(body.get("structure")).toBe("1");
+    expect(body.get("option2_name")).toBe("Ukuran");
+    expect(body.get("options1[0][value]")).toBe("Maroon");
+    expect(body.get("options1[0][original]")).toBe("Merah");
+    expect(body.get("options2[1][value]")).toBe("XL");
+    // Maroon/L, Maroon/XL, Biru/L — Biru/XL dimatikan dan tidak dikirim.
+    expect(body.get("variants[0][id]")).toBe("41");
+    expect(body.get("variants[0][option1]")).toBe("Maroon");
+    expect(body.get("variants[1][sku]")).toBe("KP-MAROON-XL");
+    expect(body.get("variants[1][id]")).toBeNull();
+    expect(body.get("variants[2][id]")).toBe("42");
+    expect(body.get("variants[3][sku]")).toBeNull();
+    expect(body.get("variants[2][min_stock]")).toBe("5");
     await waitFor(() => expect(currentLocation()).toBe("/products/variants/detail?id=5"));
   });
+
 });

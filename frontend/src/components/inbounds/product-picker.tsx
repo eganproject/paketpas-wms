@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Icons } from "@/components/icons";
 import { controlClass } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
+import { cn, matchesWords } from "@/lib/utils";
 
 export interface PickerOption {
   id: number;
@@ -48,7 +48,7 @@ export function ProductPicker({
 
   const matches = useMemo(() => {
     const needle = term.trim().toLowerCase();
-    const list = needle ? options.filter((o) => `${o.sku} ${o.name}`.toLowerCase().includes(needle)) : options;
+    const list = needle ? options.filter((o) => matchesWords(`${o.sku} ${o.name}`, needle)) : options;
     return list.slice(0, LIMIT);
   }, [options, term]);
 

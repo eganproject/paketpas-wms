@@ -283,4 +283,112 @@ class ProductVariantTest extends TestCase
         $this->assertNull($navy->image_path);
         $this->assertSame($group->imageUrl(), $navy->image_url);
     }
+
+    public function test_option_photos_are_shared_by_variants_of_that_option(): void
+    {
+        $this->actingAs($this->admin)->post(route('admin.products.groups.store'), [
+            'name' => 'Kaos Oversize',
+            'unit' => 'pcs',
+            'option1_name' => 'Warna',
+            'option2_name' => 'Ukuran',
+            'options1' => [
+                ['value' => 'Hitam', 'image' => UploadedFile::fake()->image('hitam.jpg')],
+                ['value' => 'Abu'],
+            ],
+            'options2' => [['value' => 'M'], ['value' => 'L']],
+            'variants' => [
+                ['option1' => 'Hitam', 'option2' => 'M', 'sku' => 'KO-HTM-M', 'units_per_carton' => 24],
+                ['option1' => 'Hitam', 'option2' => 'L', 'sku' => 'KO-HTM-L'],
+                ['option1' => 'Abu', 'option2' => 'M', 'sku' => 'KO-ABU-M'],
+                ['option1' => 'Abu', 'option2' => 'L', 'sku' => 'KO-ABU-L', 'enabled' => 0],
+            ],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $group = ProductGroup::where('name', 'Kaos Oversize')->firstOrFail()->load('variants');
+        $this->assertSame(['Hitam', 'Abu'], $group->optionValues(1));
+        $this->assertSame(['M', 'L'], $group->optionValues(2));
+        // Kombinasi yang dimatikan tidak dibuat.
+        $this->assertSame(3, $group->variants->count());
+        $this->assertSame(24, Product::where('sku', 'KO-HTM-M')->value('units_per_carton'));
+
+        $path = $group->imagePathFor('Hitam');
+        $this->assertNotNull($path);
+        Storage::disk('public')->assertExists($path);
+        $this->assertSame(Storage::disk('public')->url($path), Product::where('sku', 'KO-HTM-L')->firstOrFail()->image_url);
+        $this->assertNull(Product::where('sku', 'KO-ABU-M')->firstOrFail()->image_url);
+    }
+
+    public function test_editing_variation_table_keeps_skus_and_stock(): void
+    {
+        $group = $this->makeGroup();
+        $merahL = Product::where('sku', 'KAOS-MERAH-L')->firstOrFail();
+        $merahL->forceFill(['stock' => 9])->save();
+        $biruL = Product::where('sku', 'KAOS-BIRU-L')->firstOrFail();
+        $merahM = Product::where('sku', 'KAOS-MERAH-M')->firstOrFail();
+
+        $this->actingAs($this->admin)->get(route('admin.products.groups.edit', $group))->assertOk();
+
+        // Merah diganti nama jadi Maroon, Biru dihapus, Hijau ditambah.
+        $this->actingAs($this->admin)->put(route('admin.products.groups.update', $group), [
+            'structure' => 1,
+            'name' => 'Kaos Polos',
+            'category' => 'Atasan',
+            'unit' => 'pcs',
+            'option1_name' => 'Warna',
+            'option2_name' => 'Ukuran',
+            'options1' => [['value' => 'Maroon', 'original' => 'Merah'], ['value' => 'Hijau']],
+            'options2' => [['value' => 'L'], ['value' => 'M']],
+            'variants' => [
+                ['id' => $merahL->id, 'option1' => 'Maroon', 'option2' => 'L', 'sku' => 'KAOS-MERAH-L', 'location' => 'A-01', 'min_stock' => 3],
+                ['id' => $merahM->id, 'option1' => 'Maroon', 'option2' => 'M', 'sku' => 'KAOS-MAROON-M'],
+                ['option1' => 'Hijau', 'option2' => 'L', 'sku' => 'KAOS-HIJAU-L'],
+                ['option1' => 'Hijau', 'option2' => 'M', 'sku' => 'KAOS-HIJAU-M', 'enabled' => 0],
+            ],
+        ])->assertRedirect(route('admin.products.groups.show', $group))->assertSessionHasNoErrors();
+
+        $merahL->refresh();
+        $this->assertSame('Kaos Polos - Maroon / L', $merahL->name);
+        $this->assertSame(9, $merahL->stock);
+        $this->assertSame('A-01', $merahL->location);
+        $this->assertSame(3, $merahL->min_stock);
+        $this->assertSame('KAOS-MAROON-M', $merahM->refresh()->sku);
+
+        // Biru tidak dihapus, hanya dinonaktifkan.
+        $this->assertFalse($biruL->refresh()->is_active);
+        $this->assertSame($group->id, $biruL->product_group_id);
+
+        $this->assertTrue(Product::where('sku', 'KAOS-HIJAU-L')->firstOrFail()->is_active);
+        $this->assertFalse(Product::where('sku', 'KAOS-HIJAU-M')->exists());
+        $this->assertSame(['Maroon', 'Hijau'], $group->refresh()->load('variants')->optionValues(1));
+    }
+
+    public function test_editing_variation_table_rejects_taken_sku_and_clashing_combination(): void
+    {
+        $group = $this->makeGroup();
+        $merahL = Product::where('sku', 'KAOS-MERAH-L')->firstOrFail();
+        Product::create(['sku' => 'LAIN-1', 'name' => 'Barang Lain', 'unit' => 'pcs', 'type' => Product::TYPE_SINGLE]);
+
+        $payload = fn (array $rows) => [
+            'structure' => 1, 'name' => 'Kaos Polos', 'unit' => 'pcs',
+            'option1_name' => 'Warna', 'option2_name' => 'Ukuran', 'variants' => $rows,
+        ];
+
+        $this->actingAs($this->admin)->put(route('admin.products.groups.update', $group), $payload([
+            ['id' => $merahL->id, 'option1' => 'Merah', 'option2' => 'L', 'sku' => 'LAIN-1'],
+        ]))->assertSessionHasErrors('variants.0.sku');
+
+        // Biru / L tidak dikirim tapi masih memegang kombinasinya.
+        $this->actingAs($this->admin)->put(route('admin.products.groups.update', $group), $payload([
+            ['option1' => 'Biru', 'option2' => 'L', 'sku' => 'KAOS-BIRU-L2'],
+        ]))->assertSessionHasErrors('variants.0.option1');
+    }
+
+    public function test_search_matches_words_in_any_order(): void
+    {
+        $this->makeGroup();
+
+        $this->assertSame(2, Product::search('polos merah')->count());
+        $this->assertSame(['KAOS-BIRU-L'], Product::search('biru kaos')->pluck('sku')->all());
+        $this->assertSame(2, Product::search('merah')->count());
+    }
 }

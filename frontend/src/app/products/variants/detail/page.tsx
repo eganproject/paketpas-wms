@@ -5,10 +5,10 @@ import { useState, type FormEvent } from "react";
 import { Icons } from "@/components/icons";
 import { BackLink } from "@/components/products/back-link";
 import type { ProductGroupData } from "@/components/products/group";
-import { variantErrors, variantPayload, variantRow, VariantRowsTable, type VariantRow } from "@/components/products/variant-rows";
+import type { VariationOptions } from "@/components/products/variation-editor";
 import { ProductSheet } from "@/components/reports/report-kit";
 import { ProductThumb, Sku, StockStatusBadge, type ProductRow } from "@/components/domain/product";
-import { Can, useSession } from "@/components/session";
+import { Can } from "@/components/session";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -22,7 +22,6 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { useAdminPage } from "@/hooks/use-admin-page";
 import { useQueryState } from "@/hooks/use-query-state";
-import { toFormData } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
 import type { ValidationErrors } from "@/lib/types";
 
@@ -41,6 +40,7 @@ interface Variant {
 interface GroupShowData {
   group: ProductGroupData & { variants: Variant[] };
   committed: Record<string, number> | number[];
+  options?: VariationOptions;
   candidates: Array<{ id: number; sku: string; name: string }>;
 }
 
@@ -160,7 +160,7 @@ export default function ProductGroupShowPage() {
             <Can ability="products.update">
               <Button asChild variant="primary">
                 <Link href={`/products/variants/detail/edit?id=${group.id}`}>
-                  <Icons.pencil /> Ubah Produk
+                  <Icons.pencil /> Ubah Produk & Variasi
                 </Link>
               </Button>
             </Can>
@@ -183,7 +183,26 @@ export default function ProductGroupShowPage() {
               <p className="text-3xl font-semibold text-ink">
                 {formatNumber(totalStock)} <span className="text-base font-normal text-stone-500">{group.unit}</span>
               </p>
-              <p className="text-xs text-stone-500">Atribut: {attributes}</p>
+              <p className="text-xs text-stone-500">Variasi: {attributes}</p>
+              {data.options ? (
+                <dl className="space-y-1.5 pt-1 text-xs">
+                  {[
+                    { name: group.option1_name, values: data.options.option1.map((o) => o.value) },
+                    ...(group.option2_name ? [{ name: group.option2_name, values: data.options.option2.map((o) => o.value) }] : []),
+                  ].map((tier) => (
+                    <div key={tier.name}>
+                      <dt className="text-stone-500">{tier.name}</dt>
+                      <dd className="mt-1 flex flex-wrap gap-1">
+                        {tier.values.map((value) => (
+                          <Badge key={value} tone="neutral">
+                            {value}
+                          </Badge>
+                        ))}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : null}
               {group.description ? <p className="whitespace-pre-line pt-2 text-stone-600">{group.description}</p> : null}
             </div>
           </Card>
@@ -194,7 +213,10 @@ export default function ProductGroupShowPage() {
 
         <div className="space-y-5 lg:col-span-2">
           <Card className="overflow-hidden">
-            <CardHeader title="Varian" description="Stok, lokasi, dan kartu stok tetap per SKU varian." />
+            <CardHeader
+              title="Varian"
+              description="Stok, lokasi, dan kartu stok tetap per SKU varian. Tambah atau ubah opsi variasi lewat Ubah Produk & Variasi."
+            />
             <DataTable
               rows={group.variants}
               columns={columns}
@@ -205,9 +227,6 @@ export default function ProductGroupShowPage() {
               empty={<p className="py-6 text-center text-sm text-stone-500">Belum ada varian.</p>}
             />
           </Card>
-          <Can ability="products.create">
-            <AddVariantsForm group={group} />
-          </Can>
         </div>
       </div>
 
@@ -263,65 +282,6 @@ function AttachForm({ group, candidates }: { group: ProductGroupData; candidates
           <Button type="submit" variant="secondary" className="w-full" loading={action.isPending}>
             <Icons.plus /> Jadikan Varian
           </Button>
-        </form>
-      </CardBody>
-    </Card>
-  );
-}
-
-function AddVariantsForm({ group }: { group: ProductGroupData }) {
-  const { can } = useSession();
-  const showCost = can("fields.cost");
-  const [rows, setRows] = useState<VariantRow[]>(() => [variantRow()]);
-  const [errors, setErrors] = useState<ValidationErrors>({});
-  const action = useAdminAction({ followRedirect: false });
-  const rowErrors = variantErrors(errors);
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    setErrors({});
-    action.mutate(
-      { method: "POST", path: `/admin/products/variants/${group.id}/variants`, body: toFormData({ variants: variantPayload(rows, group.has_second_option, showCost) }) },
-      {
-        onSuccess: () => setRows([variantRow()]),
-        onError: (e) => setErrors(e.isValidation ? e.errors : {}),
-      },
-    );
-  };
-
-  return (
-    <Card>
-      <CardHeader title="Tambah Varian Baru" description="Setiap baris menjadi SKU baru dengan stok nol. Stoknya diisi lewat Penerimaan Barang." />
-      <CardBody>
-        <form onSubmit={submit} noValidate className="space-y-3">
-          {first(errors, "variants") ? (
-            <p role="alert" className="text-sm font-medium text-red-600">
-              {first(errors, "variants")}
-            </p>
-          ) : null}
-          <VariantRowsTable
-            rows={rows}
-            onChange={setRows}
-            option1Label={group.option1_name}
-            option2Label={group.has_second_option ? group.option2_name : null}
-            showCost={showCost}
-            emptyText="Tambah baris untuk membuat varian baru."
-          />
-          {rowErrors.length ? (
-            <ul role="alert" className="space-y-1 text-xs text-red-600">
-              {rowErrors.map((message) => (
-                <li key={message}>{message}</li>
-              ))}
-            </ul>
-          ) : null}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Button type="button" variant="ghost" size="sm" onClick={() => setRows((list) => [...list, variantRow()])}>
-              <Icons.plus /> Tambah baris
-            </Button>
-            <Button type="submit" variant="primary" loading={action.isPending}>
-              <Icons.check /> Simpan Varian
-            </Button>
-          </div>
         </form>
       </CardBody>
     </Card>

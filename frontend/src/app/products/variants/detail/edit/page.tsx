@@ -6,6 +6,8 @@ import { Icons } from "@/components/icons";
 import { BackLink } from "@/components/products/back-link";
 import type { ProductGroupData } from "@/components/products/group";
 import { ImagePicker } from "@/components/products/image-picker";
+import { initVariation, VariationEditor, variationPayload, variationProblems, type ExistingVariant, type VariationOptions } from "@/components/products/variation-editor";
+import { useSession } from "@/components/session";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Alert, ErrorState, PageSkeleton } from "@/components/ui/feedback";
@@ -22,22 +24,24 @@ const first = (errors: ValidationErrors, key: string) => errors[key]?.[0];
 
 export default function ProductGroupEditPage() {
   const { id } = useQueryState();
-  const { data, error, refetch } = useAdminPage<{ group: ProductGroupData }>(id ? `/admin/products/variants/${id}/edit` : null);
+  const { data, error, refetch } = useAdminPage<{ group: ProductGroupData; options: VariationOptions; variants: ExistingVariant[] }>(id ? `/admin/products/variants/${id}/edit` : null);
 
   if (error) return <ErrorState error={error} onRetry={() => refetch()} />;
   if (!data) return <PageSkeleton />;
 
-  return <GroupForm key={data.group.id} group={data.group} />;
+  return <GroupForm key={data.group.id} group={data.group} options={data.options} variants={data.variants} />;
 }
 
-function GroupForm({ group }: { group: ProductGroupData }) {
+function GroupForm({ group, options, variants }: { group: ProductGroupData; options: VariationOptions; variants: ExistingVariant[] }) {
+  const { can } = useSession();
+  const showCost = can("fields.cost");
+  const [variation, setVariation] = useState(() => initVariation({ option1Name: group.option1_name, option2Name: group.option2_name, options, variants }));
+  const [problems, setProblems] = useState<string[]>([]);
   const showUrl = `/products/variants/detail?id=${group.id}`;
   const [values, setValues] = useState({
     name: group.name,
     category: group.category ?? "",
     unit: group.unit,
-    option1_name: group.option1_name,
-    option2_name: group.option2_name ?? "",
     description: group.description ?? "",
     is_active: group.is_active,
   });
@@ -49,14 +53,19 @@ function GroupForm({ group }: { group: ProductGroupData }) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setErrors({});
+    const found = variationProblems(variation);
+    setProblems(found);
+    if (found.length) return;
     action.mutate(
       {
         method: "PUT",
         path: `/admin/products/variants/${group.id}`,
         body: toFormData({
           ...values,
+          structure: 1,
           remove_image: image.remove,
           ...(image.file ? { image: image.file } : {}),
+          ...variationPayload(variation, showCost),
         }),
       },
       { onError: (e) => setErrors(e.isValidation ? e.errors : {}) },
@@ -67,11 +76,11 @@ function GroupForm({ group }: { group: ProductGroupData }) {
 
   return (
     <div className="space-y-5">
-      <PageHeader back={<BackLink href={showUrl}>{group.name}</BackLink>} title={group.name} summary="Perubahan nama, kategori, dan atribut ikut diterapkan ke nama semua varian." />
+      <PageHeader back={<BackLink href={showUrl}>{group.name}</BackLink>} title={group.name} summary="Ubah informasi produk dan variasinya sekaligus. Nama semua varian ikut disesuaikan; stok tidak pernah berubah dari halaman ini." />
       <form onSubmit={submit} noValidate className="space-y-5">
         {hasErrors ? <Alert tone="danger" title="Data belum benar. Periksa isian yang ditandai." /> : null}
         <Card>
-          <CardHeader title="Produk Induk" description="Nama, kategori, dan gambar utama yang dipakai bersama semua varian." />
+          <CardHeader title="Informasi Produk" description="Nama, kategori, dan gambar utama yang dipakai bersama semua varian." />
           <CardBody>
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <Field
@@ -89,18 +98,12 @@ function GroupForm({ group }: { group: ProductGroupData }) {
               <Field label="Satuan" required error={first(errors, "unit")} hint="Satuan hitung semua varian, mis. pcs atau set.">
                 <Input value={values.unit} onChange={set("unit")} />
               </Field>
-              <Field label="Nama Atribut Pertama" required error={first(errors, "option1_name")} hint="Jenis pembeda varian, mis. Warna, Model, atau Motif.">
-                <Input value={values.option1_name} onChange={set("option1_name")} />
-              </Field>
-              <Field label="Nama Atribut Kedua" error={first(errors, "option2_name")} hint="Opsional, mis. Ukuran. Kosongkan bila varian hanya dibedakan satu atribut.">
-                <Input value={values.option2_name} onChange={set("option2_name")} />
-              </Field>
               <Field label="Deskripsi" className="sm:col-span-2" error={first(errors, "description")}>
                 <Textarea rows={2} value={values.description} onChange={set("description")} placeholder="Catatan bahan, ukuran, dll. (opsional)" />
               </Field>
-              <div className="space-y-1.5 sm:col-span-2">
+              <div className="space-y-1.5 sm:col-span-2 sm:max-w-64">
                 <ImagePicker label="Gambar Utama" savedUrl={group.image_url} file={image.file} remove={image.remove} onChange={setImage} error={first(errors, "image")} />
-                <p className="text-xs text-stone-500">JPG, PNG, atau WEBP, maks. 4 MB. Dipakai varian yang tidak punya gambar sendiri.</p>
+                <p className="text-xs text-stone-500">JPG, PNG, atau WEBP, maks. 4 MB. Dipakai varian yang tidak punya gambar sendiri maupun foto opsi variasi.</p>
               </div>
               <div className="sm:col-span-2">
                 <Checkbox
@@ -113,11 +116,24 @@ function GroupForm({ group }: { group: ProductGroupData }) {
             </div>
           </CardBody>
         </Card>
-        {group.has_second_option && values.option2_name.trim() === "" ? (
-          <p className="text-xs text-stone-500" role="status">
-            Atribut kedua dikosongkan: nilai atribut kedua di semua varian akan dihapus dari namanya.
-          </p>
-        ) : null}
+        <Card>
+          <CardHeader title="Variasi" description="Tambah, ganti nama, atau hapus opsi seperti di Seller Centre. Mengganti nama opsi tetap memakai SKU dan stok yang sama." />
+          <CardBody>
+            {problems.length ? (
+              <ul role="alert" className="mb-4 space-y-1 rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700 ring-1 ring-red-200 ring-inset">
+                {problems.map((message) => (
+                  <li key={message}>{message}</li>
+                ))}
+              </ul>
+            ) : null}
+            {errors.variants ? (
+              <p role="alert" className="mb-3 text-xs font-medium text-red-600">
+                {first(errors, "variants")}
+              </p>
+            ) : null}
+            <VariationEditor state={variation} onChange={setVariation} showCost={showCost} errors={errors} />
+          </CardBody>
+        </Card>
         <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
           <Button asChild variant="secondary">
             <Link href={showUrl}>Batal</Link>
