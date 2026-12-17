@@ -9,6 +9,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState, ErrorState, PageSkeleton } from "@/components/ui/feedback";
 import { Field } from "@/components/ui/field";
 import { Checkbox, Input, Select } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { PageHeader } from "@/components/ui/page-header";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { useAdminPage } from "@/hooks/use-admin-page";
@@ -115,12 +116,12 @@ function ProfileForm({ data }: { data: PayrollEmployeeEdit }) {
               <Select value={v.pay_basis} onChange={(e) => form.set("pay_basis", e.target.value as "monthly" | "daily")} options={data.options.bases} />
             </Field>
             {v.pay_basis === "daily" ? (
-              <Field label="Upah per hari (Rp)" error={form.error("daily_wage")} hint="Dibayar per hari hadir." required>
-                <Input type="number" min={0} inputMode="numeric" value={v.daily_wage} onChange={(e) => form.set("daily_wage", e.target.value)} />
+              <Field label="Upah per hari" error={form.error("daily_wage")} hint="Dibayar per hari hadir." required>
+                <MoneyInput value={v.daily_wage} onValueChange={(raw) => form.set("daily_wage", raw)} />
               </Field>
             ) : (
-              <Field label="Gaji pokok sebulan (Rp)" error={form.error("base_salary")} required>
-                <Input type="number" min={0} inputMode="numeric" value={v.base_salary} onChange={(e) => form.set("base_salary", e.target.value)} />
+              <Field label="Gaji pokok sebulan" error={form.error("base_salary")} required>
+                <MoneyInput value={v.base_salary} onValueChange={(raw) => form.set("base_salary", raw)} />
               </Field>
             )}
           </CardBody>
@@ -147,14 +148,28 @@ function ProfileForm({ data }: { data: PayrollEmployeeEdit }) {
                   />
                   {on ? (
                     <Field error={form.error("components")}>
-                      <Input
-                        aria-label={`Nilai ${component.name}`}
-                        type="number"
-                        min={0}
-                        inputMode="decimal"
-                        value={v.components[component.id]}
-                        onChange={(e) => form.set("components", { ...v.components, [component.id]: e.target.value })}
-                      />
+                      {component.calculation === "percent_of_base" ? (
+                        <div className="relative">
+                          <Input
+                            aria-label={`Nilai ${component.name} (persen)`}
+                            type="number"
+                            min={0}
+                            step="0.01"
+                            inputMode="decimal"
+                            value={v.components[component.id]}
+                            onChange={(e) => form.set("components", { ...v.components, [component.id]: e.target.value })}
+                            className="pr-8 text-right tabular"
+                          />
+                          <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-stone-400">%</span>
+                        </div>
+                      ) : (
+                        <MoneyInput
+                          aria-label={`Nilai ${component.name}`}
+                          inputClassName="text-right"
+                          value={v.components[component.id]}
+                          onValueChange={(raw) => form.set("components", { ...v.components, [component.id]: raw })}
+                        />
+                      )}
                     </Field>
                   ) : (
                     <span className="text-right text-xs text-stone-400">{component.applies_to_all ? `Bawaan ${componentValue(component.calculation, component.default_amount)}` : "Tidak dipakai"}</span>
@@ -208,7 +223,7 @@ function ProfileForm({ data }: { data: PayrollEmployeeEdit }) {
                   <Input value={v.bpjs_kes_number} onChange={(e) => form.set("bpjs_kes_number", e.target.value)} maxLength={30} />
                 </Field>
                 <Field label="Anggota keluarga tambahan" hint="Anak ke-4 dst. atau orang tua; dipotong 1% per orang." error={form.error("bpjs_kes_extra_members")}>
-                  <Input type="number" min={0} max={10} value={v.bpjs_kes_extra_members} onChange={(e) => form.set("bpjs_kes_extra_members", e.target.value)} />
+                  <Input type="number" inputMode="numeric" min={0} max={10} value={v.bpjs_kes_extra_members} onChange={(e) => form.set("bpjs_kes_extra_members", e.target.value)} />
                 </Field>
               </>
             ) : null}

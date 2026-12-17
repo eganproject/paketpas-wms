@@ -8,6 +8,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { DateInput } from "@/components/ui/input";
 import { NumberInput, PageShell, formatQty, num, rowError } from "@/components/manufacturing/kit";
+import { MoneyInput } from "@/components/ui/money-input";
 import type { ProductionOrderRow } from "@/components/manufacturing/types";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { useForm } from "@/hooks/use-form";
@@ -90,7 +91,7 @@ function CompleteForm({ order, suggested }: { order: ProductionOrderRow; suggest
               <DateInput value={form.values.date} max={todayIso()} onChange={(e) => form.set("date", e.target.value)} />
             </Field>
             <Field label="Biaya tambahan" hint={suggested ? "Saran dari resep (biaya lain/pcs × rencana). Ongkos jahit, sablon, dll." : "Ongkos jahit, sablon, dll. Masuk HPP hasil."} error={form.error("extra_cost")}>
-              <NumberInput value={form.values.extra_cost} onChange={(v) => form.set("extra_cost", v)} placeholder="0" />
+              <MoneyInput inputClassName="text-right" value={form.values.extra_cost} onValueChange={(v) => form.set("extra_cost", v)} placeholder="0" />
             </Field>
           </CardBody>
         </Card>

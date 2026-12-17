@@ -8,7 +8,8 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { DateInput, Input } from "@/components/ui/input";
 import { ItemPicker } from "@/components/manufacturing/item-picker";
-import { NumberInput, PageShell, TotalRow, num, rowError } from "@/components/manufacturing/kit";
+import { PageShell, TotalRow, num, rowError } from "@/components/manufacturing/kit";
+import { MoneyInput } from "@/components/ui/money-input";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { useForm } from "@/hooks/use-form";
 import { formatRupiah, todayIso } from "@/lib/format";
@@ -71,11 +72,11 @@ function JournalForm({ data }: { data: Data }) {
                 {rowError(form.errors, `lines.${index}.account_id`) ? <p className="mt-1 text-xs text-red-600">{rowError(form.errors, `lines.${index}.account_id`)}</p> : null}
               </div>
               <div className="sm:col-span-2">
-                <NumberInput value={line.debit} onChange={(v) => update(line.key, { debit: v, credit: v ? "" : line.credit })} placeholder="Debit" aria-label={`Debit ${index + 1}`} />
+                <MoneyInput inputClassName="text-right" value={line.debit} onValueChange={(v) => update(line.key, { debit: v, credit: v ? "" : line.credit })} placeholder="Debit" aria-label={`Debit ${index + 1}`} />
                 {rowError(form.errors, `lines.${index}.debit`) ? <p className="mt-1 text-xs text-red-600">{rowError(form.errors, `lines.${index}.debit`)}</p> : null}
               </div>
               <div className="sm:col-span-2">
-                <NumberInput value={line.credit} onChange={(v) => update(line.key, { credit: v, debit: v ? "" : line.debit })} placeholder="Kredit" aria-label={`Kredit ${index + 1}`} />
+                <MoneyInput inputClassName="text-right" value={line.credit} onValueChange={(v) => update(line.key, { credit: v, debit: v ? "" : line.debit })} placeholder="Kredit" aria-label={`Kredit ${index + 1}`} />
               </div>
               <div className="sm:col-span-3">
                 <Input value={line.memo} onChange={(e) => update(line.key, { memo: e.target.value })} placeholder="Catatan baris" maxLength={255} aria-label={`Catatan ${index + 1}`} />

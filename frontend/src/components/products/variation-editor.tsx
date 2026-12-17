@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type ClipboardEvent, type ComponentProps 
 import { Icons } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input, Select } from "@/components/ui/input";
+import { Input, MoneyInput, Select } from "@/components/ui/input";
 import { formatNumber } from "@/lib/format";
 import type { ValidationErrors } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -520,15 +520,12 @@ function BulkBar({ state, showCost, withCodes, onApply }: { state: VariationStat
           onChange={(e) => setValues((v) => ({ ...v, location: e.target.value }))}
         />
         {showCost ? (
-          <Input
-            className="lg:w-32"
-            type="number"
-            min={0}
-            inputMode="numeric"
+          <MoneyInput
+            className="lg:w-40"
             placeholder="HPP"
             aria-label="HPP sekaligus"
             value={values.cost}
-            onChange={(e) => setValues((v) => ({ ...v, cost: e.target.value }))}
+            onValueChange={(cost) => setValues((v) => ({ ...v, cost }))}
           />
         ) : null}
         <Button
@@ -670,11 +667,11 @@ export function VariationEditor({
 
         {list.length ? (
           <div className="-mx-4 overflow-x-auto sm:mx-0 sm:rounded-xl sm:border sm:border-line">
-            <table className="w-full min-w-[56rem] text-sm">
+            <table className="w-full min-w-[60rem] text-sm">
               <caption className="sr-only">Daftar variasi</caption>
               <thead className="bg-stone-50/80">
                 <tr className="border-b border-line text-left text-xs text-stone-500">
-                  <th scope="col" className="px-3 py-2 font-medium">
+                  <th scope="col" className="sticky left-0 z-10 min-w-32 bg-stone-50 px-3 py-2 font-medium">
                     {state.tiers[0].name || "Variasi 1"}
                   </th>
                   {hasSecond ? (
@@ -691,14 +688,14 @@ export function VariationEditor({
                   <th scope="col" className="px-2 py-2 font-medium" title={locationCodes.length ? "Rak utama sebagai keterangan. Saldo per rak diatur lewat Putaway & Pindah Rak." : undefined}>
                     {locationCodes.length ? "Rak Utama" : "Lokasi Rak"}
                   </th>
-                  <th scope="col" className="w-20 px-2 py-2 font-medium">
+                  <th scope="col" className="w-24 min-w-24 px-2 py-2 font-medium">
                     Stok Min.
                   </th>
-                  <th scope="col" className="w-20 px-2 py-2 font-medium" title="Jumlah satuan dalam satu koli/kardus dari pemasok. Kosongkan bila tidak diterima per koli.">
+                  <th scope="col" className="w-24 min-w-24 px-2 py-2 font-medium" title="Jumlah satuan dalam satu koli/kardus dari pemasok. Kosongkan bila tidak diterima per koli.">
                     Isi/Koli
                   </th>
                   {showCost ? (
-                    <th scope="col" className="w-24 px-2 py-2 font-medium">
+                    <th scope="col" className="w-40 min-w-40 px-2 py-2 font-medium">
                       HPP
                     </th>
                   ) : null}
@@ -736,7 +733,7 @@ export function VariationEditor({
                     return (
                       <tr key={combo.key} className={cn("border-b border-line last:border-b-0", off && "bg-stone-50/70 [&_input:not([type=checkbox])]:opacity-50")}>
                         {position === 0 ? (
-                          <th scope="rowgroup" rowSpan={items.length} className="border-r border-line bg-white px-3 py-2 text-left align-top font-medium text-ink">
+                          <th scope="rowgroup" rowSpan={items.length} className="sticky left-0 z-10 border-r border-line bg-white px-3 py-2 text-left align-top font-medium text-ink">
                             <div className="flex items-center gap-2">
                               <OptionThumb item={o1} />
                               <span className="min-w-0 break-words">{o1.value.trim()}</span>
@@ -752,9 +749,22 @@ export function VariationEditor({
                         })}
                         {field("barcode", { className: "min-w-28 font-mono", "aria-label": `Barcode ${label}` })}
                         {field("location", { className: "min-w-24 font-mono", placeholder: "A-01-01", list: locationCodes.length ? "location-code-options" : undefined, "aria-label": `Lokasi rak ${label}` })}
-                        {field("min_stock", { type: "number", min: 0, inputMode: "numeric", className: "min-w-16", "aria-label": `Stok minimum ${label}` })}
-                        {field("units_per_carton", { type: "number", min: 1, inputMode: "numeric", className: "min-w-16", "aria-label": `Isi per koli ${label}` })}
-                        {showCost ? field("cost", { type: "number", min: 0, inputMode: "numeric", className: "min-w-20", placeholder: "opsional", "aria-label": `HPP ${label}` }) : null}
+                        {field("min_stock", { type: "number", min: 0, inputMode: "numeric", className: "text-right tabular", "aria-label": `Stok minimum ${label}` })}
+                        {field("units_per_carton", { type: "number", min: 1, inputMode: "numeric", className: "text-right tabular", placeholder: "-", "aria-label": `Isi per koli ${label}` })}
+                        {showCost ? (
+                          <td className="px-2 py-1.5 align-top">
+                            <MoneyInput
+                              size="sm"
+                              inputClassName="text-right"
+                              placeholder="opsional"
+                              value={combo.row.cost}
+                              onValueChange={(cost) => setRow(combo, { cost })}
+                              aria-invalid={rowError(combo, "cost") ? true : undefined}
+                              aria-label={`HPP ${label}`}
+                            />
+                            {rowError(combo, "cost") ? <p className="mt-1 max-w-48 text-[11px] font-medium text-red-600">{rowError(combo, "cost")}</p> : null}
+                          </td>
+                        ) : null}
                         {isEdit ? (
                           <td className="px-2 py-1.5 text-right align-middle font-medium text-ink tabular-nums">
                             {combo.row.stock === null ? <Badge tone="info">Baru</Badge> : formatNumber(combo.row.stock)}

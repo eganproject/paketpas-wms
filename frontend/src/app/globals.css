@@ -50,9 +50,16 @@
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-brand-500;
   }
+  /* Panah naik-turun bawaan memakan lebar kolom sempit (angka terpotong);
+     tombol panah keyboard tetap bekerja. */
+  input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
   input[type="number"]::-webkit-inner-spin-button,
   input[type="number"]::-webkit-outer-spin-button {
-    @apply opacity-60;
+    -webkit-appearance: none;
+    margin: 0;
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {

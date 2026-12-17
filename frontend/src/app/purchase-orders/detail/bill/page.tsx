@@ -8,6 +8,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { DateInput, Input } from "@/components/ui/input";
 import { NumberInput, PageShell, TotalRow, formatQty, num } from "@/components/manufacturing/kit";
+import { MoneyInput } from "@/components/ui/money-input";
 import type { PurchaseOrderRow } from "@/components/manufacturing/types";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { useForm } from "@/hooks/use-form";
@@ -72,13 +73,13 @@ function BillForm({ order, code }: { order: PurchaseOrderRow; code: string }) {
           <CardHeader title="Total" />
           <CardBody className="space-y-3">
             <Field label="Ongkir & biaya lain" error={form.error("shipping_cost")}>
-              <NumberInput value={form.values.shipping_cost} onChange={(v) => form.set("shipping_cost", v)} />
+              <MoneyInput inputClassName="text-right" value={form.values.shipping_cost} onValueChange={(v) => form.set("shipping_cost", v)} />
             </Field>
             <Field label="Pajak (PPN)" error={form.error("tax")}>
-              <NumberInput value={form.values.tax} onChange={(v) => form.set("tax", v)} />
+              <MoneyInput inputClassName="text-right" value={form.values.tax} onValueChange={(v) => form.set("tax", v)} />
             </Field>
             <Field label="Diskon" error={form.error("discount")}>
-              <NumberInput value={form.values.discount} onChange={(v) => form.set("discount", v)} />
+              <MoneyInput inputClassName="text-right" value={form.values.discount} onValueChange={(v) => form.set("discount", v)} />
             </Field>
             <Field label="Catatan" error={form.error("note")}>
               <Input value={form.values.note} onChange={(e) => form.set("note", e.target.value)} maxLength={255} />

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Checkbox, Input, Select } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { formatDateTime } from "@/lib/format";
 
@@ -170,11 +171,14 @@ function SettingInput({
   }
 
   const hint = [setting.help, range].filter(Boolean).join(" ");
+  const money = setting.suffix === "Rp" && (setting.type === "integer" || setting.type === "decimal");
 
   return (
-    <Field label={setting.suffix ? `${setting.label} (${setting.suffix})` : setting.label} hint={hint || undefined} error={error ?? undefined} id={id}>
+    <Field label={setting.suffix && !money ? `${setting.label} (${setting.suffix})` : setting.label} hint={hint || undefined} error={error ?? undefined} id={id}>
       {setting.type === "select" ? (
         <Select value={String(value)} disabled={disabled} options={setting.options} onChange={(e) => onChange(e.target.value)} />
+      ) : money ? (
+        <MoneyInput value={String(value)} disabled={disabled} className="max-w-48" onValueChange={onChange} />
       ) : (
         <Input
           value={String(value)}

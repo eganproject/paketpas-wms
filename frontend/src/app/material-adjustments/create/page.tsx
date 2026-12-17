@@ -9,6 +9,7 @@ import { Field } from "@/components/ui/field";
 import { DateInput, Input, Select } from "@/components/ui/input";
 import { ItemPicker } from "@/components/manufacturing/item-picker";
 import { NumberInput, PageShell, formatQty, rowError } from "@/components/manufacturing/kit";
+import { MoneyInput } from "@/components/ui/money-input";
 import type { MaterialOption, OptionRowList } from "@/components/manufacturing/types";
 import { WarehouseField, defaultWarehouseId, hasManyWarehouses, type WarehouseOption } from "@/components/domain/warehouse";
 import { useAdminAction } from "@/hooks/use-admin-action";
@@ -120,7 +121,7 @@ function AdjustmentForm({ data }: { data: Data }) {
                   {rowError(form.errors, `items.${i}.quantity`) ? <p className="mt-1 text-xs text-red-600">{rowError(form.errors, `items.${i}.quantity`)}</p> : null}
                 </div>
                 <div className="sm:col-span-2">
-                  <NumberInput value={row.unit_cost} onChange={(v) => update(i, { unit_cost: v })} placeholder="Harga/satuan" aria-label="Harga per satuan" disabled={transfer || row.direction === "out"} />
+                  <MoneyInput inputClassName="text-right" decimals={2} value={row.unit_cost} onValueChange={(v) => update(i, { unit_cost: v })} placeholder="Harga/satuan" aria-label="Harga per satuan" disabled={transfer || row.direction === "out"} />
                 </div>
                 <div className="flex gap-2 sm:col-span-2">
                   <Input value={row.note} onChange={(e) => update(i, { note: e.target.value })} placeholder="Catatan" aria-label="Catatan baris" />

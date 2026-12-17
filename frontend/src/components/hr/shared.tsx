@@ -11,6 +11,7 @@ import { Modal } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/feedback";
 import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
+import { MoneyInput, formatMoneyInput } from "@/components/ui/money-input";
 import { Sheet } from "@/components/ui/sheet";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { formatDate, formatDateTime, formatNumber, formatRupiah } from "@/lib/format";
@@ -347,11 +348,15 @@ export function RequestActions({ request: r, onDone }: { request: HrRequest; onD
         <div className="space-y-4">
           {mode === "approve" && adjustable ? (
             <Field
-              label={r.type === "overtime" ? "Menit disetujui" : "Jumlah disetujui (Rp)"}
+              label={r.type === "overtime" ? "Menit disetujui" : "Jumlah disetujui"}
               hint={r.type === "overtime" ? `Kosongkan untuk menyetujui ${formatNumber(r.details.planned_minutes)} menit.` : `Kosongkan untuk menyetujui ${formatRupiah(r.details.amount)}.`}
               error={errors.approved_minutes?.[0] ?? errors.approved_amount?.[0]}
             >
-              <Input type="number" inputMode="numeric" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} />
+              {r.type === "overtime" ? (
+                <Input type="number" inputMode="numeric" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={String(r.details.planned_minutes ?? "")} />
+              ) : (
+                <MoneyInput value={amount} onValueChange={setAmount} placeholder={formatMoneyInput(r.details.amount as string | number | null | undefined)} />
+              )}
             </Field>
           ) : null}
           <Field label={mode === "reject" ? "Alasan penolakan" : "Catatan (opsional)"} required={mode === "reject"} error={errors.reason?.[0] ?? errors.note?.[0] ?? errors.status?.[0]}>

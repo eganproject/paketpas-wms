@@ -15,6 +15,7 @@ import { EmptyState, ErrorState } from "@/components/ui/feedback";
 import { Field } from "@/components/ui/field";
 import { FilterBar } from "@/components/ui/filter-bar";
 import { Checkbox, Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
 import { StatCard } from "@/components/ui/stat";
@@ -266,11 +267,11 @@ function TypeForm({ type, onClose }: { type: ReimbursementType | null; onClose: 
         <Field label="Nama" error={errors.name?.[0]} required className="col-span-2">
           <Input maxLength={80} value={v.name} onChange={(e) => set("name", e.target.value)} />
         </Field>
-        <Field label="Batas per klaim (Rp)" error={errors.per_claim_limit?.[0]}>
-          <Input type="number" min={0} value={v.per_claim_limit} onChange={(e) => set("per_claim_limit", e.target.value)} />
+        <Field label="Batas per klaim" error={errors.per_claim_limit?.[0]}>
+          <MoneyInput value={v.per_claim_limit} onValueChange={(raw) => set("per_claim_limit", raw)} placeholder="tanpa batas" />
         </Field>
-        <Field label="Batas per tahun (Rp)" error={errors.annual_limit?.[0]}>
-          <Input type="number" min={0} value={v.annual_limit} onChange={(e) => set("annual_limit", e.target.value)} />
+        <Field label="Batas per tahun" error={errors.annual_limit?.[0]}>
+          <MoneyInput value={v.annual_limit} onValueChange={(raw) => set("annual_limit", raw)} placeholder="tanpa batas" />
         </Field>
         <div className="col-span-2 space-y-2">
           <Checkbox checked={v.requires_receipt} onChange={(e) => set("requires_receipt", e.target.checked)} label="Wajib foto nota" />

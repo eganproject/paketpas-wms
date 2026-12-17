@@ -13,6 +13,7 @@ import { dateInputValue, formatRupiah, todayIso } from "@/lib/format";
 import { WarehouseField, defaultWarehouseId, type WarehouseOption } from "@/components/domain/warehouse";
 import { ItemPicker } from "./item-picker";
 import { NumberInput, TotalRow, num, rowError } from "./kit";
+import { MoneyInput } from "@/components/ui/money-input";
 import type { MaterialOption, PurchaseOrderRow, SupplierRef } from "./types";
 
 export interface PurchaseOrderFormData {
@@ -144,7 +145,7 @@ export function PurchaseOrderForm({ data }: { data: PurchaseOrderFormData }) {
                   {err("quantity") ? <p className="mt-1 text-xs text-red-600">{err("quantity")}</p> : null}
                 </div>
                 <div className="sm:col-span-2">
-                  <NumberInput value={row.unit_price} onChange={(v) => update(i, { unit_price: v })} placeholder="Harga/satuan" aria-label="Harga per satuan" aria-invalid={!!err("unit_price")} />
+                  <MoneyInput inputClassName="text-right" decimals={2} value={row.unit_price} onValueChange={(v) => update(i, { unit_price: v })} placeholder="Harga/satuan" aria-label="Harga per satuan" aria-invalid={!!err("unit_price")} />
                   {err("unit_price") ? <p className="mt-1 text-xs text-red-600">{err("unit_price")}</p> : null}
                 </div>
                 <div className="flex items-center justify-end gap-2 sm:col-span-2">

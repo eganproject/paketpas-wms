@@ -12,6 +12,7 @@ import { useForm } from "@/hooks/use-form";
 import { formatRupiah } from "@/lib/format";
 import { ItemPicker } from "./item-picker";
 import { NumberInput, TotalRow, num, rowError } from "./kit";
+import { MoneyInput } from "@/components/ui/money-input";
 import type { BomFormData } from "./types";
 
 interface Line {
@@ -71,7 +72,7 @@ export function BomForm({ data }: { data: BomFormData }) {
               <NumberInput value={form.values.output_quantity} step="1" min={1} onChange={(v) => form.set("output_quantity", v)} />
             </Field>
             <Field label="Biaya lain per pcs" hint="Ongkos jahit, sablon, dll. Dipakai sebagai saran saat produksi selesai." error={form.error("extra_cost")}>
-              <NumberInput value={form.values.extra_cost} onChange={(v) => form.set("extra_cost", v)} placeholder="0" />
+              <MoneyInput inputClassName="text-right" value={form.values.extra_cost} onValueChange={(v) => form.set("extra_cost", v)} placeholder="0" />
             </Field>
             <Field label="Catatan" className="sm:col-span-2" error={form.error("note")}>
               <Input value={form.values.note} onChange={(e) => form.set("note", e.target.value)} maxLength={255} />

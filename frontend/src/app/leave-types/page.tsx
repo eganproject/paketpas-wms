@@ -219,13 +219,13 @@ function LeaveTypeForm({ type, categories, onClose }: { type: LeaveType | null; 
           <Select value={v.category} disabled={system} onChange={(e) => set("category", e.target.value as LeaveType["category"])} options={Object.entries(categories).map(([value, label]) => ({ value, label }))} />
         </Field>
         <Field label="Jatah per tahun (hari)" hint="Isi bila memakai saldo." error={errors.annual_quota?.[0]}>
-          <Input type="number" min={0} step="0.5" value={v.annual_quota} disabled={!v.uses_balance} onChange={(e) => set("annual_quota", e.target.value)} />
+          <Input type="number" inputMode="decimal" min={0} step="0.5" placeholder="mis. 12" value={v.annual_quota} disabled={!v.uses_balance} onChange={(e) => set("annual_quota", e.target.value)} />
         </Field>
         <Field label="Maks hari sekali ajukan" error={errors.max_days_per_request?.[0]}>
-          <Input type="number" min={1} value={v.max_days_per_request} onChange={(e) => set("max_days_per_request", e.target.value)} />
+          <Input type="number" inputMode="numeric" min={1} placeholder="tanpa batas" value={v.max_days_per_request} onChange={(e) => set("max_days_per_request", e.target.value)} />
         </Field>
         <Field label="Ajukan paling lambat H-" hint="Berlaku untuk pengajuan karyawan." error={errors.min_notice_days?.[0]}>
-          <Input type="number" min={0} value={v.min_notice_days} onChange={(e) => set("min_notice_days", e.target.value)} />
+          <Input type="number" inputMode="numeric" min={0} placeholder="0" value={v.min_notice_days} onChange={(e) => set("min_notice_days", e.target.value)} />
         </Field>
         <div className="space-y-2 sm:col-span-2">
           <Checkbox checked={v.uses_balance} disabled={system} onChange={(e) => set("uses_balance", e.target.checked)} label="Memotong saldo cuti" description="Saldo = jatah (+ sisa tahun lalu + penyesuaian) − cuti bersama − cuti disetujui." />

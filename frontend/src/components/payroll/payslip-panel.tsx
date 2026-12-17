@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Checkbox, Input, Select, Textarea } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { useForm } from "@/hooks/use-form";
 import { formatNumber, formatPercent } from "@/lib/format";
@@ -187,7 +188,7 @@ function PayslipForm({ payslip, runId }: { payslip: PayslipData; runId: number }
               <Input aria-label="Keterangan" placeholder="mis. Bonus target" value={line.label} onChange={(e) => setLine(index, { label: e.target.value })} maxLength={80} />
             </Field>
             <Field error={form.error(`manual_lines.${index}.amount`)}>
-              <Input aria-label="Nominal" type="number" min={0} inputMode="numeric" value={String(line.amount)} onChange={(e) => setLine(index, { amount: e.target.value })} />
+              <MoneyInput aria-label="Nominal" value={line.amount} onValueChange={(raw) => setLine(index, { amount: raw })} />
             </Field>
             <div className="flex items-center gap-2">
               {line.kind === "earning" ? (

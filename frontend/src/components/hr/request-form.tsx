@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Checkbox, DateInput, Input, MonthInput, Select, Textarea } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { toFormData } from "@/lib/api";
 import { formatRupiah, todayIso } from "@/lib/format";
@@ -254,12 +255,12 @@ export function RequestFormModal({
               <DateInput value={s("expense_date")} max={todayIso()} onChange={(e) => set("expense_date", e.target.value)} />
             </Field>
             <Field
-              label="Jumlah (Rp)"
+              label="Jumlah"
               hint={[claimType?.per_claim_limit ? `Maks ${formatRupiah(claimType.per_claim_limit)} per klaim.` : null, claimType?.annual_limit ? `Maks ${formatRupiah(claimType.annual_limit)} per tahun.` : null].filter(Boolean).join(" ") || undefined}
               error={err("amount")}
               required
             >
-              <Input type="number" inputMode="numeric" min={1} value={s("amount")} onChange={(e) => set("amount", e.target.value)} />
+              <MoneyInput value={s("amount")} onValueChange={(raw) => set("amount", raw)} />
             </Field>
             <ChoiceField
               label="Dibayar"
@@ -289,8 +290,8 @@ export function RequestFormModal({
               ]}
               error={err("kind")}
             />
-            <Field label="Jumlah (Rp)" error={err("principal")} required>
-              <Input type="number" inputMode="numeric" min={1} value={s("principal")} onChange={(e) => set("principal", e.target.value)} />
+            <Field label="Jumlah" error={err("principal")} required>
+              <MoneyInput value={s("principal")} onValueChange={(raw) => set("principal", raw)} />
             </Field>
             <Field label="Dicicil (kali)" hint={perInstallment ? `± ${formatRupiah(Math.floor(perInstallment))} per bulan, dipotong dari gaji.` : "Dipotong dari gaji setiap bulan."} error={err("installments")} required>
               <Input type="number" inputMode="numeric" min={1} max={60} value={s("installments")} onChange={(e) => set("installments", e.target.value)} />

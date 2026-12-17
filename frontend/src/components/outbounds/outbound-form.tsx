@@ -11,6 +11,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { useConfirm } from "@/components/ui/confirm";
 import { Field } from "@/components/ui/field";
 import { Input, Textarea, DateInput } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { useForm } from "@/hooks/use-form";
 import { todayIso } from "@/lib/format";
@@ -134,7 +135,7 @@ export function OutboundForm({ data }: { data: OutboundFormData }) {
                 error={form.error("sale_amount")}
                 required={setting("sales.require_sale_amount") === true}
                 hint={setting("sales.require_sale_amount") === true ? "Rupiah. Wajib diisi (Pengaturan Modul)." : "Rupiah. Boleh dikosongkan bila harganya belum diketahui."} className="sm:col-span-2">
-                <Input type="number" inputMode="numeric" min={0} step={1} value={form.values.sale_amount} onChange={(e) => form.set("sale_amount", e.target.value)} placeholder="mis. 450000" />
+                <MoneyInput value={form.values.sale_amount} onValueChange={(raw) => form.set("sale_amount", raw)} placeholder="mis. 450.000" />
               </Field>
             ) : null}
             <Field label="Catatan" error={form.error("note")} className="sm:col-span-2">
