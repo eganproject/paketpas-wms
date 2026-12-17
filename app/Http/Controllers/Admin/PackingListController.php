@@ -313,8 +313,8 @@ class PackingListController extends Controller implements HasMiddleware
             ->with([
                 'items:id,shipment_order_id,sku,quantity,product_id',
                 // Gambar barang untuk kolom Isi; varian tanpa gambar memakai gambar induknya.
-                'items.product:id,sku,name,image_path,product_group_id',
-                'items.product.group:id,image_path',
+                'items.product:id,sku,name,image_path,product_group_id,option1',
+                'items.product.group:id,image_path,options',
             ])
             ->mostUrgentFirst();
     }

@@ -75,14 +75,14 @@ class Product extends Model
      * URL gambar barang, atau null bila belum ada.
      *
      * Semua tampilan membaca gambar lewat sini, bukan dari image_path
-     * langsung. Varian tanpa gambar sendiri memakai gambar utama produk
-     * induknya.
+     * langsung. Varian tanpa gambar sendiri memakai foto opsi variasinya
+     * (mis. foto "Merah"), lalu gambar utama produk induknya.
      */
     public function getImageUrlAttribute(): ?string
     {
         if (blank($this->image_path)) {
             return ($this->attributes['product_group_id'] ?? null)
-                ? $this->group?->imageUrl()
+                ? $this->group?->imageUrlFor($this->option1)
                 : null;
         }
 
@@ -512,11 +512,25 @@ class Product extends Model
     public function scopeSearch(Builder $query, ?string $term): Builder
     {
         return $query->when($term, function (Builder $query, string $term) {
-            $query->where(function (Builder $query) use ($term) {
-                $query->whereLike('name', "%{$term}%")
-                    ->orWhereLike('sku', "%{$term}%")
-                    ->orWhereLike('barcode', "%{$term}%")
-                    ->orWhereLike('category', "%{$term}%");
+            $matches = fn (Builder $query, string $value) => $query
+                ->whereLike('name', "%{$value}%")
+                ->orWhereLike('sku', "%{$value}%")
+                ->orWhereLike('barcode', "%{$value}%")
+                ->orWhereLike('category', "%{$value}%");
+
+            $words = preg_split('/\s+/', trim($term), -1, PREG_SPLIT_NO_EMPTY);
+
+            $query->where(function (Builder $query) use ($term, $words, $matches) {
+                $matches($query, $term);
+
+                // "kaos merah l" tetap menemukan "Kaos Polos - Merah / L".
+                if (count($words) > 1) {
+                    $query->orWhere(function (Builder $query) use ($words, $matches) {
+                        foreach (array_slice($words, 0, 5) as $word) {
+                            $query->where(fn (Builder $query) => $matches($query, $word));
+                        }
+                    });
+                }
             });
         });
     }

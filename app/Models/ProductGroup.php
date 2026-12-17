@@ -26,12 +26,14 @@ class ProductGroup extends Model
         'option2_name',
         'image_path',
         'is_active',
+        'options',
     ];
 
     protected function casts(): array
     {
         return [
             'is_active' => 'boolean',
+            'options' => 'array',
         ];
     }
 
@@ -51,7 +53,72 @@ class ProductGroup extends Model
         return [
             'image_url' => $this->imageUrl(),
             'has_second_option' => $this->hasSecondOption(),
+            // Foto per opsi variasi pertama, mis. {"Merah": "https://..."}.
+            'option_images' => (object) collect($this->options['option1'] ?? [])
+                ->filter(fn ($option) => filled($option['image_path'] ?? null))
+                ->mapWithKeys(fn ($option) => [$option['value'] => Storage::disk('public')->url($option['image_path'])])
+                ->all(),
         ];
+    }
+
+    /**
+     * Opsi satu variasi secara berurutan, mis. ["Merah", "Biru"].
+     *
+     * Induk lama yang belum menyimpan daftar opsi membacanya dari variannya
+     * sendiri, urut sesuai waktu dibuat. Butuh relasi variants.
+     *
+     * @return list<string>
+     */
+    public function optionValues(int $tier): array
+    {
+        $key = "option{$tier}";
+
+        if ($tier === 2 && ! $this->hasSecondOption()) {
+            return [];
+        }
+
+        $stored = is_array($this->options[$key] ?? null);
+        $listed = collect($stored ? $this->options[$key] : [])->pluck('value');
+
+        // Varian aktif yang opsinya belum tercatat (mis. diubah lewat form
+        // satu varian) tetap muncul. Varian nonaktif hanya dipakai untuk
+        // induk lama yang belum punya daftar opsi.
+        $fromVariants = $this->variants
+            ->when($stored, fn ($variants) => $variants->where('is_active', true))
+            ->sortBy('id')
+            ->pluck($key);
+
+        return $listed->merge($fromVariants)
+            ->map(fn ($value) => trim((string) $value))
+            ->filter(fn ($value) => $value !== '')
+            ->unique(fn ($value) => mb_strtolower($value))
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Berkas foto untuk satu opsi variasi pertama, jatuh ke gambar utama.
+     */
+    public function imagePathFor(?string $option1): ?string
+    {
+        if (filled($option1)) {
+            $needle = mb_strtolower(trim($option1));
+
+            foreach ($this->options['option1'] ?? [] as $option) {
+                if (mb_strtolower(trim((string) ($option['value'] ?? ''))) === $needle && filled($option['image_path'] ?? null)) {
+                    return $option['image_path'];
+                }
+            }
+        }
+
+        return $this->image_path;
+    }
+
+    public function imageUrlFor(?string $option1): ?string
+    {
+        $path = $this->imagePathFor($option1);
+
+        return $path ? Storage::disk('public')->url($path) : null;
     }
 
     public function imageUrl(): ?string

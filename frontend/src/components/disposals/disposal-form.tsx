@@ -20,7 +20,7 @@ import { Select, Textarea, DateInput } from "@/components/ui/input";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { useForm } from "@/hooks/use-form";
 import { formatNumber, todayIso } from "@/lib/format";
-import { cn } from "@/lib/utils";
+import { cn, matchesWords } from "@/lib/utils";
 import { actionDescription, actionsFor, type DisposalProduct } from "./types";
 
 export interface DisposalFormData {
@@ -55,6 +55,8 @@ function rank(p: DisposalProduct, term: string): number | null {
   if (sku.includes(term)) return 3;
   if (name.includes(term)) return 4;
   if (barcode.includes(term)) return 5;
+  // "kaos merah l" tetap menemukan "Kaos Polos - Merah / L".
+  if (matchesWords(`${sku} ${name}`, term)) return 6;
   return null;
 }
 

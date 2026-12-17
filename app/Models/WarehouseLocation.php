@@ -49,6 +49,22 @@ class WarehouseLocation extends Model
         ];
     }
 
+    /**
+     * Kode lokasi aktif untuk saran isian "Lokasi Rak" di master barang.
+     * Kosong bila modul Lokasi Rak mati.
+     *
+     * @return list<string>
+     */
+    public static function codeSuggestions(): array
+    {
+        if (! app(\App\Locations\LocationLedger::class)->enabled()) {
+            return [];
+        }
+
+        return static::query()->where('is_active', true)
+            ->orderBy('code')->limit(2000)->distinct()->pluck('code')->all();
+    }
+
     public function warehouse(): BelongsTo
     {
         return $this->belongsTo(Warehouse::class);

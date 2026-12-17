@@ -46,6 +46,7 @@ class ProductGroupController extends Controller implements HasMiddleware
         $group = DB::transaction(function () use ($request, $data) {
             $group = ProductGroup::create($this->groupAttributes($data));
             $this->storeImage($group, $request->file('image'));
+            $this->saveOptions($group, $request, $data);
 
             foreach ($data['variants'] as $row) {
                 $this->createVariant($group, $row);
@@ -72,6 +73,7 @@ class ProductGroupController extends Controller implements HasMiddleware
 
         return view('admin.products.groups.show', [
             'group' => $productGroup,
+            'options' => $this->optionsPayload($productGroup),
             'committed' => Product::committedUnits($productGroup->variants->pluck('id')),
             // Barang tanpa induk yang bisa dijadikan varian produk ini.
             'candidates' => Product::singles()
@@ -83,14 +85,36 @@ class ProductGroupController extends Controller implements HasMiddleware
 
     public function edit(ProductGroup $productGroup): View
     {
-        return view('admin.products.groups.edit', ['group' => $productGroup]);
+        $productGroup->load('variants');
+        $canCost = (bool) auth()->user()?->can('fields.cost');
+
+        return view('admin.products.groups.edit', [
+            'group' => (clone $productGroup)->setRelations([]),
+            'options' => $this->optionsPayload($productGroup),
+            'location_codes' => \App\Models\WarehouseLocation::codeSuggestions(),
+            // Semua varian, termasuk yang nonaktif, supaya opsi yang ditambah
+            // lagi memakai SKU lamanya alih-alih membuat SKU kembar.
+            'variants' => $productGroup->variants->map(fn (Product $variant) => [
+                'id' => $variant->id,
+                'option1' => $variant->option1,
+                'option2' => $variant->option2,
+                'sku' => $variant->sku,
+                'barcode' => $variant->barcode,
+                'location' => $variant->location,
+                'min_stock' => $variant->min_stock,
+                'units_per_carton' => $variant->units_per_carton,
+                'cost' => $canCost ? $variant->cost : null,
+                'stock' => $variant->stock,
+                'is_active' => $variant->is_active,
+            ])->values(),
+        ]);
     }
 
     public function update(ProductGroupRequest $request, ProductGroup $productGroup): RedirectResponse
     {
         $data = $request->validated();
 
-        DB::transaction(function () use ($request, $data, $productGroup) {
+        $summary = DB::transaction(function () use ($request, $data, $productGroup) {
             $productGroup->update($this->groupAttributes($data));
 
             if ($request->boolean('remove_image')) {
@@ -99,6 +123,12 @@ class ProductGroupController extends Controller implements HasMiddleware
 
             $this->storeImage($productGroup, $request->file('image'));
 
+            $summary = null;
+            if ($request->hasStructure()) {
+                $this->saveOptions($productGroup, $request, $data);
+                $summary = $this->syncStructure($productGroup, $data['variants']);
+            }
+
             // Atribut kedua dihapus: nilai lamanya ikut dibuang supaya nama
             // varian tidak membawa atribut yang sudah tidak ada.
             if (! $productGroup->hasSecondOption()) {
@@ -106,11 +136,22 @@ class ProductGroupController extends Controller implements HasMiddleware
             }
 
             $productGroup->syncVariants();
+
+            return $summary;
         });
+
+        $message = 'Produk induk diperbarui. Nama semua varian ikut disesuaikan.';
+        if ($summary) {
+            $message = collect([
+                'Variasi disimpan.',
+                $summary['created'] ? "{$summary['created']} varian baru dibuat." : null,
+                $summary['deactivated'] ? "{$summary['deactivated']} varian dinonaktifkan (stok dan riwayatnya tetap ada)." : null,
+            ])->filter()->implode(' ');
+        }
 
         return redirect()
             ->route('admin.products.groups.show', $productGroup)
-            ->with('success', 'Produk induk diperbarui. Nama semua varian ikut disesuaikan.');
+            ->with('success', $message);
     }
 
     /**
@@ -192,6 +233,8 @@ class ProductGroupController extends Controller implements HasMiddleware
         DB::transaction(function () use ($productGroup) {
             $productGroup->variants()->update(['product_group_id' => null, 'option1' => null, 'option2' => null]);
             $this->deleteImage($productGroup);
+            collect($productGroup->options['option1'] ?? [])->pluck('image_path')->filter()
+                ->each(fn ($path) => Storage::disk('public')->delete($path));
             $productGroup->delete();
         });
 
@@ -230,9 +273,10 @@ class ProductGroupController extends Controller implements HasMiddleware
             'unit' => $group->unit,
             'location' => filled($row['location'] ?? null) ? trim($row['location']) : null,
             'min_stock' => (int) ($row['min_stock'] ?? 0),
+            'units_per_carton' => filled($row['units_per_carton'] ?? null) ? (int) $row['units_per_carton'] : null,
             // HPP opsional, hanya dari yang boleh membuka Ringkasan Bisnis.
             'cost' => auth()->user()?->can('fields.cost') && isset($row['cost']) ? $row['cost'] : null,
-            'is_active' => $group->is_active,
+            'is_active' => $group->is_active && ($row['enabled'] ?? true),
             'type' => Product::TYPE_SINGLE,
             'option1' => trim($row['option1']),
             'option2' => $group->hasSecondOption() ? trim((string) ($row['option2'] ?? '')) : null,
@@ -249,6 +293,144 @@ class ProductGroupController extends Controller implements HasMiddleware
         $product->save();
 
         return $product;
+    }
+
+    /**
+     * Simpan tabel variasi dari formulir ubah produk.
+     *
+     * Baris ber-id memperbarui varian yang sama (SKU, stok, dan riwayatnya
+     * tetap), baris tanpa id menjadi SKU baru. Varian lama yang opsinya
+     * dihapus atau barisnya dimatikan hanya dinonaktifkan, tidak pernah
+     * dihapus, supaya dokumen dan mutasi lamanya tetap utuh. Stok tidak
+     * pernah disentuh.
+     *
+     * @param  array<int, array<string, mixed>>  $rows
+     * @return array{created: int, deactivated: int}
+     */
+    protected function syncStructure(ProductGroup $group, array $rows): array
+    {
+        $existing = $group->variants()->get()->keyBy('id');
+        $canCost = (bool) auth()->user()?->can('fields.cost');
+        $created = 0;
+        $deactivated = 0;
+        $kept = [];
+
+        foreach ($rows as $row) {
+            $variant = $row['id'] ? $existing->get($row['id']) : null;
+
+            if (! $variant) {
+                $this->createVariant($group, $row);
+                $created++;
+
+                continue;
+            }
+
+            $kept[] = $variant->id;
+            $wasActive = $variant->is_active;
+
+            $variant->fill([
+                'sku' => Str::upper(trim($row['sku'])),
+                'barcode' => filled($row['barcode'] ?? null) ? trim($row['barcode']) : null,
+                'location' => filled($row['location'] ?? null) ? trim($row['location']) : null,
+                'min_stock' => (int) ($row['min_stock'] ?? 0),
+                'units_per_carton' => filled($row['units_per_carton'] ?? null) ? (int) $row['units_per_carton'] : null,
+                'option1' => trim($row['option1']),
+                'option2' => $group->hasSecondOption() ? trim((string) ($row['option2'] ?? '')) : null,
+                'is_active' => (bool) ($row['enabled'] ?? true),
+            ]);
+
+            if ($canCost && array_key_exists('cost', $row)) {
+                $variant->cost = $row['cost'];
+            }
+
+            $variant->setRelation('group', $group);
+            $variant->fillFromGroup()->save();
+
+            if ($wasActive && ! $variant->is_active) {
+                $deactivated++;
+            }
+        }
+
+        foreach ($existing->except($kept) as $variant) {
+            if ($variant->is_active) {
+                $variant->update(['is_active' => false]);
+                $deactivated++;
+            }
+        }
+
+        return ['created' => $created, 'deactivated' => $deactivated];
+    }
+
+    /**
+     * Simpan urutan opsi tiap variasi dan foto per opsi variasi pertama.
+     *
+     * Opsi yang tidak dikirim dibaca dari baris varian, jadi permintaan lama
+     * (tanpa daftar opsi) tetap menghasilkan daftar yang benar.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    protected function saveOptions(ProductGroup $group, Request $request, array $data): void
+    {
+        $second = $group->hasSecondOption();
+        $rows = collect($data['variants'] ?? []);
+        $oldImages = collect($group->options['option1'] ?? [])
+            ->filter(fn ($option) => filled($option['image_path'] ?? null))
+            ->mapWithKeys(fn ($option) => [mb_strtolower((string) $option['value']) => $option['image_path']]);
+
+        $values = function (string $key, string $field) use ($data, $rows) {
+            $listed = collect($data[$key] ?? [])->pluck('value');
+
+            return $listed->merge($rows->pluck($field))
+                ->map(fn ($value) => trim((string) $value))
+                ->filter(fn ($value) => $value !== '')
+                ->unique(fn ($value) => mb_strtolower($value))
+                ->values();
+        };
+
+        $sent = collect($data['options1'] ?? [])->values();
+        $option1 = $values('options1', 'option1')->map(function (string $value) use ($sent, $request, $oldImages, $group) {
+            $index = $sent->search(fn ($option) => mb_strtolower($option['value']) === mb_strtolower($value));
+            $option = $index === false ? [] : $sent[$index];
+            $original = mb_strtolower((string) ($option['original'] ?? $value));
+            $path = $oldImages->get($original);
+
+            $file = $index === false ? null : $request->file("options1.{$index}.image");
+            if ($file instanceof UploadedFile) {
+                $path = $file->store(\App\Tenancy\TenantContext::current()->storageDir('product-groups'), 'public');
+            } elseif (filter_var($option['remove_image'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+                $path = null;
+            }
+
+            return array_filter(['value' => $value, 'image_path' => $path], fn ($item) => $item !== null);
+        })->all();
+
+        $option2 = $second ? $values('options2', 'option2')->map(fn (string $value) => ['value' => $value])->all() : [];
+
+        // Foto yang tidak dipakai lagi ikut dibuang dari disk.
+        $used = collect($option1)->pluck('image_path')->filter();
+        $oldImages->values()->diff($used)->each(fn ($path) => Storage::disk('public')->delete($path));
+
+        $group->forceFill(['options' => ['option1' => $option1, 'option2' => $option2]])->save();
+    }
+
+    /**
+     * Opsi tiap variasi untuk formulir: urutan, foto per opsi, dan jumlah
+     * varian aktif yang memakainya.
+     *
+     * @return array<string, mixed>
+     */
+    protected function optionsPayload(ProductGroup $group): array
+    {
+        $group->loadMissing('variants');
+        $images = $group->frontendAttributes()['option_images'];
+
+        return [
+            'option1' => collect($group->optionValues(1))->map(fn ($value) => [
+                'value' => $value,
+                'image_url' => ((array) $images)[$value] ?? null,
+            ])->values(),
+            'option2' => collect($group->optionValues(2))->map(fn ($value) => ['value' => $value])->values(),
+        ];
     }
 
     /**

@@ -14,6 +14,7 @@ import { useQueryState } from "@/hooks/use-query-state";
 interface ProductEdit {
   product: EditableProduct;
   catalog: CatalogItem[];
+  location_codes?: string[];
   locked_to_single?: boolean;
 }
 
@@ -47,7 +48,7 @@ export default function ProductEditPage() {
       ) : !data || !product ? (
         <PageSkeleton />
       ) : (
-        <ProductForm key={product.id} product={product} catalog={data.catalog} lockedToSingle={Boolean(data.locked_to_single)} />
+        <ProductForm key={product.id} product={product} catalog={data.catalog} locationCodes={data.location_codes ?? []} lockedToSingle={Boolean(data.locked_to_single)} />
       )}
     </div>
   );

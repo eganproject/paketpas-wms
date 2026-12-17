@@ -189,7 +189,7 @@ class StockTransferController extends Controller implements HasMiddleware
             ->where(fn ($q) => $q->where('stock', '>', 0)
                 ->when($transfer, fn ($q) => $q->orWhereIn('id', $transfer->items->pluck('product_id'))))
             ->orderBy('name')
-            ->get(['id', 'sku', 'barcode', 'name', 'unit', 'stock', 'image_path', 'product_group_id', 'type', 'is_active']);
+            ->get(['id', 'sku', 'barcode', 'name', 'unit', 'stock', 'image_path', 'product_group_id', 'option1', 'type', 'is_active']);
 
         $breakdown = WarehouseStock::breakdown($products->modelKeys());
 

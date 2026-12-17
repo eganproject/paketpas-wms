@@ -102,8 +102,8 @@ class PackingList
 
         $products = Product::query()
             ->whereIn('id', collect($lines)->pluck('product_id')->filter()->unique())
-            ->with('group:id,image_path')
-            ->get(['id', 'sku', 'name', 'image_path', 'product_group_id'])
+            ->with('group:id,image_path,options')
+            ->get(['id', 'sku', 'name', 'image_path', 'product_group_id', 'option1'])
             ->keyBy('id');
 
         $rows = collect($lines)
@@ -115,7 +115,7 @@ class PackingList
                     'name' => $product?->name ?? $line['name'],
                     'image_url' => $product?->image_url,
                     // Untuk PDF: berkas gambar di disk, milik barang atau induk variannya.
-                    'image_path' => $product ? ($product->image_path ?: $product->group?->image_path) : null,
+                    'image_path' => $product ? ($product->image_path ?: $product->group?->imagePathFor($product->option1)) : null,
                     'matched' => $line['product_id'] !== null,
                     'remaining' => $line['ordered'] - $line['scanned'],
                 ]);

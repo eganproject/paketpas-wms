@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Icons } from "@/components/icons";
 import { controlClass } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
+import { cn, matchesWords } from "@/lib/utils";
 
 /** Satu barang di daftar cetak label (sama dengan item di qr-labels.js). */
 export interface LabelItem {
@@ -44,7 +44,7 @@ export function LabelPicker({ choices, onPick, placeholder }: { choices: LabelCh
 
   const matches = useMemo(() => {
     const needle = term.trim().toLowerCase();
-    const list = needle ? choices.filter((c) => `${c.sku ?? ""} ${c.title}`.toLowerCase().includes(needle)) : choices;
+    const list = needle ? choices.filter((c) => matchesWords(`${c.sku ?? ""} ${c.title}`, needle)) : choices;
     return list.slice(0, LIMIT);
   }, [choices, term]);
 

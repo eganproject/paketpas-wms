@@ -89,6 +89,7 @@ class ProductController extends Controller implements HasMiddleware
     {
         return view('admin.products.create', [
             'catalog' => $this->componentCatalog(),
+            'location_codes' => \App\Models\WarehouseLocation::codeSuggestions(),
         ]);
     }
 
@@ -174,6 +175,7 @@ class ProductController extends Controller implements HasMiddleware
         return view('admin.products.edit', [
             'product' => $product,
             'catalog' => $this->componentCatalog($product),
+            'location_codes' => \App\Models\WarehouseLocation::codeSuggestions(),
         ] + ([
             // Jenis barang terkunci bila sudah punya saldo atau mutasi.
             'locked_to_single' => ! $product->isBundle()
