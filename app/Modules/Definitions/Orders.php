@@ -32,10 +32,10 @@ class Orders extends ModuleDefinition
     public function settings(): array
     {
         return [
-            Setting::integer(AppSetting::NORMAL_SHIP_DAYS, 'Batas kirim pesanan')
+            Setting::integer(AppSetting::NORMAL_SHIP_DAYS, 'Batas kirim cadangan')
                 ->default((int) AppSetting::DEFAULTS[AppSetting::NORMAL_SHIP_DAYS])
                 ->min(0)->max(30)->suffix('hari')
-                ->help('Pesanan harus dikirim paling lambat sekian hari setelah dibayar. 0 = hari yang sama.'),
+                ->help('Hanya untuk pesanan yang tidak membawa batas kirim dari marketplace (mis. Penjualan Manual): harus dikirim paling lambat sekian hari setelah dibayar. Pesanan Shopee/TikTok selalu memakai batas kirim dari marketplace. Pesanan Instan/same day tetap hari yang sama. 0 = hari yang sama.'),
             Setting::boolean('orders.scan_allow_quantity', 'QC Kemas: boleh isi jumlah sekaligus')
                 ->default(true)
                 ->help('Bila dimatikan, setiap barang harus discan satu per satu saat QC kemas, supaya jumlahnya pasti dihitung fisik.'),

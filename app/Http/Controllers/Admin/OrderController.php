@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\AppSetting;
 use App\Models\ChannelAccount;
 use App\Models\ChannelOrder;
 use App\Models\ShipmentOrder;
@@ -138,7 +137,6 @@ class OrderController extends Controller implements HasMiddleware
             'stores' => $distinct('store_name'),
             'couriers' => $distinct('courier'),
             'searchTerms' => count($this->terms($request)),
-            'normalShipDays' => AppSetting::normalShipDays(),
             'shopIntake' => $this->shopIntake(),
             'warehouses' => $warehouses = \App\Models\Warehouse::options(),
             'multiWarehouse' => $warehouses->count() > 1,
@@ -162,24 +160,6 @@ class OrderController extends Controller implements HasMiddleware
         }
 
         return response()->json(['found' => true] + $resolver->toPayload($order));
-    }
-
-    /**
-     * Aturan batas kirim untuk pesanan yang tidak membawa batas kirim dari
-     * marketplace: waktu bayar + sekian hari (Instan: hari yang sama).
-     */
-    public function settings(Request $request, OrderPlanner $planner): RedirectResponse
-    {
-        $data = $request->validate([
-            'normal_ship_days' => ['required', 'integer', 'min:0', 'max:30'],
-        ], [], ['normal_ship_days' => 'batas kirim']);
-
-        AppSetting::put(AppSetting::NORMAL_SHIP_DAYS, (string) $data['normal_ship_days']);
-        $planner->refresh(force: true);
-
-        return redirect()
-            ->route('admin.orders.index')
-            ->with('success', "Pesanan kini harus dikirim paling lambat {$data['normal_ship_days']} hari setelah dibayar.");
     }
 
     /**
