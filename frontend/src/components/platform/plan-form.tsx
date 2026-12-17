@@ -7,6 +7,7 @@ import { useSession } from "@/components/session";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Checkbox, Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { useForm } from "@/hooks/use-form";
 
@@ -70,9 +71,13 @@ export function PlanForm({ plan }: { plan: PlanData | null }) {
   };
   const toggleModule = (code: string, checked: boolean) =>
     form.set("modules", checked ? [...v.modules.filter((m) => m !== code), code] : v.modules.filter((m) => m !== code));
-  const number = (key: keyof ReturnType<typeof initial>, label: string, extra: { required?: boolean; hint?: string; placeholder?: string } = {}) => (
+  const number = (key: keyof ReturnType<typeof initial>, label: string, extra: { required?: boolean; hint?: string; placeholder?: string; money?: boolean } = {}) => (
     <Field label={label} error={form.error(key)} required={extra.required} hint={extra.hint}>
-      <Input type="number" min={0} inputMode="numeric" value={String(v[key])} placeholder={extra.placeholder} onChange={(e) => form.set(key, e.target.value)} />
+      {extra.money ? (
+        <MoneyInput value={String(v[key])} placeholder={extra.placeholder} onValueChange={(raw) => form.set(key, raw)} />
+      ) : (
+        <Input type="number" min={0} inputMode="numeric" value={String(v[key])} placeholder={extra.placeholder} onChange={(e) => form.set(key, e.target.value)} />
+      )}
     </Field>
   );
   return (
@@ -86,8 +91,8 @@ export function PlanForm({ plan }: { plan: PlanData | null }) {
         <Field label="Nama" error={form.error("name")} required>
           <Input value={v.name} onChange={(e) => form.set("name", e.target.value)} />
         </Field>
-        {number("price_monthly", "Harga bulanan (Rp)", { required: true })}
-        {number("price_yearly", "Harga tahunan (Rp)", { required: true })}
+        {number("price_monthly", "Harga bulanan", { required: true, money: true })}
+        {number("price_yearly", "Harga tahunan", { required: true, money: true })}
         {number("trial_days", "Hari uji coba", { hint: "Kosong = ikut lama uji coba bawaan sistem." })}
         {LIMIT_FIELDS.map(([key, label]) => (
           <div key={key}>{number(key, label, { placeholder: "tanpa batas" })}</div>

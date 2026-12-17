@@ -14,6 +14,7 @@ import { Modal } from "@/components/ui/dialog";
 import { EmptyState, ErrorState } from "@/components/ui/feedback";
 import { Field } from "@/components/ui/field";
 import { Checkbox, Input, Select } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { PageHeader } from "@/components/ui/page-header";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { useAdminPage } from "@/hooks/use-admin-page";
@@ -222,8 +223,12 @@ function ComponentModal({ component, data, onClose }: { component: PayrollCompon
         <Field label="Cara hitung" error={form.error("calculation")} required>
           <Select value={v.calculation} onChange={(e) => form.set("calculation", e.target.value as PayrollComponentData["calculation"])} options={data.calculations} />
         </Field>
-        <Field label={v.calculation === "percent_of_base" ? "Persen dari gaji pokok" : v.calculation === "per_present_day" ? "Nominal per hari hadir (Rp)" : "Nominal per bulan (Rp)"} error={form.error("default_amount")} required hint="Bisa diubah per karyawan.">
-          <Input type="number" min={0} inputMode="decimal" value={v.default_amount} onChange={(e) => form.set("default_amount", e.target.value)} />
+        <Field label={v.calculation === "percent_of_base" ? "Persen dari gaji pokok" : v.calculation === "per_present_day" ? "Nominal per hari hadir" : "Nominal per bulan"} error={form.error("default_amount")} required hint="Bisa diubah per karyawan.">
+          {v.calculation === "percent_of_base" ? (
+            <Input type="number" min={0} max={100} step="0.01" inputMode="decimal" value={v.default_amount} onChange={(e) => form.set("default_amount", e.target.value)} />
+          ) : (
+            <MoneyInput value={v.default_amount} onValueChange={(raw) => form.set("default_amount", raw)} />
+          )}
         </Field>
         <Field label="Kode" error={form.error("code")} hint="Kosongkan untuk dibuat dari nama.">
           <Input value={v.code} onChange={(e) => form.set("code", e.target.value)} maxLength={30} className="font-mono" />

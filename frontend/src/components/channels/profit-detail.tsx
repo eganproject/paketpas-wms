@@ -9,6 +9,7 @@ import { DataTable, type Column } from "@/components/ui/data-table";
 import { ErrorState, Skeleton } from "@/components/ui/feedback";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { useAdminPage } from "@/hooks/use-admin-page";
 import { formatDateTime, formatNumber } from "@/lib/format";
@@ -89,13 +90,13 @@ function ManualForm({ id, manual }: { id: number; manual: ProfitShow["manual"] }
   return (
     <form onSubmit={submit} className="mt-3 space-y-3">
       <Field label="Potongan marketplace" error={err("manual_fee_amount")}>
-        <Input type="number" step="0.01" min={0} inputMode="decimal" value={values.manual_fee_amount} onChange={(e) => set("manual_fee_amount", e.target.value)} />
+        <MoneyInput value={values.manual_fee_amount} onValueChange={(raw) => set("manual_fee_amount", raw)} />
       </Field>
       <Field label="Ongkir ditanggung penjual" error={err("manual_shipping_cost")}>
-        <Input type="number" step="0.01" min={0} inputMode="decimal" value={values.manual_shipping_cost} onChange={(e) => set("manual_shipping_cost", e.target.value)} />
+        <MoneyInput value={values.manual_shipping_cost} onValueChange={(raw) => set("manual_shipping_cost", raw)} />
       </Field>
       <Field label="Biaya lain" error={err("manual_other_cost")}>
-        <Input type="number" step="0.01" inputMode="decimal" value={values.manual_other_cost} onChange={(e) => set("manual_other_cost", e.target.value)} />
+        <MoneyInput allowNegative value={values.manual_other_cost} onValueChange={(raw) => set("manual_other_cost", raw)} />
       </Field>
       <Field label="Catatan" error={err("manual_note")}>
         <Input maxLength={255} value={values.manual_note} onChange={(e) => set("manual_note", e.target.value)} />

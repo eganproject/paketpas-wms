@@ -12,7 +12,7 @@ import { Card } from "@/components/ui/card";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { Alert, EmptyState, ErrorState, PageSkeleton } from "@/components/ui/feedback";
 import { FilterChips, SearchInput, Toolbar } from "@/components/ui/filters";
-import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
 import { StatCard, StatGrid } from "@/components/ui/stat";
@@ -156,17 +156,15 @@ function PriceTable({ data, onPage }: { data: PricesIndex & { account: ChannelAc
       align: "right",
       cell: (p) =>
         canUpdate ? (
-          <Input
-            type="number"
-            min={0}
-            step="1"
-            inputMode="numeric"
+          <MoneyInput
+            size="sm"
             aria-label={`Harga dasar ${p.sku}`}
             aria-invalid={errors[`base.${p.id}`] ? true : undefined}
             value={baseValue(p)}
-            onChange={(e) => setBase((prev) => ({ ...prev, [p.id]: e.target.value }))}
+            onValueChange={(raw) => setBase((prev) => ({ ...prev, [p.id]: raw }))}
             onClick={(e) => e.stopPropagation()}
-            className={cn("h-9 w-32 text-right tabular md:ml-auto", base[p.id] !== undefined && "border-brand-400")}
+            className="w-36 md:ml-auto"
+            inputClassName={cn("text-right", base[p.id] !== undefined && "border-brand-400")}
           />
         ) : (
           <span>{p.base_price !== null ? rupiah(p.base_price) : "—"}</span>
@@ -178,17 +176,16 @@ function PriceTable({ data, onPage }: { data: PricesIndex & { account: ChannelAc
       align: "right",
       cell: (p) =>
         canUpdate ? (
-          <Input
-            type="number"
-            min={0}
-            step="1"
-            inputMode="numeric"
+          <MoneyInput
+            size="sm"
             placeholder="ikut aturan"
             aria-label={`Harga tetap ${p.sku} di ${account.name}`}
             aria-invalid={errors[`override.${p.id}`] ? true : undefined}
             value={overrideValue(p)}
-            onChange={(e) => setOverride((prev) => ({ ...prev, [p.id]: e.target.value }))}
-            className={cn("h-9 w-32 text-right tabular md:ml-auto", override[p.id] !== undefined && "border-brand-400")}
+            onValueChange={(raw) => setOverride((prev) => ({ ...prev, [p.id]: raw }))}
+            onClick={(e) => e.stopPropagation()}
+            className="w-36 md:ml-auto"
+            inputClassName={cn("text-right", override[p.id] !== undefined && "border-brand-400")}
           />
         ) : (
           <span>{overrides[p.id] !== undefined ? rupiah(overrides[p.id]) : "—"}</span>

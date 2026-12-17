@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { useConfirm } from "@/components/ui/confirm";
 import { Field } from "@/components/ui/field";
 import { Checkbox, Input, Select } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { useForm } from "@/hooks/use-form";
 import { formatRelative } from "@/lib/format";
@@ -153,10 +154,10 @@ export function PriceRuleCard({
               <Input type="number" step="0.01" inputMode="decimal" value={form.values.markup_percent} onChange={(e) => form.set("markup_percent", e.target.value)} className="h-9" />
             </Field>
             <Field label="Markup nominal" error={form.error("markup_amount")}>
-              <Input type="number" step="1" inputMode="numeric" value={form.values.markup_amount} onChange={(e) => form.set("markup_amount", e.target.value)} className="h-9" />
+              <MoneyInput allowNegative size="sm" value={form.values.markup_amount} onValueChange={(raw) => form.set("markup_amount", raw)} />
             </Field>
             <Field label="Kelipatan bulat" error={form.error("rounding_step")}>
-              <Input type="number" min={0} step="1" inputMode="numeric" value={form.values.rounding_step} onChange={(e) => form.set("rounding_step", e.target.value)} className="h-9" />
+              <MoneyInput size="sm" value={form.values.rounding_step} onValueChange={(raw) => form.set("rounding_step", raw)} placeholder="mis. 100" />
             </Field>
             <Field label="Arah bulat" error={form.error("rounding_mode")}>
               <Select value={form.values.rounding_mode} onChange={(e) => form.set("rounding_mode", e.target.value as PriceRule["rounding_mode"])} options={ROUNDING} className="h-9" />

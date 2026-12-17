@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm";
 import { Field } from "@/components/ui/field";
 import { Checkbox, Input, Select } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { useForm } from "@/hooks/use-form";
 import { formatDate } from "@/lib/format";
@@ -185,8 +186,8 @@ export function OneTimeInvoiceForm({ tenant, defaults }: { tenant: { id: number;
         <Input value={form.values.description} maxLength={255} onChange={(e) => form.set("description", e.target.value)} />
       </Field>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Nominal (Rp)" hint="Belum termasuk pajak bila pajak dinyalakan." error={form.error("amount")} required>
-          <Input inputMode="numeric" value={form.values.amount} onChange={(e) => form.set("amount", e.target.value.replace(/[^\d]/g, ""))} />
+        <Field label="Nominal" hint="Belum termasuk pajak bila pajak dinyalakan." error={form.error("amount")} required>
+          <MoneyInput value={form.values.amount} onValueChange={(raw) => form.set("amount", raw)} />
         </Field>
         <Field label="Jatuh tempo" error={form.error("due_in_days")}>
           <Select

@@ -109,7 +109,7 @@ function ReturnSettings({ alertDays }: { alertDays: number }) {
       }}
     >
       <label htmlFor="alert_days">Batas terlambat</label>
-      <Input id="alert_days" type="number" min={1} max={365} required value={days} onChange={(e) => setDays(e.target.value)} className="w-20 text-right tabular" aria-invalid={error ? true : undefined} />
+      <Input id="alert_days" type="number" inputMode="numeric" min={1} max={365} required value={days} onChange={(e) => setDays(e.target.value)} className="w-20 text-right tabular" aria-invalid={error ? true : undefined} />
       <span>hari</span>
       <Button type="submit" variant="secondary" size="sm" loading={action.isPending}>
         Simpan

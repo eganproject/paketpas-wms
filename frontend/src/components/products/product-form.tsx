@@ -12,6 +12,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Alert } from "@/components/ui/feedback";
 import { Field } from "@/components/ui/field";
 import { Checkbox, Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { toFormData } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
@@ -341,7 +342,7 @@ export function ProductForm({
               <Field
                 label="Isi per Koli"
                 error={error("units_per_carton")}
-                hint={`Jumlah ${values.unit || "pcs"} dalam satu koli/kardus dari pemasok. Diisi bila barang ini diterima per koli: penerimaan bisa diisi dalam koli, setiap koli dapat label QR sendiri, dan stok tetap dihitung per ${values.unit || "pcs"}. Kosongkan bila tidak.`}
+                hint={`Jumlah ${values.unit || "pcs"} per koli/kardus dari pemasok, untuk penerimaan per koli + label QR. Kosongkan bila tidak.`}
               >
                 <Input type="number" min={1} inputMode="numeric" placeholder="mis. 24" value={values.units_per_carton} onChange={(e) => set("units_per_carton", e.target.value)} />
               </Field>
@@ -350,9 +351,9 @@ export function ProductForm({
               <Field
                 label="HPP (Harga Pokok)"
                 error={error("cost")}
-                hint="Rupiah per satuan; dipakai Ringkasan Bisnis untuk nilai stok dan laba kotor. Boleh dikosongkan; paket tanpa HPP dihitung dari HPP isinya."
+                hint="Per satuan, untuk nilai stok dan laba kotor. Boleh kosong; paket tanpa HPP dihitung dari isinya."
               >
-                <Input type="number" min={0} step={1} inputMode="numeric" placeholder="mis. 45000" value={values.cost} onChange={(e) => set("cost", e.target.value)} />
+                <MoneyInput placeholder="mis. 45.000" value={values.cost} onValueChange={(raw) => set("cost", raw)} />
               </Field>
             ) : null}
             {isBundle ? (

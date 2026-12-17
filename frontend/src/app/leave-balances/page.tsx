@@ -294,10 +294,10 @@ function AdjustDialog({ employeeIds, typeId, year, types, onClose, onDone }: { e
           <Select value={v.leave_type_id} onChange={(e) => set("leave_type_id", e.target.value)} options={namedOptions(types)} />
         </Field>
         <Field label="Tahun" error={errors.year?.[0]} required>
-          <Input type="number" value={v.year} onChange={(e) => set("year", e.target.value)} />
+          <Input type="number" inputMode="numeric" min={2000} max={2100} value={v.year} onChange={(e) => set("year", e.target.value)} />
         </Field>
         <Field label="Hari" hint="Negatif untuk mengurangi. Boleh 0,5." error={errors.days?.[0]} required>
-          <Input type="number" step="0.5" value={v.days} onChange={(e) => set("days", e.target.value)} />
+          <Input type="number" inputMode="decimal" step="0.5" placeholder="mis. 2 atau -1" value={v.days} onChange={(e) => set("days", e.target.value)} />
         </Field>
         <Field label="Jenis penyesuaian" error={errors.kind?.[0]} required>
           <Select

@@ -8,7 +8,8 @@ import { Card, CardBody, CardHeader, DescriptionList } from "@/components/ui/car
 import { DataTable } from "@/components/ui/data-table";
 import { Field } from "@/components/ui/field";
 import { DateInput, Input, Select } from "@/components/ui/input";
-import { ActionButton, NumberInput, PageShell, StatusBadge, TotalRow, formatQty, type OptionRow } from "@/components/manufacturing/kit";
+import { ActionButton, PageShell, StatusBadge, TotalRow, formatQty, type OptionRow } from "@/components/manufacturing/kit";
+import { MoneyInput } from "@/components/ui/money-input";
 import type { PurchaseBillRow } from "@/components/manufacturing/types";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { useForm } from "@/hooks/use-form";
@@ -43,7 +44,7 @@ function PayForm({ bill, methods }: { bill: PurchaseBillRow; methods: OptionRow[
             <DateInput value={form.values.date} max={todayIso()} onChange={(e) => form.set("date", e.target.value)} required />
           </Field>
           <Field label="Jumlah" required error={form.error("amount")}>
-            <NumberInput value={form.values.amount} onChange={(v) => form.set("amount", v)} />
+            <MoneyInput inputClassName="text-right" value={form.values.amount} onValueChange={(v) => form.set("amount", v)} />
           </Field>
           <Field label="Cara bayar" required error={form.error("method")}>
             <Select value={form.values.method} onChange={(e) => form.set("method", e.target.value)} options={methods} />

@@ -274,7 +274,7 @@ describe("halaman Laba per Pesanan", () => {
     expect(currentLocation()).toContain("buka=11");
     const dialog = await screen.findByRole("dialog");
     expect(await within(dialog).findByDisplayValue("Bubble wrap")).toBeInTheDocument();
-    expect(within(dialog).getByDisplayValue("2500")).toBeInTheDocument();
+    expect(within(dialog).getByDisplayValue("2.500")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: /Simpan/ }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ manual_fee_amount: "", manual_shipping_cost: "", manual_other_cost: "2500", manual_note: "Bubble wrap" });

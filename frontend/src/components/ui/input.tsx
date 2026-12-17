@@ -13,6 +13,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
 });
 
 export { Select, type Option } from "./select";
+export { MoneyInput } from "./money-input";
 export { DateInput, MonthInput, DateTimeInput, DateRangePicker } from "./date-picker";
 
 export function Checkbox({ className, label, description, ...props }: InputHTMLAttributes<HTMLInputElement> & { label?: React.ReactNode; description?: React.ReactNode }) {

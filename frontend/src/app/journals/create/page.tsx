@@ -8,7 +8,8 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { DateInput, Input } from "@/components/ui/input";
 import { ItemPicker } from "@/components/manufacturing/item-picker";
-import { NumberInput, PageShell, TotalRow, num, rowError } from "@/components/manufacturing/kit";
+import { PageShell, TotalRow, num, rowError } from "@/components/manufacturing/kit";
+import { MoneyInput } from "@/components/ui/money-input";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { useForm } from "@/hooks/use-form";
 import { formatRupiah, todayIso } from "@/lib/format";
@@ -65,22 +66,22 @@ function JournalForm({ data }: { data: Data }) {
         {form.errors.lines ? <p className="px-5 pt-3 text-xs font-medium text-red-600">{form.errors.lines.join(" ")}</p> : null}
         <div className="divide-y divide-line">
           {lines.map((line, index) => (
-            <div key={line.key} className="grid grid-cols-1 items-start gap-3 px-4 py-3 sm:grid-cols-12 sm:px-5">
-              <div className="sm:col-span-4">
+            <div key={line.key} className="grid grid-cols-2 items-start gap-3 px-4 py-3 sm:px-5 lg:grid-cols-[minmax(0,1.3fr)_9.5rem_9.5rem_minmax(0,1fr)_auto] [&>*]:min-w-0">
+              <div className="col-span-2 sm:col-span-1">
                 <ItemPicker items={data.accounts} value={line.account_id} onChange={(id) => update(line.key, { account_id: id })} placeholder="Pilih akun…" label={`Akun ${index + 1}`} invalid={!!rowError(form.errors, `lines.${index}.account_id`)} />
                 {rowError(form.errors, `lines.${index}.account_id`) ? <p className="mt-1 text-xs text-red-600">{rowError(form.errors, `lines.${index}.account_id`)}</p> : null}
               </div>
-              <div className="sm:col-span-2">
-                <NumberInput value={line.debit} onChange={(v) => update(line.key, { debit: v, credit: v ? "" : line.credit })} placeholder="Debit" aria-label={`Debit ${index + 1}`} />
+              <div>
+                <MoneyInput inputClassName="text-right" value={line.debit} onValueChange={(v) => update(line.key, { debit: v, credit: v ? "" : line.credit })} placeholder="Debit" aria-label={`Debit ${index + 1}`} />
                 {rowError(form.errors, `lines.${index}.debit`) ? <p className="mt-1 text-xs text-red-600">{rowError(form.errors, `lines.${index}.debit`)}</p> : null}
               </div>
-              <div className="sm:col-span-2">
-                <NumberInput value={line.credit} onChange={(v) => update(line.key, { credit: v, debit: v ? "" : line.debit })} placeholder="Kredit" aria-label={`Kredit ${index + 1}`} />
+              <div>
+                <MoneyInput inputClassName="text-right" value={line.credit} onValueChange={(v) => update(line.key, { credit: v, debit: v ? "" : line.debit })} placeholder="Kredit" aria-label={`Kredit ${index + 1}`} />
               </div>
-              <div className="sm:col-span-3">
+              <div className="col-span-2 sm:col-span-1">
                 <Input value={line.memo} onChange={(e) => update(line.key, { memo: e.target.value })} placeholder="Catatan baris" maxLength={255} aria-label={`Catatan ${index + 1}`} />
               </div>
-              <div className="flex justify-end sm:col-span-1">
+              <div className="col-span-2 flex justify-end lg:col-span-1">
                 <Button type="button" variant="ghost" size="sm" aria-label="Hapus baris" onClick={() => setLines((rows) => (rows.length > 2 ? rows.filter((row) => row.key !== line.key) : rows))}>
                   <Icons.trash />
                 </Button>

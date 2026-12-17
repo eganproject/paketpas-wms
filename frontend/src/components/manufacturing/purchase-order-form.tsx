@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { useState } from "react";
 import { Icons } from "@/components/icons";
@@ -13,6 +14,7 @@ import { dateInputValue, formatRupiah, todayIso } from "@/lib/format";
 import { WarehouseField, defaultWarehouseId, type WarehouseOption } from "@/components/domain/warehouse";
 import { ItemPicker } from "./item-picker";
 import { NumberInput, TotalRow, num, rowError } from "./kit";
+import { MoneyInput } from "@/components/ui/money-input";
 import type { MaterialOption, PurchaseOrderRow, SupplierRef } from "./types";
 
 export interface PurchaseOrderFormData {
@@ -87,8 +89,8 @@ export function PurchaseOrderForm({ data }: { data: PurchaseOrderFormData }) {
     >
       <Card>
         <CardHeader title="Data PO" description={`Nomor: ${data.code}`} />
-        <CardBody className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="Pemasok" required error={form.error("supplier_id")} className="lg:col-span-2">
+        <CardBody className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <Field label="Pemasok" required error={form.error("supplier_id")} className="col-span-2">
             <Select value={form.values.supplier_id} onChange={(e) => form.set("supplier_id", e.target.value)} placeholder="Pilih pemasok" options={data.suppliers.map((s) => ({ value: s.id, label: `${s.name} (${s.code})` }))} />
           </Field>
           <Field label="Tanggal PO" required error={form.error("date")}>
@@ -97,11 +99,11 @@ export function PurchaseOrderForm({ data }: { data: PurchaseOrderFormData }) {
           <Field label="Perkiraan Datang" error={form.error("expected_date")}>
             <DateInput value={form.values.expected_date} min={form.values.date} onChange={(e) => form.set("expected_date", e.target.value)} />
           </Field>
-          <WarehouseField warehouses={data.warehouses} value={form.values.warehouse_id} onChange={(v) => form.set("warehouse_id", v)} error={form.error("warehouse_id")} label="Gudang tujuan" hint="Bawaan saat terima barang; bisa diganti per penerimaan." className="lg:col-span-2" />
-          <Field label="Referensi" hint="Nomor penawaran / pesanan di pemasok." error={form.error("reference")} className="lg:col-span-2">
+          <WarehouseField warehouses={data.warehouses} value={form.values.warehouse_id} onChange={(v) => form.set("warehouse_id", v)} error={form.error("warehouse_id")} label="Gudang tujuan" hint="Bawaan saat terima barang; bisa diganti per penerimaan." className="col-span-2" />
+          <Field label="Referensi" hint="Nomor penawaran / pesanan di pemasok." error={form.error("reference")} className="col-span-2">
             <Input value={form.values.reference} onChange={(e) => form.set("reference", e.target.value)} maxLength={100} />
           </Field>
-          <Field label="Catatan" error={form.error("note")} className="lg:col-span-2">
+          <Field label="Catatan" error={form.error("note")} className="col-span-2">
             <Textarea rows={1} value={form.values.note} onChange={(e) => form.set("note", e.target.value)} maxLength={2000} />
           </Field>
         </CardBody>
@@ -125,13 +127,13 @@ export function PurchaseOrderForm({ data }: { data: PurchaseOrderFormData }) {
             const unit = row.item_type === "material" ? material?.unit : product?.unit;
             const err = (f: string) => rowError(form.errors, `items.${i}.${f}`);
             return (
-              <div key={row.key} className="grid grid-cols-1 gap-3 px-4 py-3 sm:grid-cols-12 sm:items-start sm:px-5">
+              <div key={row.key} className={cn("grid grid-cols-2 items-start gap-3 px-4 py-3 sm:px-5 [&>*]:min-w-0", data.materials_enabled ? "lg:grid-cols-[9rem_minmax(0,1fr)_7rem_9.5rem_auto]" : "lg:grid-cols-[minmax(0,1fr)_7rem_9.5rem_auto]")}>
                 {data.materials_enabled ? (
-                  <div className="sm:col-span-2">
+                  <div className="col-span-2 sm:col-span-1">
                     <Select value={row.item_type} onChange={(e) => update(i, { item_type: e.target.value as Row["item_type"], material_id: "", product_id: "" })} options={[{ value: "material", label: "Bahan baku" }, { value: "product", label: "Barang jadi" }]} aria-label="Jenis" />
                   </div>
                 ) : null}
-                <div className={data.materials_enabled ? "sm:col-span-4" : "sm:col-span-6"}>
+                <div className={data.materials_enabled ? "col-span-2 sm:col-span-1" : "col-span-2 lg:col-span-1"}>
                   {row.item_type === "material" ? (
                     <ItemPicker items={data.materials} value={row.material_id} onChange={(v) => update(i, { material_id: v, unit_price: row.unit_price || String(data.materials.find((m) => String(m.id) === v)?.cost ?? "") })} placeholder="Pilih bahan…" label={`Bahan baris ${i + 1}`} invalid={!!err("material_id")} />
                   ) : (
@@ -139,15 +141,15 @@ export function PurchaseOrderForm({ data }: { data: PurchaseOrderFormData }) {
                   )}
                   {err("material_id") || err("product_id") || err("item_type") ? <p className="mt-1 text-xs text-red-600">{err("material_id") ?? err("product_id") ?? err("item_type")}</p> : null}
                 </div>
-                <div className="sm:col-span-2">
+                <div>
                   <NumberInput value={row.quantity} onChange={(v) => update(i, { quantity: v })} placeholder={`Jumlah${unit ? ` (${unit})` : ""}`} aria-label="Jumlah" aria-invalid={!!err("quantity")} step={row.item_type === "product" ? "1" : "any"} />
                   {err("quantity") ? <p className="mt-1 text-xs text-red-600">{err("quantity")}</p> : null}
                 </div>
-                <div className="sm:col-span-2">
-                  <NumberInput value={row.unit_price} onChange={(v) => update(i, { unit_price: v })} placeholder="Harga/satuan" aria-label="Harga per satuan" aria-invalid={!!err("unit_price")} />
+                <div>
+                  <MoneyInput inputClassName="text-right" decimals={2} value={row.unit_price} onValueChange={(v) => update(i, { unit_price: v })} placeholder="Harga/satuan" aria-label="Harga per satuan" aria-invalid={!!err("unit_price")} />
                   {err("unit_price") ? <p className="mt-1 text-xs text-red-600">{err("unit_price")}</p> : null}
                 </div>
-                <div className="flex items-center justify-end gap-2 sm:col-span-2">
+                <div className="col-span-2 flex items-center justify-end gap-2 lg:col-span-1">
                   <span className="tabular text-sm font-medium text-ink">{formatRupiah(num(row.quantity) * num(row.unit_price))}</span>
                   <Button type="button" variant="ghost" size="icon-sm" aria-label="Hapus baris" onClick={() => setRows(rows.length > 1 ? rows.filter((_, idx) => idx !== i) : [newRow()])}>
                     <Icons.trash />

@@ -10,6 +10,7 @@ import { useConfirm } from "@/components/ui/confirm";
 import { ErrorState, PageSkeleton } from "@/components/ui/feedback";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
 import { useAdminAction } from "@/hooks/use-admin-action";
@@ -164,7 +165,7 @@ function TaxTableEditor({ table }: { table: TaxTable }) {
                   <td className="py-1.5 pr-3">
                     {editing && !last ? (
                       <Field error={form.error(`rows.${index}.upper_limit`)}>
-                        <Input aria-label={`Batas atas baris ${index + 1}`} type="number" min={0} value={row.upper_limit} onChange={(e) => setRow(index, { upper_limit: e.target.value })} />
+                        <MoneyInput aria-label={`Batas atas baris ${index + 1}`} size="sm" className="min-w-36" value={row.upper_limit} onValueChange={(raw) => setRow(index, { upper_limit: raw })} />
                       </Field>
                     ) : last ? (
                       <span className="text-stone-500">tak terbatas</span>
@@ -175,7 +176,7 @@ function TaxTableEditor({ table }: { table: TaxTable }) {
                   <td className="py-1.5 pr-3 text-right">
                     {editing ? (
                       <Field error={form.error(`rows.${index}.rate`)}>
-                        <Input aria-label={`Tarif baris ${index + 1}`} type="number" min={0} max={100} step="0.01" value={row.rate} onChange={(e) => setRow(index, { rate: e.target.value })} className="text-right" />
+                        <Input aria-label={`Tarif baris ${index + 1}`} type="number" inputMode="decimal" min={0} max={100} step="0.01" value={row.rate} onChange={(e) => setRow(index, { rate: e.target.value })} className="text-right" />
                       </Field>
                     ) : (
                       <span className="tabular">{Number(row.rate).toLocaleString("id-ID", { maximumFractionDigits: 2 })}%</span>
