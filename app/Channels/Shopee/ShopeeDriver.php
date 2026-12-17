@@ -6,19 +6,26 @@ use App\Channels\ChannelCredentialRefresher;
 use App\Channels\Contracts\ChannelDriver;
 use App\Channels\Contracts\FetchesTrackingSeparately;
 use App\Channels\Contracts\SupportsBulkLabels;
+use App\Channels\Contracts\SupportsListingPublish;
 use App\Channels\Contracts\SupportsOrderFinance;
+use App\Channels\Contracts\SupportsPayouts;
 use App\Channels\Contracts\SupportsPricePush;
 use App\Channels\Contracts\SupportsReturns;
 use App\Channels\Contracts\SupportsShipping;
 use App\Channels\Data\ChannelOrderData;
 use App\Channels\Data\ChannelReturnData;
 use App\Channels\Data\CredentialSet;
-use App\Channels\Data\ListingData;
 use App\Channels\Data\LabelBatch;
+use App\Channels\Data\ListingData;
 use App\Channels\Data\ListingPage;
 use App\Channels\Data\OrderFinanceData;
 use App\Channels\Data\OrderPage;
+use App\Channels\Data\PayoutLine;
+use App\Channels\Data\PayoutPage;
 use App\Channels\Data\PriceUpdate;
+use App\Channels\Data\ProductDraft;
+use App\Channels\Data\PublishRequest;
+use App\Channels\Data\PublishResult;
 use App\Channels\Data\RateLimitPolicy;
 use App\Channels\Data\StockPushResult;
 use App\Channels\Data\StockUpdate;
@@ -36,7 +43,7 @@ use Carbon\CarbonInterface;
  * Diporting dari Optima (repo wmsxshopee), dengan pola panggilan yang
  * lebih hemat; lihat docs/SHOPEE.md.
  */
-class ShopeeDriver implements ChannelDriver, FetchesTrackingSeparately, SupportsPricePush, SupportsReturns, SupportsOrderFinance, SupportsShipping, SupportsBulkLabels
+class ShopeeDriver implements ChannelDriver, FetchesTrackingSeparately, SupportsBulkLabels, SupportsListingPublish, SupportsOrderFinance, SupportsPayouts, SupportsPricePush, SupportsReturns, SupportsShipping
 {
     /** get_order_detail menerima maks 50 nomor pesanan per panggilan. */
     public const ORDER_PAGE_SIZE = 50;
@@ -677,6 +684,88 @@ class ShopeeDriver implements ChannelDriver, FetchesTrackingSeparately, Supports
         $response = $this->get($account, ShopeeFinance::PATH, ['order_sn' => $externalOrderId])['response'] ?? null;
 
         return is_array($response) ? ShopeeFinance::map($response) : null;
+    }
+
+    // ------------------------------------------------ salin & terbitkan produk
+
+    public function listings(): ShopeeListings
+    {
+        return new ShopeeListings($this);
+    }
+
+    public function categories(ChannelAccount $account): array
+    {
+        return $this->listings()->categories($account);
+    }
+
+    public function categoryAttributes(ChannelAccount $account, string $categoryId): array
+    {
+        return $this->listings()->categoryAttributes($account, $categoryId);
+    }
+
+    public function productDetail(ChannelAccount $account, string $externalProductId): ProductDraft
+    {
+        return $this->listings()->productDetail($account, $externalProductId);
+    }
+
+    public function uploadImage(ChannelAccount $account, string $contents, string $filename): string
+    {
+        return $this->listings()->uploadImage($account, $contents, $filename);
+    }
+
+    public function createProduct(ChannelAccount $account, PublishRequest $request): PublishResult
+    {
+        return $this->listings()->createProduct($account, $request);
+    }
+
+    public function updateProduct(ChannelAccount $account, string $externalProductId, PublishRequest $request): void
+    {
+        $this->listings()->updateProduct($account, $externalProductId, $request);
+    }
+
+    public function listingLimits(): array
+    {
+        return ShopeeListings::LIMITS + ['description_html' => false];
+    }
+
+    // ------------------------------------------------------- dana pencairan
+
+    public function payoutWindowDays(): int
+    {
+        return 14;
+    }
+
+    /**
+     * payment/get_escrow_list: escrow yang sudah dilepas ke saldo penjual
+     * per pesanan, berdasarkan waktu lepas (maks 15 hari per panggilan).
+     * Kursor = nomor halaman berikutnya. Belum diuji ke API sungguhan.
+     */
+    public function fetchPayouts(ChannelAccount $account, CarbonInterface $from, CarbonInterface $to, ?string $cursor = null): PayoutPage
+    {
+        $page = max(1, (int) ($cursor ?? 1));
+        $response = $this->get($account, '/api/v2/payment/get_escrow_list', [
+            'release_time_from' => $from->getTimestamp(),
+            'release_time_to' => $to->getTimestamp(),
+            'page_size' => 100,
+            'page_no' => $page,
+        ])['response'] ?? [];
+
+        $lines = [];
+
+        foreach ($response['escrow_list'] ?? [] as $row) {
+            if (! is_array($row) || blank($row['order_sn'] ?? null) || ! is_numeric($row['payout_amount'] ?? null)) {
+                continue;
+            }
+
+            $lines[] = new PayoutLine(
+                (string) $row['order_sn'],
+                number_format((float) $row['payout_amount'], 2, '.', ''),
+                is_numeric($row['escrow_release_time'] ?? null) ? CarbonImmutable::createFromTimestamp((int) $row['escrow_release_time']) : null,
+                'escrow',
+            );
+        }
+
+        return new PayoutPage($lines, ! empty($response['more']) ? (string) ($page + 1) : null);
     }
 
     // -------------------------------------------------------- panggilan toko

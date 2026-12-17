@@ -31,6 +31,7 @@ final class TenantTables
         'reimbursement_types', 'reimbursements', 'employee_loans', 'employee_loan_installments',
         'channel_accounts', 'channel_listings', 'channel_orders', 'channel_order_items',
         'channel_stock_syncs', 'channel_sync_runs', 'channel_webhook_events', 'channel_returns',
+        'listing_category_maps', 'listing_copy_batches', 'listing_copy_items', 'listing_publications', 'channel_payouts',
         'channel_price_rules', 'channel_price_overrides', 'channel_price_changes', 'channel_price_pushes',
         'channel_stock_allocations',
         'warehouses', 'warehouse_stocks', 'stock_transfers', 'stock_transfer_items',

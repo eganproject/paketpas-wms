@@ -43,6 +43,9 @@ return [
         'listings' => 1,
         'returns' => 1,
         'prices' => 2,
+        // Salin & Terbitkan Produk dan tarik dana pencairan.
+        'publish' => 2,
+        'payouts' => 1,
     ],
 
     // Label resi PDF: A6 (thermal 100x150) atau A5.

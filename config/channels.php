@@ -101,6 +101,24 @@ return [
         'max_age_days' => 60,
     ],
 
+    // Salin & Terbitkan Produk (docs/SALIN-PRODUK.md): produk per jalan
+    // antrean dan batas produk per kiriman.
+    'listing_studio' => [
+        'per_run' => (int) env('LISTING_STUDIO_PER_RUN', 5),
+        'max_items' => (int) env('LISTING_STUDIO_MAX_ITEMS', 200),
+    ],
+
+    // Rekonsiliasi dana (docs/REKONSILIASI-DANA.md): dana pencairan ditarik
+    // tiap N jam, mundur sampai lookback_days ke belakang pada tarikan pertama.
+    'payouts' => [
+        'pull_hours' => (int) env('CHANNEL_PAYOUT_PULL_HOURS', 6),
+        'lookback_days' => 60,
+        // Pesanan selesai yang belum cair setelah N hari ditandai "terlambat cair".
+        'late_days' => (int) env('CHANNEL_PAYOUT_LATE_DAYS', 14),
+        // Selisih kecil (pembulatan) yang dianggap cocok.
+        'tolerance' => 1,
+    ],
+
     // Packing langsung dari pesanan toko (docs/FULFILLMENT.md).
     'fulfillment' => [
         // Atur kirim & label resi lewat API marketplace. Endpoint ini belum

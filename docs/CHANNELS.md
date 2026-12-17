@@ -188,3 +188,8 @@ default/channel/toko, dan override per toko, lalu dikirim lewat kontrak
 `SupportsPricePush` oleh job `PushChannelPrices` (anggaran `prices`).
 Hanya harga yang berubah dikirim, dan harga di bawah batas bawah (HPP +
 margin minimum) tidak pernah dikirim. Detail di `docs/PRICING.md`.
+
+## Salin produk & rekonsiliasi dana
+
+Lihat [SALIN-PRODUK.md](SALIN-PRODUK.md) (terbitkan dari Paketpas, salin toko A ke B, perbarui dari master) dan
+[REKONSILIASI-DANA.md](REKONSILIASI-DANA.md) (dana cair vs dana seharusnya per pesanan). Keduanya modul berbayar opsional.

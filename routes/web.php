@@ -15,6 +15,8 @@ use App\Http\Controllers\Admin\Channels\ChannelPriceController;
 use App\Http\Controllers\Admin\Channels\ChannelProfitController;
 use App\Http\Controllers\Admin\Channels\ChannelReturnController;
 use App\Http\Controllers\Admin\Channels\ChannelSyncLogController;
+use App\Http\Controllers\Admin\Channels\ListingStudioController;
+use App\Http\Controllers\Admin\Channels\SettlementController;
 use App\Http\Controllers\Admin\Channels\ShopeeConnectController;
 use App\Http\Controllers\Admin\Channels\TiktokShopConnectController;
 use App\Http\Controllers\Admin\CourierReportController;
@@ -365,6 +367,27 @@ Route::middleware('auth')
         Route::get('channels/orders/{channelOrder}/label', [ChannelOrderController::class, 'label'])->name('channels.orders.label');
         Route::post('channels/returns/retry', [ChannelReturnController::class, 'retry'])->name('channels.returns.retry');
         Route::get('channels/logs', [ChannelSyncLogController::class, 'index'])->name('channels.logs.index');
+
+        Route::middleware('module:listing_studio')->group(function () {
+            Route::get('channels/studio', [ListingStudioController::class, 'index'])->name('channels.studio.index');
+            Route::get('channels/studio/sources', [ListingStudioController::class, 'sources'])->name('channels.studio.sources');
+            Route::post('channels/studio/prepare', [ListingStudioController::class, 'prepare'])->name('channels.studio.prepare');
+            Route::get('channels/studio/categories', [ListingStudioController::class, 'categories'])->name('channels.studio.categories');
+            Route::get('channels/studio/attributes', [ListingStudioController::class, 'attributes'])->name('channels.studio.attributes');
+            Route::put('channels/studio/category-maps', [ListingStudioController::class, 'saveMap'])->name('channels.studio.maps');
+            Route::post('channels/studio/batches', [ListingStudioController::class, 'store'])->name('channels.studio.store');
+            Route::get('channels/studio/batches/{batch}', [ListingStudioController::class, 'show'])->whereNumber('batch')->name('channels.studio.show');
+            Route::post('channels/studio/batches/{batch}/retry', [ListingStudioController::class, 'retry'])->whereNumber('batch')->name('channels.studio.retry');
+            Route::get('channels/studio/updates', [ListingStudioController::class, 'updates'])->name('channels.studio.updates');
+            Route::post('channels/studio/updates', [ListingStudioController::class, 'storeUpdates'])->name('channels.studio.updates.store');
+        });
+
+        Route::middleware('module:settlement_recon')->group(function () {
+            Route::get('channels/settlements', [SettlementController::class, 'index'])->name('channels.settlements.index');
+            Route::get('channels/settlements/export', [SettlementController::class, 'export'])->name('channels.settlements.export');
+            Route::post('channels/settlements/pull', [SettlementController::class, 'pull'])->name('channels.settlements.pull');
+            Route::put('channels/settlements/{order}', [SettlementController::class, 'resolve'])->whereNumber('order')->name('channels.settlements.resolve');
+        });
 
         Route::get('stock-api-access', [StockApiAllowedIpController::class, 'index'])->name('stock-api-access.index');
         Route::post('stock-api-access', [StockApiAllowedIpController::class, 'store'])->name('stock-api-access.store');
