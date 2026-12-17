@@ -20,6 +20,7 @@ class InboundItem extends Model
         'loose_quantity',
         'damaged_quantity',
         'note',
+        'location_id',
     ];
 
     protected function casts(): array
@@ -76,5 +77,11 @@ class InboundItem extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    /** Lokasi rak tujuan barang layak jual (modul Lokasi Rak). */
+    public function location(): BelongsTo
+    {
+        return $this->belongsTo(WarehouseLocation::class, 'location_id');
     }
 }

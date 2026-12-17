@@ -13,6 +13,9 @@ export interface PackingRow {
   image_url: string | null;
   matched: boolean;
   stock?: number;
+  /** Modul Lokasi Rak: saran rak ambil untuk sisa yang belum dikemas. */
+  pick_label?: string | null;
+  pick_first?: string | null;
 }
 
 export interface PackingTotals {

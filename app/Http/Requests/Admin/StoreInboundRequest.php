@@ -42,7 +42,39 @@ class StoreInboundRequest extends FormRequest
             'items.*.units_per_carton' => ['nullable', 'integer', 'min:1'],
             'items.*.damaged_quantity' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'items.*.note' => ['nullable', 'string', 'max:255'],
+            // Modul Lokasi Rak: rak tujuan barang layak jual (putaway langsung).
+            'items.*.location_id' => [
+                $this->locationsEnabled() && module_setting('locations.require_inbound') ? 'required' : 'nullable',
+                'integer',
+                TenantRule::exists('warehouse_locations')->where('is_active', true),
+            ],
         ];
+    }
+
+    protected function locationsEnabled(): bool
+    {
+        return app(\App\Locations\LocationLedger::class)->enabled();
+    }
+
+    /** Lokasi rak harus milik gudang dokumen ini. */
+    protected function checkLocations($validator): void
+    {
+        $ids = collect($this->input('items', []))->pluck('location_id')->filter()->map(fn ($id) => (int) $id)->unique();
+
+        if ($ids->isEmpty()) {
+            return;
+        }
+
+        $warehouseId = (int) ($this->input('warehouse_id')
+            ?: $this->route('inbound')?->warehouse_id
+            ?: \App\Models\Warehouse::defaultId());
+        $valid = \App\Models\WarehouseLocation::query()->whereKey($ids->all())->where('warehouse_id', $warehouseId)->pluck('id')->all();
+
+        foreach ($this->input('items', []) as $index => $item) {
+            if (filled($item['location_id'] ?? null) && ! in_array((int) $item['location_id'], $valid, true)) {
+                $validator->errors()->add("items.{$index}.location_id", 'Lokasi rak ini bukan milik gudang yang dipilih.');
+            }
+        }
     }
 
     /**
@@ -56,6 +88,7 @@ class StoreInboundRequest extends FormRequest
     {
         $validator->after(function ($validator) {
             $this->rejectBundleLines($validator);
+            $this->checkLocations($validator);
 
             foreach ($this->input('items', []) as $index => $item) {
                 if ((int) ($item['carton_quantity'] ?? 0) > 0 && empty($item['units_per_carton'])) {
@@ -93,7 +126,12 @@ class StoreInboundRequest extends FormRequest
             ->whereIn('id', $items->pluck('product_id')->filter(fn ($id) => is_numeric($id))->map(fn ($id) => (int) $id)->all())
             ->pluck('units_per_carton', 'id');
 
-        $items = $items->map(function (array $item) use ($perCarton) {
+        $locations = $this->locationsEnabled();
+
+        $items = $items->map(function (array $item) use ($perCarton, $locations) {
+            // Modul Lokasi Rak mati: lokasi dari form diabaikan.
+            $item['location_id'] = $locations && filled($item['location_id'] ?? null) ? $item['location_id'] : null;
+
             $cartons = is_numeric($item['carton_quantity'] ?? null) ? (int) $item['carton_quantity'] : 0;
             $per = (int) ($perCarton[(int) $item['product_id']] ?? 0);
 
@@ -135,6 +173,7 @@ class StoreInboundRequest extends FormRequest
         return [
             'date' => 'tanggal',
             'warehouse_id' => 'gudang',
+            'items.*.location_id' => 'lokasi rak',
             'supplier_id' => 'pemasok',
             'reference' => 'nomor referensi',
             'note' => 'catatan',

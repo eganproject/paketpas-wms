@@ -71,4 +71,4 @@ semua izin pindah stok.
 
 - Scan QR koli di layar pindah stok (setelah modul koli masuk): `cartons.warehouse_id`
   diperbarui dan kejadian koli `transferred` dicatat dengan referensi dokumen pindah stok.
-- Lokasi rak dan batch/kedaluwarsa belum ada.
+- Lokasi rak: sudah ada, lihat [LOKASI-RAK.md](LOKASI-RAK.md). Batch/kedaluwarsa belum ada.

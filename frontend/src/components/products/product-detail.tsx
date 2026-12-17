@@ -56,6 +56,8 @@ export interface ProductShow {
   committed: Record<string, number>;
   /** Saldo per gudang (kosong bila modul Multi Gudang tertutup). */
   warehouse_stocks?: Array<{ id: number; name: string; is_default: boolean; stock: number; damaged_stock: number }>;
+  /** Saldo per lokasi rak (kosong bila modul Lokasi Rak tertutup). */
+  location_stocks?: Array<{ warehouse_id: number; location_id: number; code: string; zone: string | null; is_active: boolean; stock: number; damaged_stock: number }>;
 }
 
 /** Berapa paket yang bisa dirakit dari satu komponen (sama dengan ProductBundleItem::availableSets). */
@@ -127,6 +129,27 @@ export function ProductDetail({ id, variant = "sheet" }: { id: string | number; 
                   </li>
                 ))}
               </ul>
+            ) : null}
+            {!isBundle && (data.location_stocks?.length ?? 0) > 0 ? (
+              <div className="mt-3 border-t border-line pt-3">
+                <p className="mb-1.5 text-xs text-stone-500">Lokasi rak</p>
+                <ul className="flex flex-wrap gap-1.5" aria-label="Stok per lokasi rak">
+                  {data.location_stocks!.map((l) => (
+                    <li key={l.location_id}>
+                      <Link
+                        href={`/locations/detail?id=${l.location_id}`}
+                        className="inline-flex items-center gap-1 rounded-md bg-stone-50 px-2 py-1 text-xs ring-1 ring-inset ring-line hover:bg-stone-100"
+                        title={(data.warehouse_stocks?.length ?? 0) > 1 ? data.warehouse_stocks!.find((w) => w.id === l.warehouse_id)?.name : undefined}
+                      >
+                        <Icons.mapPin className="size-3 text-stone-400" aria-hidden="true" />
+                        <span className="font-mono font-medium text-ink">{l.code}</span>
+                        <span className="tabular text-stone-600">{formatNumber(l.stock)}</span>
+                        {l.damaged_stock > 0 ? <span className="tabular text-red-600">+{formatNumber(l.damaged_stock)}</span> : null}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ) : null}
           </div>
         </div>

@@ -66,6 +66,8 @@ use App\Http\Controllers\Admin\StockTransferController;
 use App\Http\Controllers\Admin\SupplierController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\WarehouseController;
+use App\Http\Controllers\Admin\LocationController;
+use App\Http\Controllers\Admin\LocationMoveController;
 use App\Http\Controllers\Admin\WorkShiftController;
 use App\Http\Controllers\AppDownloadPageController;
 use App\Http\Controllers\Attendance\IclockController;
@@ -243,6 +245,17 @@ Route::middleware('auth')
             Route::get('transfers/carton', [StockTransferController::class, 'carton'])->name('transfers.carton');
             Route::post('transfers/{transfer}/post', [StockTransferController::class, 'post'])->name('transfers.post');
             Route::resource('transfers', StockTransferController::class);
+        });
+
+        // Lokasi rak (modul berbayar). Lihat docs/LOKASI-RAK.md.
+        Route::middleware('module:bin_locations')->group(function () {
+            Route::get('locations/lookup', [LocationController::class, 'lookup'])->name('locations.lookup');
+            Route::get('locations/export', [LocationController::class, 'export'])->name('locations.export');
+            Route::get('locations/labels/pdf', [LocationController::class, 'labels'])->name('locations.labels');
+            Route::post('locations/bulk', [LocationController::class, 'bulk'])->name('locations.bulk');
+            Route::resource('locations', LocationController::class)->only(['index', 'show', 'store', 'update', 'destroy']);
+            Route::get('location-moves/stock', [LocationMoveController::class, 'stock'])->name('location-moves.stock');
+            Route::resource('location-moves', LocationMoveController::class)->only(['index', 'create', 'store', 'show']);
         });
 
         // Persetujuan dokumen

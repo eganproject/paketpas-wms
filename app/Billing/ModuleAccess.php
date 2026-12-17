@@ -30,6 +30,8 @@ class ModuleAccess
 
     public const MULTI_WAREHOUSE = 'multi_warehouse';
 
+    public const LOCATIONS = 'bin_locations';
+
     public const MATERIALS = 'materials';
 
     public const PURCHASING = 'purchasing';
@@ -71,6 +73,11 @@ class ModuleAccess
             'label' => 'Multi Gudang',
             'description' => 'Stok per gudang, pindah stok antar gudang, gudang pengirim pesanan, sumber stok per toko marketplace.',
             'abilities' => ['warehouses.', 'transfers.'],
+        ],
+        self::LOCATIONS => [
+            'label' => 'Lokasi Rak',
+            'description' => 'Kode lokasi rak/bin per gudang, stok per lokasi, putaway saat barang masuk, saran lokasi ambil di packing list, pindah antar rak, opname per rak, dan label QR lokasi.',
+            'abilities' => ['locations.', 'location-moves.'],
         ],
         self::MATERIALS => [
             'label' => 'Bahan Baku',

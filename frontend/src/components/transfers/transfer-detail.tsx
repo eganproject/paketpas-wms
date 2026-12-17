@@ -92,6 +92,7 @@ export function TransferDetail({ id, variant = "sheet", onDeleted }: { id: strin
 
   const t = data.transfer;
   const balances = asMap(data.balances);
+  const picks = asMap(data.pick_locations ?? []) as Record<string, string>;
   const total = t.items.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
@@ -152,6 +153,11 @@ export function TransferDetail({ id, variant = "sheet", onDeleted }: { id: strin
                     <p className={short ? "mt-1 text-xs font-medium text-red-600" : "mt-1 text-xs text-stone-500"}>
                       Saldo asal {formatNumber(balance.from)} · tujuan {formatNumber(balance.to)}
                       {short ? " · stok asal kurang" : ""}
+                    </p>
+                  ) : null}
+                  {picks[String(item.product_id)] ? (
+                    <p className="mt-1 inline-flex items-center gap-1 text-xs text-stone-600">
+                      <Icons.mapPin className="size-3.5 text-stone-400" /> Ambil: {picks[String(item.product_id)]}
                     </p>
                   ) : null}
                 </div>

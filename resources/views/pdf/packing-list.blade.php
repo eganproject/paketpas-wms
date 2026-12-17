@@ -112,6 +112,9 @@
                         @if ($row['name'])
                             <br><span class="small muted">{{ $row['name'] }}</span>
                         @endif
+                        @if (! empty($row['pick_label']))
+                            <br><span class="small"><b>Ambil:</b> {{ $row['pick_label'] }}</span>
+                        @endif
                     </td>
                     <td class="right">{{ $num($row['orders']) }}</td>
                     <td class="right qty">{{ $num($row['ordered']) }}</td>

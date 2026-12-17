@@ -249,7 +249,17 @@ class OutboundController extends Controller implements HasMiddleware
         // Relasi persetujuan dibaca tampilan Next.js.
         $outbound->load(['warehouse', 'submitter', 'approver', 'rejecter']);
 
-        return view('admin.outbounds.show', compact('outbound'));
+        // Modul Lokasi Rak: saran lokasi ambil selama barangnya belum keluar.
+        $pickLocations = [];
+        $ledger = app(\App\Locations\LocationLedger::class);
+
+        if (! $outbound->isPosted() && $ledger->enabled()) {
+            $needs = $outbound->items->groupBy('product_id')->map(fn ($items) => (int) $items->sum('quantity'))->all();
+            $pickLocations = collect($ledger->suggest($outbound->warehouseId(), $needs))
+                ->map(fn ($suggestion) => $suggestion + ['label' => \App\Locations\LocationLedger::describe($suggestion)]);
+        }
+
+        return view('admin.outbounds.show', compact('outbound') + ['pick_locations' => $pickLocations]);
     }
 
     public function edit(Outbound $outbound): View|RedirectResponse

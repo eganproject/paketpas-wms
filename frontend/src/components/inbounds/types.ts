@@ -55,6 +55,9 @@ export interface InboundItem {
   good_quantity: number;
   note: string | null;
   product: ProductRow | null;
+  /** Lokasi rak tujuan (modul Lokasi Rak). */
+  location_id?: number | null;
+  location?: { id: number; code: string } | null;
 }
 
 export interface InboundRow extends ApprovalDocument {
@@ -95,6 +98,8 @@ export interface InboundFormData {
   suppliers: SupplierRef[];
   openReturns: Record<string, OpenReturn[]> | [];
   warehouses?: WarehouseOption[];
+  /** Lokasi rak aktif semua gudang (kosong bila modul Lokasi Rak mati). */
+  locations?: import("@/components/locations/types").LocationOption[] | [];
 }
 
 /** Warna badge dari statusVariant() Laravel. */

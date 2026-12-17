@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Alert, EmptyState } from "@/components/ui/feedback";
 import { Input } from "@/components/ui/input";
+import { LocationPicker } from "@/components/locations/location-picker";
 import { formatNumber } from "@/lib/format";
 import type { ValidationErrors } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -41,11 +42,13 @@ export interface LineRow {
   cartons: number | "";
   loose: number | "";
   note: string;
+  /** Lokasi rak tujuan (modul Lokasi Rak), kosong = antrean putaway. */
+  location_id: string;
 }
 
 let sequence = 0;
 
-export function lineRow(row: { product_id?: number | string | null; quantity?: number | null; damaged?: number | null; cartons?: number | null; loose?: number | null; note?: string | null } = {}): LineRow {
+export function lineRow(row: { product_id?: number | string | null; quantity?: number | null; damaged?: number | null; cartons?: number | null; loose?: number | null; note?: string | null; location_id?: number | string | null } = {}): LineRow {
   sequence += 1;
   return {
     key: `row-${sequence}`,
@@ -55,6 +58,7 @@ export function lineRow(row: { product_id?: number | string | null; quantity?: n
     cartons: Number(row.cartons ?? 0),
     loose: Number(row.loose ?? 0),
     note: row.note ?? "",
+    location_id: row.location_id === null || row.location_id === undefined ? "" : String(row.location_id),
   };
 }
 
@@ -91,6 +95,7 @@ export function rowsPayload(rows: LineRow[], mode: LineMode, catalog?: CatalogIt
       ...(mode === "inbound" ? { damaged_quantity: row.damaged === "" ? 0 : row.damaged } : {}),
       ...(size ? { carton_quantity: num(row.cartons), loose_quantity: num(row.loose) } : {}),
       note: row.note,
+      ...(row.location_id ? { location_id: row.location_id } : {}),
     };
   });
 }
@@ -126,6 +131,8 @@ export function LineItems({
   aside,
   withNote = true,
   emptyState,
+  locations,
+  locationRequired = false,
 }: {
   mode: LineMode;
   catalog: CatalogItem[];
@@ -138,12 +145,15 @@ export function LineItems({
   withNote?: boolean;
   /** Pengganti tampilan kosong bawaan bila katalog kosong. */
   emptyState?: React.ReactNode;
+  /** Pilihan lokasi rak (modul Lokasi Rak, sudah disaring per gudang). Tanpa ini kolom lokasi tidak tampil. */
+  locations?: Array<{ value: string; label: string }>;
+  locationRequired?: boolean;
 }) {
   const withDamaged = mode === "inbound";
   const checkStock = mode === "outbound";
   const summary = lineSummary(rows, catalog, mode);
   const product = (row: LineRow) => catalog.find((item) => String(item.id) === row.product_id);
-  const isDuplicate = (row: LineRow) => !!row.product_id && rows.filter((other) => other.product_id === row.product_id).length > 1;
+  const isDuplicate = (row: LineRow) => !!row.product_id && rows.filter((other) => other.product_id === row.product_id && other.location_id === row.location_id).length > 1;
 
   const update = (index: number, change: Partial<LineRow>) => onChange(rows.map((row, i) => (i === index ? { ...row, ...change } : row)));
   const remove = (index: number) => {
@@ -266,6 +276,30 @@ export function LineItems({
                         </p>
                       ) : null}
                     </div>
+                    {locations ? (
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <label htmlFor={`${base}-location`} className="flex items-center gap-1 text-[11px] font-medium text-stone-500">
+                          <Icons.mapPin className="size-3.5" aria-hidden="true" /> Simpan di rak{locationRequired ? " *" : ""}
+                        </label>
+                        <LocationPicker
+                          id={`${base}-location`}
+                          label={`Lokasi rak baris ${index + 1}`}
+                          value={row.location_id}
+                          onChange={(value) => update(index, { location_id: value })}
+                          emptyLabel={locationRequired ? undefined : "Nanti (antrean putaway)"}
+                          placeholder={locationRequired ? "Pilih / scan lokasi…" : "Nanti (antrean putaway)"}
+                          options={locations}
+                          size="sm"
+                          className="min-w-0 flex-1 sm:max-w-60"
+                          invalid={!!rowError(errors, index, "location_id")}
+                        />
+                        {rowError(errors, index, "location_id") ? (
+                          <p role="alert" className="w-full text-xs font-medium text-red-600">
+                            {rowError(errors, index, "location_id")}
+                          </p>
+                        ) : null}
+                      </div>
+                    ) : null}
                   </div>
                   <div className="grid grid-cols-2 gap-3 sm:contents">
                     {size ? (

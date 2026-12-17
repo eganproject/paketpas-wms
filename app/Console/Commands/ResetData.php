@@ -50,6 +50,8 @@ class ResetData extends Command
         // Daftar gudang adalah pengaturan, bukan data operasional; saldo
         // per gudang (warehouse_stocks) ikut dikosongkan bersama barang.
         'warehouses',
+        // Master lokasi rak juga pengaturan; isinya (location_stocks) dikosongkan.
+        'warehouse_locations',
         // Kunci app partner Shopee/TikTok milik platform, bukan data klien.
         'platform_settings',
         'platform_setting_changes',
