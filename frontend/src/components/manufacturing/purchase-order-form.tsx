@@ -126,13 +126,13 @@ export function PurchaseOrderForm({ data }: { data: PurchaseOrderFormData }) {
             const unit = row.item_type === "material" ? material?.unit : product?.unit;
             const err = (f: string) => rowError(form.errors, `items.${i}.${f}`);
             return (
-              <div key={row.key} className="grid grid-cols-1 gap-3 px-4 py-3 sm:grid-cols-12 sm:items-start sm:px-5">
+              <div key={row.key} className="grid grid-cols-1 gap-3 px-4 py-3 sm:grid-cols-2 lg:grid-cols-12 sm:items-start sm:px-5">
                 {data.materials_enabled ? (
-                  <div className="sm:col-span-2">
+                  <div className="lg:col-span-2">
                     <Select value={row.item_type} onChange={(e) => update(i, { item_type: e.target.value as Row["item_type"], material_id: "", product_id: "" })} options={[{ value: "material", label: "Bahan baku" }, { value: "product", label: "Barang jadi" }]} aria-label="Jenis" />
                   </div>
                 ) : null}
-                <div className={data.materials_enabled ? "sm:col-span-4" : "sm:col-span-6"}>
+                <div className={data.materials_enabled ? "lg:col-span-4" : "lg:col-span-6"}>
                   {row.item_type === "material" ? (
                     <ItemPicker items={data.materials} value={row.material_id} onChange={(v) => update(i, { material_id: v, unit_price: row.unit_price || String(data.materials.find((m) => String(m.id) === v)?.cost ?? "") })} placeholder="Pilih bahan…" label={`Bahan baris ${i + 1}`} invalid={!!err("material_id")} />
                   ) : (
@@ -140,15 +140,15 @@ export function PurchaseOrderForm({ data }: { data: PurchaseOrderFormData }) {
                   )}
                   {err("material_id") || err("product_id") || err("item_type") ? <p className="mt-1 text-xs text-red-600">{err("material_id") ?? err("product_id") ?? err("item_type")}</p> : null}
                 </div>
-                <div className="sm:col-span-2">
+                <div className="lg:col-span-2">
                   <NumberInput value={row.quantity} onChange={(v) => update(i, { quantity: v })} placeholder={`Jumlah${unit ? ` (${unit})` : ""}`} aria-label="Jumlah" aria-invalid={!!err("quantity")} step={row.item_type === "product" ? "1" : "any"} />
                   {err("quantity") ? <p className="mt-1 text-xs text-red-600">{err("quantity")}</p> : null}
                 </div>
-                <div className="sm:col-span-2">
+                <div className="lg:col-span-2">
                   <MoneyInput inputClassName="text-right" decimals={2} value={row.unit_price} onValueChange={(v) => update(i, { unit_price: v })} placeholder="Harga/satuan" aria-label="Harga per satuan" aria-invalid={!!err("unit_price")} />
                   {err("unit_price") ? <p className="mt-1 text-xs text-red-600">{err("unit_price")}</p> : null}
                 </div>
-                <div className="flex items-center justify-end gap-2 sm:col-span-2">
+                <div className="flex items-center justify-end gap-2 lg:col-span-2">
                   <span className="tabular text-sm font-medium text-ink">{formatRupiah(num(row.quantity) * num(row.unit_price))}</span>
                   <Button type="button" variant="ghost" size="icon-sm" aria-label="Hapus baris" onClick={() => setRows(rows.length > 1 ? rows.filter((_, idx) => idx !== i) : [newRow()])}>
                     <Icons.trash />

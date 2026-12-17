@@ -101,8 +101,8 @@ function AdjustmentForm({ data }: { data: Data }) {
           {rows.map((row, i) => {
             const m = material(row);
             return (
-              <div key={row.key} className="grid grid-cols-1 gap-3 px-4 py-3 sm:grid-cols-12 sm:items-start sm:px-5">
-                <div className="sm:col-span-4">
+              <div key={row.key} className="grid grid-cols-1 gap-3 px-4 py-3 sm:grid-cols-2 lg:grid-cols-12 sm:items-start sm:px-5">
+                <div className="lg:col-span-4">
                   <ItemPicker items={data.materials} value={row.material_id} onChange={(v) => update(i, { material_id: v })} placeholder="Pilih bahan…" label={`Bahan baris ${i + 1}`} invalid={!!rowError(form.errors, `items.${i}.material_id`)} />
                   {m ? (
                     <p className="mt-1 text-xs text-stone-500">
@@ -113,17 +113,17 @@ function AdjustmentForm({ data }: { data: Data }) {
                   ) : null}
                   {rowError(form.errors, `items.${i}.material_id`) ? <p className="mt-1 text-xs text-red-600">{rowError(form.errors, `items.${i}.material_id`)}</p> : null}
                 </div>
-                <div className={transfer ? "hidden" : "sm:col-span-2"}>
+                <div className={transfer ? "hidden" : "lg:col-span-2"}>
                   <Select value={row.direction} onChange={(e) => update(i, { direction: e.target.value as Row["direction"] })} options={[{ value: "in", label: "Tambah (+)" }, { value: "out", label: "Kurangi (−)" }]} aria-label="Arah" />
                 </div>
-                <div className="sm:col-span-2">
+                <div className="lg:col-span-2">
                   <NumberInput value={row.quantity} onChange={(v) => update(i, { quantity: v })} placeholder={`Jumlah${m ? ` (${m.unit})` : ""}`} aria-label="Jumlah" aria-invalid={!!rowError(form.errors, `items.${i}.quantity`)} />
                   {rowError(form.errors, `items.${i}.quantity`) ? <p className="mt-1 text-xs text-red-600">{rowError(form.errors, `items.${i}.quantity`)}</p> : null}
                 </div>
-                <div className="sm:col-span-2">
+                <div className="lg:col-span-2">
                   <MoneyInput inputClassName="text-right" decimals={2} value={row.unit_cost} onValueChange={(v) => update(i, { unit_cost: v })} placeholder="Harga/satuan" aria-label="Harga per satuan" disabled={transfer || row.direction === "out"} />
                 </div>
-                <div className="flex gap-2 sm:col-span-2">
+                <div className="flex gap-2 lg:col-span-2">
                   <Input value={row.note} onChange={(e) => update(i, { note: e.target.value })} placeholder="Catatan" aria-label="Catatan baris" />
                   <Button type="button" variant="ghost" size="icon-sm" aria-label="Hapus baris" onClick={() => setRows(rows.length > 1 ? rows.filter((_, idx) => idx !== i) : [newRow()])}>
                     <Icons.trash />
