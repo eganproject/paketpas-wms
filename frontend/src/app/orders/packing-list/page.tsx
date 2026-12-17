@@ -44,6 +44,8 @@ interface PackingData {
   stores: string[];
   couriers: string[];
   warehouses?: WarehouseOption[];
+  /** Modul Lokasi Rak: gudang yang dipakai untuk saran rak ambil (null = tidak ada saran). */
+  pick_warehouse?: number | null;
 }
 
 const TYPES: Array<{ value: PackingType; label: string; hint: string }> = [
@@ -216,6 +218,18 @@ export default function PackingListPage() {
       cell: (row) => <span className={cn("font-semibold tabular", row.remaining > 0 ? "text-rose-700" : "text-stone-400")}>{formatNumber(row.remaining)}</span>,
     },
     { key: "progress", header: "Progres", sortKey: "progress", width: "10rem", cell: (row) => <Progress row={row} /> },
+    ...(data?.pick_warehouse
+      ? [
+          {
+            key: "location",
+            header: <span title="Rak tempat mengambil sisa yang belum dikemas, urut sesuai aturan ambil di Pengaturan Modul">Lokasi ambil</span>,
+            mobileLabel: "Lokasi ambil",
+            sortKey: "location",
+            cell: (row: PackingRow) =>
+              row.pick_label ? <span className="font-mono text-xs text-ink">{row.pick_label}</span> : <span className="text-xs text-stone-400">-</span>,
+          } satisfies Column<PackingRow>,
+        ]
+      : []),
   ];
 
   const sum = (key: "ordered" | "scanned" | "remaining") => allRows.reduce((total, row) => total + row[key], 0);

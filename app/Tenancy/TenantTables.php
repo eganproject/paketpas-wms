@@ -34,6 +34,7 @@ final class TenantTables
         'channel_price_rules', 'channel_price_overrides', 'channel_price_changes', 'channel_price_pushes',
         'channel_stock_allocations',
         'warehouses', 'warehouse_stocks', 'stock_transfers', 'stock_transfer_items',
+        'warehouse_locations', 'location_stocks', 'location_movements', 'location_moves', 'location_move_items',
         'subscriptions', 'subscription_events', 'invoices', 'invoice_items', 'payments',
         'module_setting_changes',
         // Bahan Baku, Pembelian, Produksi, Akuntansi

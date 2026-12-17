@@ -138,8 +138,17 @@ export function InboundDetail({ id, variant = "sheet", onDeleted }: { id: string
                 <span className="text-sm text-stone-500">Barang terhapus</span>
               )}
               {item.product ? (
-                <div className="mt-1">
+                <div className="mt-1 flex flex-wrap items-center gap-1.5">
                   <Sku value={item.product.sku} />
+                  {item.location ? (
+                    <Link
+                      href={`/locations/detail?id=${item.location.id}`}
+                      className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200"
+                      title="Lokasi rak tujuan"
+                    >
+                      <Icons.mapPin className="size-3" aria-hidden="true" /> {item.location.code}
+                    </Link>
+                  ) : null}
                 </div>
               ) : null}
               <p className="mt-1 text-xs text-stone-500">

@@ -51,8 +51,11 @@ class StockService
                 // Yang rusak adalah bagian dari jumlah yang diterima, bukan
                 // tambahan di luarnya — jadi keduanya dipisah di sini supaya
                 // saldo layak jual tidak pernah memuat barang yang penyok.
+                // Lokasi rak baris ini (modul Lokasi Rak): barang layak jual
+                // langsung tercatat di rak; tanpa lokasi masuk antrean putaway.
                 if ($item->goodQuantity() > 0) {
-                    $this->move($item->product_id, 'in', $item->goodQuantity(), $inbound, "Barang masuk {$inbound->code}");
+                    $this->move($item->product_id, 'in', $item->goodQuantity(), $inbound, "Barang masuk {$inbound->code}",
+                        locationId: $item->location_id ? (int) $item->location_id : null);
                 }
 
                 if ($item->damaged_quantity > 0) {
@@ -518,6 +521,9 @@ class StockService
                 // system_quantity diperbarui setiap kali baris dihitung.
                 $difference = $item->counted_quantity - $item->system_quantity;
 
+                // Opname per lokasi rak: selisihnya dibukukan di rak itu.
+                $locationId = $opname->location_id ? (int) $opname->location_id : null;
+
                 if ($difference !== 0) {
                     $this->move(
                         $product->id,
@@ -525,6 +531,8 @@ class StockService
                         abs($difference),
                         $opname,
                         "Stok opname {$opname->code} — {$opname->scopeLabel()}",
+                        locationId: $locationId,
+                        strictLocation: false,
                     );
                 }
 
@@ -542,6 +550,7 @@ class StockService
                         $product->id, 'in', $item->damaged_quantity, $opname,
                         "Rusak ditemukan saat opname {$opname->code}",
                         StockMovement::BUCKET_DAMAGED,
+                        locationId: $locationId,
                     );
                 }
 
@@ -735,6 +744,8 @@ class StockService
         string $description,
         string $bucket = StockMovement::BUCKET_GOOD,
         ?int $warehouseId = null,
+        ?int $locationId = null,
+        bool $strictLocation = true,
     ): void {
         // Kunci baris agar dua dokumen tidak menghitung saldo dari angka yang sama.
         $product = Product::lockForUpdate()->findOrFail($productId);
@@ -790,6 +801,13 @@ class StockService
 
         $row->forceFill([$column => $warehouseBalance])->save();
         $product->forceFill([$column => $balance])->save();
+
+        // Rincian per lokasi rak (modul Lokasi Rak); tidak melakukan apa-apa
+        // bila modulnya mati atau barang ini belum pernah ditempatkan.
+        app(\App\Locations\LocationLedger::class)->afterMove(
+            $product, $warehouseId, $bucket, $type, $quantity, $warehouseBalance,
+            $locationId, $reference, $description, $strictLocation,
+        );
 
         StockMovement::create([
             'product_id' => $product->id,

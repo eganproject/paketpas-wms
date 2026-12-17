@@ -138,6 +138,22 @@ class GlobalSearchController extends Controller
                 ],
             ],
             [
+                'key' => 'locations',
+                'label' => 'Lokasi Rak',
+                'can' => 'locations.view',
+                'query' => fn (string $term) => \App\Models\WarehouseLocation::query()
+                    ->select(['id', 'code', 'zone', 'name'])
+                    ->where(fn (Builder $q) => $this->prefix($q, 'code', \App\Models\WarehouseLocation::normalizeCode($term)))
+                    ->orderBy('code'),
+                'map' => fn (\App\Models\WarehouseLocation $location) => [
+                    'id' => 'location-'.$location->id,
+                    'title' => $location->code,
+                    'subtitle' => trim('Lokasi rak '.($location->zone ? "· Zona {$location->zone}" : '').' '.($location->name ?? '')),
+                    'href' => route('admin.locations.show', $location),
+                    'icon' => 'map-pin',
+                ],
+            ],
+            [
                 'key' => 'outbounds',
                 'label' => 'Barang Keluar',
                 'can' => 'outbounds.view',

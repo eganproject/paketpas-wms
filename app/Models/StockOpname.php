@@ -34,6 +34,9 @@ class StockOpname extends Model
 
     public const SCOPE_LOCATION = 'location';
 
+    /** Satu lokasi rak dari master lokasi (modul Lokasi Rak); saldo pembanding = saldo lokasi. */
+    public const SCOPE_BIN = 'bin';
+
     /** @var array<string, int>|null */
     protected ?array $summaryCache = null;
 
@@ -45,6 +48,7 @@ class StockOpname extends Model
         'date',
         'scope',
         'scope_value',
+        'location_id',
         'note',
         'status',
         'posted_at',
@@ -353,6 +357,7 @@ class StockOpname extends Model
         return match ($this->scope) {
             self::SCOPE_CATEGORY => 'Kategori '.$this->scope_value,
             self::SCOPE_LOCATION => 'Lokasi '.$this->scope_value,
+            self::SCOPE_BIN => 'Rak '.$this->scope_value,
             default => 'Seluruh gudang',
         };
     }
@@ -382,7 +387,18 @@ class StockOpname extends Model
             // sebagai selisih yang harus dibukukan.
             ->singles()
             ->when($scope === self::SCOPE_CATEGORY, fn (Builder $query) => $query->where('category', $value))
-            ->when($scope === self::SCOPE_LOCATION, fn (Builder $query) => $query->where('location', $value));
+            ->when($scope === self::SCOPE_LOCATION, fn (Builder $query) => $query->where('location', $value))
+            // Isi rak menurut saldo lokasi; nilai = id lokasi.
+            ->when($scope === self::SCOPE_BIN, fn (Builder $query) => $query->whereIn('id', LocationStock::query()
+                ->select('product_id')
+                ->where('location_id', (int) $value)
+                ->where(fn ($q) => $q->where('stock', '>', 0)->orWhere('damaged_stock', '>', 0))));
+    }
+
+    /** Lokasi rak yang dihitung (cakupan per rak). */
+    public function location(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(WarehouseLocation::class, 'location_id');
     }
 
     public function scopeSearch(Builder $query, ?string $term): Builder

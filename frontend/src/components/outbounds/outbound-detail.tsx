@@ -181,6 +181,7 @@ export function OutboundDetail({ id, variant = "sheet", onDeleted }: { id: strin
   }
 
   const outbound = data.outbound;
+  const picks = (Array.isArray(data.pick_locations) ? {} : (data.pick_locations ?? {})) as Record<string, { label?: string; short?: number }>;
   const ready = outbound.is_ready_to_post === true;
   const total = outbound.total_quantity ?? outbound.items.reduce((sum, item) => sum + item.quantity, 0);
   const scanned = outbound.total_scanned ?? outbound.items.reduce((sum, item) => sum + item.scanned_quantity, 0);
@@ -264,6 +265,11 @@ export function OutboundDetail({ id, variant = "sheet", onDeleted }: { id: strin
                 <span className="sr-only">Catatan: </span>
                 {item.note || "—"}
               </p>
+              {picks[String(item.product_id)]?.label ? (
+                <p className="mt-1 flex items-center gap-1 text-xs text-stone-600">
+                  <Icons.mapPin className="size-3.5 shrink-0 text-stone-400" aria-hidden="true" /> Ambil: {picks[String(item.product_id)]?.label}
+                </p>
+              ) : null}
             </div>
             <div className="flex shrink-0 flex-col items-end gap-1 text-right">
               <p className="tabular">

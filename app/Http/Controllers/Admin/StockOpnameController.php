@@ -87,6 +87,10 @@ class StockOpnameController extends Controller implements HasMiddleware
             'warehouses' => Warehouse::options(),
             'categories' => Product::query()->whereNotNull('category')->distinct()->orderBy('category')->pluck('category'),
             'locations' => Product::query()->whereNotNull('location')->distinct()->orderBy('location')->pluck('location'),
+            // Modul Lokasi Rak: opname per rak memakai master lokasi.
+            'bin_locations' => app(\App\Locations\LocationLedger::class)->enabled()
+                ? \App\Models\WarehouseLocation::options()
+                : [],
         ]);
     }
 
@@ -98,7 +102,7 @@ class StockOpnameController extends Controller implements HasMiddleware
     {
         $data = $request->validate([
             'date' => ['required', 'date'],
-            'scope' => ['required', 'in:all,category,location'],
+            'scope' => ['required', 'in:all,category,location,bin'],
             'scope_value' => ['nullable', 'string', 'max:100', 'required_unless:scope,all'],
             'note' => ['nullable', 'string', 'max:1000'],
             'warehouse_id' => Warehouse::rule(),
@@ -108,6 +112,20 @@ class StockOpnameController extends Controller implements HasMiddleware
         ]);
 
         $warehouseId = (int) ($data['warehouse_id'] ?? 0) ?: Warehouse::defaultId();
+        $location = null;
+
+        if ($data['scope'] === StockOpname::SCOPE_BIN) {
+            $location = app(\App\Locations\LocationLedger::class)->enabled()
+                ? \App\Models\WarehouseLocation::query()->whereKey((int) $data['scope_value'])->first()
+                : null;
+
+            if (! $location) {
+                throw ValidationException::withMessages(['scope_value' => 'Pilih lokasi rak yang akan dihitung.']);
+            }
+
+            // Gudang sesi = gudang raknya.
+            $warehouseId = (int) $location->warehouse_id;
+        }
 
         $products = StockOpname::productsInScope($data['scope'], $data['scope_value'] ?? null)
             ->orderBy('name')
@@ -119,16 +137,24 @@ class StockOpnameController extends Controller implements HasMiddleware
                 ->with('error', 'Tidak ada barang aktif pada cakupan itu. Pilih cakupan lain.');
         }
 
-        // Saldo pembanding adalah saldo gudang yang dihitung, bukan total.
-        $stock = WarehouseStock::goodIn($warehouseId, $products->modelKeys());
+        // Saldo pembanding adalah saldo gudang yang dihitung, bukan total;
+        // pada opname per rak, saldo rak itu.
+        $stock = $location
+            ? \App\Models\LocationStock::query()->where('location_id', $location->id)->pluck('stock', 'product_id')->map(fn ($v) => (int) $v)->all()
+            : WarehouseStock::goodIn($warehouseId, $products->modelKeys());
 
-        $opname = DB::transaction(function () use ($data, $products, $warehouseId, $stock) {
+        $opname = DB::transaction(function () use ($data, $products, $warehouseId, $stock, $location) {
             $opname = StockOpname::create([
                 'code' => StockOpname::nextCode(),
                 'warehouse_id' => $warehouseId,
                 'date' => $data['date'],
                 'scope' => $data['scope'],
-                'scope_value' => $data['scope'] === StockOpname::SCOPE_ALL ? null : $data['scope_value'],
+                'scope_value' => match ($data['scope']) {
+                    StockOpname::SCOPE_ALL => null,
+                    StockOpname::SCOPE_BIN => $location->code,
+                    default => $data['scope_value'],
+                },
+                'location_id' => $location?->id,
                 'note' => $data['note'] ?? null,
                 'status' => StockOpname::STATUS_DRAFT,
                 'user_id' => auth()->id(),
@@ -285,7 +311,11 @@ class StockOpnameController extends Controller implements HasMiddleware
 
         $changed = 0;
         $conflicts = [];
-        $warehouseStock = WarehouseStock::goodIn($opname->warehouseId(), $items->pluck('product_id'));
+        // Opname per rak: pembandingnya saldo rak itu, bukan saldo gudang.
+        $warehouseStock = $opname->location_id
+            ? \App\Models\LocationStock::query()->where('location_id', $opname->location_id)
+                ->whereIn('product_id', $items->pluck('product_id')->all())->pluck('stock', 'product_id')->map(fn ($v) => (int) $v)->all()
+            : WarehouseStock::goodIn($opname->warehouseId(), $items->pluck('product_id'));
 
         DB::transaction(function () use ($counts, $damaged, $baselines, $items, $warehouseStock, &$changed, &$conflicts) {
             foreach ($counts as $id => $value) {

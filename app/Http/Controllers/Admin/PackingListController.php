@@ -79,6 +79,8 @@ class PackingListController extends Controller implements HasMiddleware
             'scanned' => 'scanned',
             'remaining' => 'remaining',
             'progress' => fn (array $row) => $row['ordered'] > 0 ? $row['scanned'] / $row['ordered'] : 0,
+            // Urut jalur ambil: lokasi pertama yang disarankan; tanpa lokasi di akhir.
+            'location' => fn (array $row) => ($row['pick_first'] ?? null) === null ? "\u{FFFF}" : $row['pick_first'],
         ], perPage: 50, pageName: 'sku');
 
         $data['resi'] = $data['type'] === self::BY_UPLOAD ? collect() : $this->resiQuery($request, $data)
@@ -133,6 +135,8 @@ class PackingListController extends Controller implements HasMiddleware
             ['Sudah QC', 'sum'],
             ['Sisa', 'sum'],
             ['Resi Belum Tuntas', 'number'],
+            // Modul Lokasi Rak: kolom terakhir supaya susunan kolom lama tetap.
+            ...($data['pick_warehouse'] ? [['Lokasi Ambil', 'text']] : []),
         ], $rows->values()->map(fn (array $row, int $index) => [
             $index + 1,
             $row['sku'],
@@ -143,6 +147,7 @@ class PackingListController extends Controller implements HasMiddleware
             $row['scanned'],
             $row['remaining'],
             $row['open_orders'],
+            ...($data['pick_warehouse'] ? [$row['pick_label'] ?? ''] : []),
         ]));
 
         if ($data['type'] !== self::BY_UPLOAD) {
@@ -229,7 +234,10 @@ class PackingListController extends Controller implements HasMiddleware
             ->when($search !== '', fn ($rows) => $rows->filter(fn (array $row) => str_contains(mb_strtolower($row['sku'].' '.$row['name']), mb_strtolower($search))))
             ->values();
 
+        [$rows, $pickWarehouse] = $this->withPickLocations($request, $rows);
+
         return [
+            'pick_warehouse' => $pickWarehouse,
             'list' => $list,
             'rows' => $rows,
             'show' => $show,
@@ -237,6 +245,46 @@ class PackingListController extends Controller implements HasMiddleware
             'type' => $type,
             'due' => $due,
         ];
+    }
+
+    /**
+     * Modul Lokasi Rak: saran lokasi ambil untuk sisa yang belum dikemas,
+     * dengan urutan yang sama dengan pemotongan stok lokasi saat terkirim.
+     * Hanya bila gudangnya jelas (disaring, atau hanya satu gudang).
+     *
+     * @param  \Illuminate\Support\Collection<int, array<string, mixed>>  $rows
+     * @return array{0: \Illuminate\Support\Collection<int, array<string, mixed>>, 1: int|null}
+     */
+    protected function withPickLocations(Request $request, $rows): array
+    {
+        $ledger = app(\App\Locations\LocationLedger::class);
+
+        if (! $ledger->enabled()) {
+            return [$rows, null];
+        }
+
+        $warehouseId = $request->integer('warehouse') ?: (\App\Models\Warehouse::isMulti() ? null : \App\Models\Warehouse::defaultId());
+
+        if (! $warehouseId) {
+            return [$rows->map(fn (array $row) => $row + ['pick' => null, 'pick_label' => null, 'pick_first' => null]), null];
+        }
+
+        $singles = Product::query()->singles()->whereKey($rows->pluck('product_id')->filter()->unique()->all())->pluck('id')->flip();
+        $needs = $rows->filter(fn (array $row) => $row['product_id'] && isset($singles[$row['product_id']]) && $row['remaining'] > 0)
+            ->groupBy('product_id')
+            ->map(fn ($group) => (int) $group->sum('remaining'))
+            ->all();
+        $suggestions = $ledger->suggest($warehouseId, $needs);
+
+        return [$rows->map(function (array $row) use ($suggestions) {
+            $pick = $row['product_id'] ? ($suggestions[$row['product_id']] ?? null) : null;
+
+            return $row + [
+                'pick' => $pick,
+                'pick_label' => \App\Locations\LocationLedger::describe($pick) ?: null,
+                'pick_first' => $pick['locations'][0]['code'] ?? null,
+            ];
+        }), $warehouseId];
     }
 
     /**

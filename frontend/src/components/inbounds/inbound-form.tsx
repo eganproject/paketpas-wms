@@ -15,6 +15,7 @@ import { useForm } from "@/hooks/use-form";
 import { formatNumber, todayIso } from "@/lib/format";
 import { adminToApp } from "@/lib/routes";
 import { initialRows, LineItems, rowsPayload, type CatalogItem, type LineRow } from "./line-items";
+import { locationOptions } from "@/components/locations/types";
 import { asRecord, inputDate, type InboundFormData } from "./types";
 
 /**
@@ -37,7 +38,7 @@ export function InboundForm({ data }: { data: InboundFormData }) {
     note: inbound?.note ?? "",
   });
   const [rows, setRows] = useState<LineRow[]>(() =>
-    initialRows(inbound?.items.map((item) => ({ product_id: item.product_id, quantity: item.quantity, damaged: item.damaged_quantity, cartons: item.carton_quantity ?? 0, loose: item.loose_quantity ?? 0, note: item.note }))),
+    initialRows(inbound?.items.map((item) => ({ product_id: item.product_id, quantity: item.quantity, damaged: item.damaged_quantity, cartons: item.carton_quantity ?? 0, loose: item.loose_quantity ?? 0, note: item.note, location_id: item.location_id ?? null }))),
   );
 
   const catalog: CatalogItem[] = useMemo(
@@ -162,7 +163,15 @@ export function InboundForm({ data }: { data: InboundFormData }) {
         </Card>
       </div>
 
-      <LineItems mode="inbound" catalog={catalog} rows={rows} onChange={setRows} errors={form.errors} />
+      <LineItems
+        mode="inbound"
+        catalog={catalog}
+        rows={rows}
+        onChange={setRows}
+        errors={form.errors}
+        locations={Array.isArray(data.locations) && data.locations.length ? locationOptions(data.locations, form.values.warehouse_id) : undefined}
+        locationRequired={setting("locations.require_inbound") === true}
+      />
     </form>
   );
 }

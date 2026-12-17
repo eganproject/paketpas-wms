@@ -13,12 +13,15 @@ import { PageHeader } from "@/components/ui/page-header";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { useForm } from "@/hooks/use-form";
 import { todayIso } from "@/lib/format";
+import { locationOptions, type LocationOption } from "@/components/locations/types";
 
 interface CreateData {
   code: string;
   categories: string[];
   locations: string[];
   warehouses?: WarehouseOption[];
+  /** Modul Lokasi Rak: master lokasi aktif (kosong bila modul tertutup). */
+  bin_locations?: LocationOption[];
 }
 
 const SCOPES = [
@@ -41,7 +44,13 @@ function OpnameCreateForm({ data }: { data: CreateData }) {
     });
   };
 
-  const options = form.values.scope === "category" ? data.categories : data.locations;
+  const hasBins = (data.bin_locations?.length ?? 0) > 0;
+  const scopes = hasBins ? [...SCOPES, { value: "bin", label: "Satu rak (master lokasi)" }] : SCOPES;
+  const options =
+    form.values.scope === "bin"
+      ? locationOptions(data.bin_locations, form.values.warehouse_id)
+      : (form.values.scope === "category" ? data.categories : data.locations).map((v) => ({ value: v, label: v }));
+  const valueLabel = form.values.scope === "category" ? "Kategori" : form.values.scope === "bin" ? "Rak" : "Lokasi rak (teks di master barang)";
 
   return (
     <form
@@ -67,17 +76,17 @@ function OpnameCreateForm({ data }: { data: CreateData }) {
                   form.set("scope", e.target.value);
                   form.set("scope_value", "");
                 }}
-                options={SCOPES}
+                options={scopes}
               />
             </Field>
           </div>
           {form.values.scope !== "all" ? (
-            <Field label={form.values.scope === "category" ? "Kategori" : "Lokasi rak"} error={form.error("scope_value")}>
+            <Field label={valueLabel} error={form.error("scope_value")} hint={form.values.scope === "bin" ? "Saldo tercatat diambil dari isi rak ini menurut Lokasi Rak." : undefined}>
               <Select
                 value={form.values.scope_value}
                 onChange={(e) => form.set("scope_value", e.target.value)}
                 placeholder={form.values.scope === "category" ? "Pilih kategori…" : "Pilih lokasi…"}
-                options={options.map((v) => ({ value: v, label: v }))}
+                options={options}
               />
             </Field>
           ) : form.error("scope_value") ? (

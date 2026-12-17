@@ -51,6 +51,8 @@ export interface TransferShow {
   transfer: TransferRow & { items: TransferItem[] };
   /** product_id → saldo gudang asal & tujuan saat ini. */
   balances: Record<string, { from: number; to: number }> | unknown[];
+  /** Modul Lokasi Rak: product_id → rak ambil di gudang asal (selama draf). */
+  pick_locations?: Record<string, string> | unknown[];
 }
 
 export interface TransferFormData {

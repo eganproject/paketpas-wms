@@ -89,6 +89,8 @@ export interface OutboundsIndex {
 
 export interface OutboundShow {
   outbound: OutboundRow & { items: OutboundItem[]; bundles: OutboundBundleRow[] };
+  /** Modul Lokasi Rak: product_id → saran rak ambil (selama belum diproses). */
+  pick_locations?: Record<string, { label?: string; short?: number }> | unknown[];
 }
 
 /** Produk di katalog form barang keluar (withBundleAvailability + bundleComponents). */

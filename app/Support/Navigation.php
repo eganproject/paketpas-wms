@@ -137,6 +137,10 @@ class Navigation
                         'match' => 'admin.transfers.*', 'can' => 'transfers.view',
                         'create' => ['route' => 'admin.transfers.create', 'can' => 'transfers.create'],
                         'keywords' => 'pindah stok transfer antar gudang mutasi gudang'],
+                    ['label' => 'Putaway & Pindah Rak', 'icon' => 'move', 'route' => 'admin.location-moves.index',
+                        'match' => 'admin.location-moves.*', 'can' => 'location-moves.view',
+                        'create' => ['route' => 'admin.location-moves.create', 'can' => 'location-moves.create'],
+                        'keywords' => 'putaway simpan ke rak pindah rak pindah lokasi bin belum ditempatkan'],
                     ['label' => 'Koreksi Stok', 'icon' => 'sliders', 'tabs' => [
                         ['label' => 'Stok Opname', 'icon' => 'opname', 'route' => 'admin.opnames.index',
                             'match' => 'admin.opnames.*', 'can' => 'opnames.view',
@@ -170,6 +174,9 @@ class Navigation
                     ['label' => 'Gudang', 'icon' => 'warehouse', 'route' => 'admin.warehouses.index',
                         'match' => 'admin.warehouses.*', 'can' => 'warehouses.view',
                         'keywords' => 'gudang warehouse lokasi cabang multi gudang stok per gudang'],
+                    ['label' => 'Lokasi Rak', 'icon' => 'map-pin', 'route' => 'admin.locations.index',
+                        'match' => 'admin.locations.*', 'can' => 'locations.view',
+                        'keywords' => 'lokasi rak bin slot kode lokasi label qr lokasi isi rak'],
                 ],
             ],
             [

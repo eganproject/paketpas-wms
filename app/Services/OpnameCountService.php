@@ -170,6 +170,14 @@ class OpnameCountService
     /** Saldo layak jual barang ini di gudang yang sedang diopname. */
     protected function warehouseStock(StockOpname $opname, Product $product): int
     {
+        // Opname per lokasi rak: pembandingnya saldo rak itu.
+        if ($opname->location_id) {
+            return (int) \App\Models\LocationStock::query()
+                ->where('location_id', $opname->location_id)
+                ->where('product_id', $product->id)
+                ->value('stock');
+        }
+
         return (int) (\App\Models\WarehouseStock::goodIn($opname->warehouseId(), [$product->id])[$product->id] ?? 0);
     }
 

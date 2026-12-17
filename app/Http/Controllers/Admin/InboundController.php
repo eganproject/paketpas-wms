@@ -123,6 +123,7 @@ class InboundController extends Controller implements HasMiddleware
             'products' => $this->products(),
             'suppliers' => $this->suppliers(),
             'openReturns' => $this->openSupplierReturns(),
+            'locations' => $this->locationOptions(),
         ]);
     }
 
@@ -160,7 +161,7 @@ class InboundController extends Controller implements HasMiddleware
 
     public function show(Inbound $inbound): View
     {
-        $inbound->load(['items.product', 'user']);
+        $inbound->load(['items.product', 'items.location:id,code', 'user']);
 
         // Relasi persetujuan dibaca tampilan Next.js.
         $inbound->load(['warehouse', 'supplier', 'submitter', 'approver', 'rejecter'])->loadCount('cartons');
@@ -180,11 +181,12 @@ class InboundController extends Controller implements HasMiddleware
 
         return view('admin.inbounds.edit', [
             'warehouses' => Warehouse::options(),
-            'inbound' => $inbound->load('items.product'),
+            'inbound' => $inbound->load('items.product', 'items.location:id,code'),
             'code' => $inbound->code,
             'products' => $this->products(),
             'suppliers' => $this->suppliers(),
             'openReturns' => $this->openSupplierReturns(),
+            'locations' => $this->locationOptions(),
         ]);
     }
 
@@ -311,10 +313,13 @@ class InboundController extends Controller implements HasMiddleware
      */
     protected function mergeLines(array $lines): array
     {
+        // Satu baris per barang per lokasi rak: barang yang sama boleh dibagi
+        // ke beberapa rak.
         return collect($lines)
-            ->groupBy('product_id')
-            ->map(fn ($group, $productId) => [
-                'product_id' => (int) $productId,
+            ->groupBy(fn ($line) => $line['product_id'].'|'.($line['location_id'] ?? ''))
+            ->map(fn ($group) => [
+                'product_id' => (int) $group->first()['product_id'],
+                'location_id' => filled($group->first()['location_id'] ?? null) ? (int) $group->first()['location_id'] : null,
                 'quantity' => (int) $group->sum('quantity'),
                 'carton_quantity' => (int) $group->sum('carton_quantity'),
                 'loose_quantity' => (int) $group->sum('loose_quantity'),
@@ -324,6 +329,15 @@ class InboundController extends Controller implements HasMiddleware
             ])
             ->values()
             ->all();
+    }
+
+    /**
+     * Lokasi rak aktif semua gudang untuk kolom Lokasi di editor baris
+     * (disaring per gudang di layar). Kosong bila modul Lokasi Rak mati.
+     */
+    protected function locationOptions()
+    {
+        return app(\App\Locations\LocationLedger::class)->enabled() ? \App\Models\WarehouseLocation::options() : [];
     }
 
     /**
