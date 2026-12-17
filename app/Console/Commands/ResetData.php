@@ -52,6 +52,8 @@ class ResetData extends Command
         'warehouses',
         // Master lokasi rak juga pengaturan; isinya (location_stocks) dikosongkan.
         'warehouse_locations',
+        // Pemetaan kategori marketplace adalah pengaturan salin produk.
+        'listing_category_maps',
         // Kunci app partner Shopee/TikTok milik platform, bukan data klien.
         'platform_settings',
         'platform_setting_changes',

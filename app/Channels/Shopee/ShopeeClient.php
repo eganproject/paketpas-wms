@@ -137,6 +137,37 @@ class ShopeeClient
     }
 
     /**
+     * Unggah gambar (media_space/upload_image, multipart "image"). API
+     * publik Shopee: ditandatangani tanpa token toko, tapi jatah panggilan
+     * tetap dihitung per toko. Belum diuji ke API sungguhan.
+     *
+     * @return array<string, mixed>
+     */
+    public function uploadImage(string $shopId, string $contents, string $filename): array
+    {
+        $this->spend($shopId);
+        $path = '/api/v2/media_space/upload_image';
+        $timestamp = now()->getTimestamp();
+        $url = $this->host().$path.'?'.http_build_query([
+            'partner_id' => $this->partnerId(),
+            'timestamp' => $timestamp,
+            'sign' => $this->sign($path, $timestamp),
+        ]);
+
+        try {
+            $response = Http::acceptJson()
+                ->connectTimeout((int) config('shopee.connect_timeout', 10))
+                ->timeout(max(30, (int) config('shopee.timeout', 20)))
+                ->attach('image', $contents, $filename)
+                ->post($url);
+        } catch (ConnectionException) {
+            throw new ShopeeTemporaryError("Koneksi ke Shopee gagal ({$path}).");
+        }
+
+        return $this->parse($response);
+    }
+
+    /**
      * POST yang membalas berkas (label resi PDF). Balasan JSON = galat.
      *
      * @param  array<string, mixed>  $body

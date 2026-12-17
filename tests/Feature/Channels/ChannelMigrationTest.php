@@ -18,8 +18,13 @@ class ChannelMigrationTest extends TestCase
         $pricing = 'database/migrations/2026_12_15_000006_create_channel_pricing_tables.php';
         $allocations = 'database/migrations/2026_12_15_000008_create_channel_stock_allocations.php';
         $profit = 'database/migrations/2026_12_15_000009_add_order_profit_columns.php';
+        $studio = 'database/migrations/2027_01_07_000001_create_listing_studio_and_settlements.php';
 
         // Urutan sama seperti migrate:rollback biasa: yang terbaru dulu.
+        Artisan::call('migrate:rollback', ['--path' => $studio, '--force' => true]);
+        $this->assertFalse(Schema::hasTable('channel_payouts'));
+        $this->assertFalse(Schema::hasColumn('channel_orders', 'payout_amount'));
+
         Artisan::call('migrate:rollback', ['--path' => $profit, '--force' => true]);
         $this->assertFalse(Schema::hasColumn('channel_orders', 'settlement_amount'));
         $this->assertFalse(Schema::hasColumn('channel_orders', 'manual_fee_amount'));
@@ -54,6 +59,8 @@ class ChannelMigrationTest extends TestCase
         Artisan::call('migrate', ['--path' => $pricing, '--force' => true]);
         Artisan::call('migrate', ['--path' => $allocations, '--force' => true]);
         Artisan::call('migrate', ['--path' => $profit, '--force' => true]);
+        Artisan::call('migrate', ['--path' => $studio, '--force' => true]);
+        $this->assertTrue(Schema::hasTable('listing_publications'));
         $this->assertTrue(Schema::hasTable('channel_stock_allocations'));
         $this->assertTrue(Schema::hasColumn('channel_accounts', 'stock_allocation_value'));
         $this->assertTrue(Schema::hasColumn('channel_orders', 'finance_synced_at'));

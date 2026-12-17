@@ -168,6 +168,39 @@ class TiktokShopClient
     }
 
     /**
+     * Unggah berkas (multipart). Isi berkas tidak ikut tanda tangan, sesuai
+     * aturan TikTok untuk multipart/form-data. Belum diuji ke API sungguhan.
+     *
+     * @param  array<string, string>  $fields
+     * @return array<string, mixed> isi "data"
+     */
+    public function upload(
+        string $path,
+        #[\SensitiveParameter] string $accessToken,
+        string $shopId,
+        string $field,
+        string $contents,
+        string $filename,
+        array $fields = [],
+    ): array {
+        $this->ensureConfigured();
+        $this->spend($shopId);
+        [$url, $path] = $this->signedUrl($path, [], null);
+
+        $request = Http::acceptJson()
+            ->connectTimeout((int) config('tiktok_shop.connect_timeout', 10))
+            ->timeout(max(30, (int) config('tiktok_shop.timeout', 20)))
+            ->withHeaders(['x-tts-access-token' => $accessToken])
+            ->attach($field, $contents, $filename);
+
+        try {
+            return $this->unwrap($request->post($url, $fields));
+        } catch (ConnectionException) {
+            throw new TiktokShopTemporaryError("Koneksi ke TikTok Shop gagal ({$path}).");
+        }
+    }
+
+    /**
      * Banyak panggilan GET sekaligus, paling banyak $concurrency berjalan
      * bersamaan (dipakai untuk label massal). Setiap panggilan tetap
      * memakai satu jatah toko; begitu jatah habis, panggilan sisanya tidak

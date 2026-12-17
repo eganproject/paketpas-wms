@@ -6,7 +6,9 @@ use App\Channels\ChannelCredentialRefresher;
 use App\Channels\Contracts\ChannelDriver;
 use App\Channels\Contracts\SharesCredentials;
 use App\Channels\Contracts\SupportsBulkLabels;
+use App\Channels\Contracts\SupportsListingPublish;
 use App\Channels\Contracts\SupportsOrderFinance;
+use App\Channels\Contracts\SupportsPayouts;
 use App\Channels\Contracts\SupportsPricePush;
 use App\Channels\Contracts\SupportsReturns;
 use App\Channels\Contracts\SupportsShipping;
@@ -18,7 +20,12 @@ use App\Channels\Data\ListingData;
 use App\Channels\Data\ListingPage;
 use App\Channels\Data\OrderFinanceData;
 use App\Channels\Data\OrderPage;
+use App\Channels\Data\PayoutLine;
+use App\Channels\Data\PayoutPage;
 use App\Channels\Data\PriceUpdate;
+use App\Channels\Data\ProductDraft;
+use App\Channels\Data\PublishRequest;
+use App\Channels\Data\PublishResult;
 use App\Channels\Data\RateLimitPolicy;
 use App\Channels\Data\StockPushResult;
 use App\Channels\Data\StockUpdate;
@@ -39,7 +46,7 @@ use Carbon\CarbonInterface;
  * di setiap panggilan toko), open_id (pengenal otorisasi; toko dengan
  * open_id sama berbagi token), warehouse_id (gudang TikTok tujuan stok).
  */
-class TiktokShopDriver implements ChannelDriver, SharesCredentials, SupportsPricePush, SupportsReturns, SupportsOrderFinance, SupportsShipping, SupportsBulkLabels
+class TiktokShopDriver implements ChannelDriver, SharesCredentials, SupportsBulkLabels, SupportsListingPublish, SupportsOrderFinance, SupportsPayouts, SupportsPricePush, SupportsReturns, SupportsShipping
 {
     /** Pesanan per halaman /orders/search (TikTok maks 100). */
     public const ORDER_PAGE_SIZE = 50;
@@ -443,7 +450,7 @@ class TiktokShopDriver implements ChannelDriver, SharesCredentials, SupportsPric
      * Gudang penjualan TikTok toko: yang tersimpan, atau gudang bawaan dari
      * /logistics/warehouses (sekali, lalu disimpan).
      */
-    private function warehouseId(ChannelAccount $account): ?string
+    public function warehouseId(ChannelAccount $account): ?string
     {
         if (filled($id = $account->setting('warehouse_id'))) {
             return (string) $id;
@@ -657,6 +664,115 @@ class TiktokShopDriver implements ChannelDriver, SharesCredentials, SupportsPric
         return new LabelBatch($files, $pending, $failed);
     }
 
+    // ------------------------------------------------ salin & terbitkan produk
+
+    public function listings(): TiktokShopListings
+    {
+        return new TiktokShopListings($this);
+    }
+
+    public function categories(ChannelAccount $account): array
+    {
+        return $this->listings()->categories($account);
+    }
+
+    public function categoryAttributes(ChannelAccount $account, string $categoryId): array
+    {
+        return $this->listings()->categoryAttributes($account, $categoryId);
+    }
+
+    public function productDetail(ChannelAccount $account, string $externalProductId): ProductDraft
+    {
+        return $this->listings()->productDetail($account, $externalProductId);
+    }
+
+    public function uploadImage(ChannelAccount $account, string $contents, string $filename): string
+    {
+        return $this->listings()->uploadImage($account, $contents, $filename);
+    }
+
+    public function createProduct(ChannelAccount $account, PublishRequest $request): PublishResult
+    {
+        return $this->listings()->createProduct($account, $request);
+    }
+
+    public function updateProduct(ChannelAccount $account, string $externalProductId, PublishRequest $request): void
+    {
+        $this->listings()->updateProduct($account, $externalProductId, $request);
+    }
+
+    public function listingLimits(): array
+    {
+        return TiktokShopListings::LIMITS + ['description_html' => true];
+    }
+
+    // ------------------------------------------------------- dana pencairan
+
+    public function payoutWindowDays(): int
+    {
+        return 14;
+    }
+
+    /**
+     * Finance API 202309: daftar statement (penyelesaian dana) menurut waktu
+     * statement, lalu transaksi per statement untuk dana per pesanan.
+     * Kursor = page_token daftar statement. Belum diuji ke API sungguhan.
+     */
+    public function fetchPayouts(ChannelAccount $account, CarbonInterface $from, CarbonInterface $to, ?string $cursor = null): PayoutPage
+    {
+        $page = $this->get($account, '/finance/statements', array_filter([
+            'statement_time_ge' => $from->getTimestamp(),
+            'statement_time_lt' => $to->getTimestamp(),
+            'page_size' => 20,
+            'sort_field' => 'statement_time',
+            'page_token' => $cursor,
+        ], fn ($v) => $v !== null));
+
+        $lines = [];
+
+        foreach ($page['statements'] ?? [] as $statement) {
+            if (! is_array($statement) || blank($statement['id'] ?? null)) {
+                continue;
+            }
+
+            if (strtoupper((string) ($statement['payment_status'] ?? 'PAID')) === 'FAILED') {
+                continue;
+            }
+
+            $releasedAt = is_numeric($statement['statement_time'] ?? null) ? CarbonImmutable::createFromTimestamp((int) $statement['statement_time']) : null;
+            $token = null;
+
+            for ($i = 0; $i < 20; $i++) {
+                $tx = $this->get($account, '/finance/statements/'.rawurlencode((string) $statement['id']).'/statement_transactions', array_filter([
+                    'page_size' => 100,
+                    'sort_field' => 'order_create_time',
+                    'page_token' => $token,
+                ], fn ($v) => $v !== null));
+
+                foreach ($tx['statement_transactions'] ?? [] as $row) {
+                    if (is_array($row) && filled($row['order_id'] ?? null) && is_numeric($row['settlement_amount'] ?? null)) {
+                        $lines[] = new PayoutLine(
+                            (string) $row['order_id'],
+                            number_format((float) $row['settlement_amount'], 2, '.', ''),
+                            $releasedAt,
+                            mb_substr((string) $statement['id'], 0, 64),
+                        );
+                    }
+                }
+
+                $token = filled($tx['next_page_token'] ?? null) ? (string) $tx['next_page_token'] : null;
+
+                if ($token === null) {
+                    break;
+                }
+            }
+        }
+
+        $next = (string) ($page['next_page_token'] ?? '');
+
+        return new PayoutPage($lines, $next !== '' && ($page['statements'] ?? []) !== [] ? $next : null);
+    }
+
     // ---------------------------------------------------------------- keuangan
 
     public function fetchOrderFinance(ChannelAccount $account, string $externalOrderId): ?OrderFinanceData
@@ -708,6 +824,19 @@ class TiktokShopDriver implements ChannelDriver, SharesCredentials, SupportsPric
     {
         return $this->withToken($account, fn (string $token) => $this->client->request(
             'POST', $path, $token, $this->cipher($account), $query, $body, $account->external_shop_id,
+        ));
+    }
+
+    /**
+     * Unggah berkas ke Open API (token toko, tanpa cipher).
+     *
+     * @param  array<string, string>  $fields
+     * @return array<string, mixed>
+     */
+    public function upload(ChannelAccount $account, string $path, string $field, string $contents, string $filename, array $fields = []): array
+    {
+        return $this->withToken($account, fn (string $token) => $this->client->upload(
+            $path, $token, (string) $account->external_shop_id, $field, $contents, $filename, $fields,
         ));
     }
 

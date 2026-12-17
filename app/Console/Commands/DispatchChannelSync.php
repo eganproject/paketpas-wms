@@ -3,13 +3,16 @@
 namespace App\Console\Commands;
 
 use App\Billing\BillingState;
+use App\Billing\ModuleAccess;
 use App\Channels\ChannelRegistry;
 use App\Channels\Contracts\SupportsOrderFinance;
+use App\Channels\Contracts\SupportsPayouts;
 use App\Channels\Contracts\SupportsPricePush;
 use App\Channels\Contracts\SupportsReturns;
 use App\Jobs\Channels\PullChannelListings;
 use App\Jobs\Channels\PullChannelOrderFinance;
 use App\Jobs\Channels\PullChannelOrders;
+use App\Jobs\Channels\PullChannelPayouts;
 use App\Jobs\Channels\PullChannelReturns;
 use App\Jobs\Channels\PushChannelPrices;
 use App\Jobs\Channels\PushChannelStock;
@@ -97,6 +100,12 @@ class DispatchChannelSync extends Command
                 if ($account->order_sync_enabled && $registry->for($account->channel) instanceof SupportsOrderFinance
                     && $this->due($account, 'finance_pull', now()->subMinutes((int) config('channels.finance.pull_minutes', 60)))) {
                     $jobs[] = new PullChannelOrderFinance($tenantId, $account->id);
+                }
+
+                if ($account->order_sync_enabled && $registry->for($account->channel) instanceof SupportsPayouts
+                    && ModuleAccess::active(ModuleAccess::SETTLEMENTS)
+                    && $this->due($account, 'payouts_pull', now()->subHours((int) config('channels.payouts.pull_hours', 6)))) {
+                    $jobs[] = new PullChannelPayouts($tenantId, $account->id);
                 }
 
                 if ($account->stock_push_enabled) {

@@ -45,6 +45,9 @@ return [
         'listings' => 1,
         'returns' => 1,
         'prices' => 2,
+        // Salin & Terbitkan Produk dan tarik dana pencairan.
+        'publish' => 2,
+        'payouts' => 1,
     ],
 
     // Access token (± 4 jam) diperbarui oleh channels:dispatch bila sisa

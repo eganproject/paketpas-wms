@@ -16,6 +16,8 @@ class ChannelLabels
         'returns_pull' => 'Tarik retur',
         'price_push' => 'Kirim harga',
         'finance_pull' => 'Tarik rincian dana',
+        'listing_copy' => 'Salin / terbitkan produk',
+        'payouts_pull' => 'Tarik dana pencairan',
     ];
 
     public const TRIGGERS = [

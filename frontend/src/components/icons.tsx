@@ -247,6 +247,7 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   chart: ChartLine,
   clipboard: ClipboardList,
   clock: Clock,
+  copy: Copy,
   damaged: PackageX,
   factory: Factory,
   history: RotateCcwClock,

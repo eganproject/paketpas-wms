@@ -214,6 +214,14 @@ class RolePermissionSeeder extends Seeder
             'production-orders.create' => 'Membuat dan mengubah perintah produksi draft',
             'production-orders.process' => 'Mengeluarkan bahan, menyelesaikan, dan membatalkan produksi',
         ],
+        'Salin & Terbitkan Produk' => [
+            'listing-studio.view' => 'Melihat salin produk marketplace dan lognya',
+            'listing-studio.publish' => 'Menerbitkan & menyalin produk ke toko, atur pemetaan kategori',
+        ],
+        'Rekonsiliasi Dana' => [
+            'settlements.view' => 'Melihat rekonsiliasi dana pencairan marketplace',
+            'settlements.update' => 'Menandai selisih dana sudah diperiksa & menarik ulang pencairan',
+        ],
         'Akuntansi' => [
             'accounts.view' => 'Melihat bagan akun',
             'accounts.update' => 'Menambah dan mengubah akun',

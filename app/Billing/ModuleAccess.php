@@ -3,6 +3,7 @@
 namespace App\Billing;
 
 use App\Models\Tenant;
+use App\Tenancy\TenantContext;
 
 /**
  * Modul berbayar yang dibuka lewat paket langganan (lihat docs/BILLING.md,
@@ -39,6 +40,10 @@ class ModuleAccess
     public const PRODUCTION = 'production';
 
     public const ACCOUNTING = 'accounting';
+
+    public const LISTING_STUDIO = 'listing_studio';
+
+    public const SETTLEMENTS = 'settlement_recon';
 
     /**
      * Modul yang bisa dijual terpisah.
@@ -99,6 +104,16 @@ class ModuleAccess
             'label' => 'Akuntansi',
             'description' => 'Bagan akun, jurnal otomatis dari stok, pembelian, produksi, dan penjualan, jurnal umum, buku besar, laba rugi, dan neraca.',
             'abilities' => ['accounts.', 'journals.', 'financial-reports.'],
+        ],
+        self::LISTING_STUDIO => [
+            'label' => 'Salin & Terbitkan Produk',
+            'description' => 'Terbitkan produk Paketpas ke toko Shopee/TikTok Shop, salin produk dari toko A ke toko B (juga lintas marketplace) dengan pemetaan kategori & atribut, pratinjau, antrean massal, log per produk, dan perbarui listing dari perubahan data barang.',
+            'abilities' => ['listing-studio.'],
+        ],
+        self::SETTLEMENTS => [
+            'label' => 'Rekonsiliasi Dana Marketplace',
+            'description' => 'Cocokkan dana pencairan Shopee/TikTok Shop dengan pesanan: dana belum cair, selisih dari rincian dana, dana cair untuk pesanan batal/retur, ringkasan per toko, dan tanda sudah diperiksa.',
+            'abilities' => ['settlements.'],
         ],
     ];
 
@@ -189,7 +204,7 @@ class ModuleAccess
     /** Modul ini menyala untuk tenant yang sedang aktif. */
     public static function active(string $module): bool
     {
-        return app(self::class)->enabled(\App\Tenancy\TenantContext::current()->id(), $module);
+        return app(self::class)->enabled(TenantContext::current()->id(), $module);
     }
 
     /** Dari mana keputusan untuk tenant ini datang, untuk halaman admin. */
