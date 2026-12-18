@@ -241,13 +241,19 @@ describe("halaman Alokasi Stok", () => {
 });
 
 describe("halaman Laba per Pesanan", () => {
-  const row = { revenue: 130000, fee: 6500, shipping: 0, other: 2500, source: "estimate", fee_estimated: true, missing_cost: false, settlement: null };
+  const row = { revenue: 130000, fee: 6500, shipping: 0, voucher: 0, other: 2500, source: "estimate", fee_estimated: true, missing_cost: false, settlement: null, payout: null, received: null };
+  const sku = { key: "p1", product_id: 1, sku: "KAOS-RUGI", name: "Kaos", mapped: true, orders: 1, units: 1, revenue: 130000, fee: 6500, shipping: 0, voucher: 0, other: 2500, missing_cost_units: 0 };
   const order = { id: 11, channel_account_id: 1, external_order_id: "PESANAN-A", ordered_at: "2026-12-10T09:00:00+07:00", account: { id: 1, name: "Toko Alfa" } };
   const index = (canViewCost: boolean) => ({
     orders: { data: [order], meta: meta(1) },
     rows: { 11: canViewCost ? { ...row, cost: 86420, profit: 34580 } : row },
-    total: { orders: 1, revenue: 130000, fee: 6500, shipping: 0, other: 2500, missing_cost: 0, estimated: 1, ...(canViewCost ? { cost: 86420, profit: 34580 } : {}) },
-    byAccount: [{ id: 1, name: "Toko Alfa", orders: 1, revenue: 130000, fee: 6500, shipping: 0, other: 2500, missing_cost: 0, estimated: 1 }],
+    total: { orders: 1, revenue: 130000, fee: 6500, shipping: 0, voucher: 0, other: 2500, missing_cost: 0, estimated: 1, paid_out: 0, ...(canViewCost ? { cost: 86420, profit: 34580, loss_orders: 0 } : {}) },
+    byAccount: [{ id: 1, name: "Toko Alfa", orders: 1, revenue: 130000, fee: 6500, shipping: 0, voucher: 0, other: 2500, missing_cost: 0, estimated: 1, paid_out: 0 }],
+    bySku: [canViewCost ? { ...sku, cost: 140000, profit: -19000, margin: -14.6, profit_per_unit: -19000, loss_orders: 1 } : sku],
+    skuCount: 1,
+    lossSkuCount: canViewCost ? 1 : null,
+    laba: null,
+    labaFilters: { rugi: "Rugi", untung: "Untung", tanpa_hpp: "HPP kosong" },
     accounts: [{ id: 1, name: "Toko Alfa" }],
     from: "2026-11-16T00:00:00+07:00",
     to: "2026-12-15T23:59:59+07:00",
@@ -262,7 +268,7 @@ describe("halaman Laba per Pesanan", () => {
       "/admin/channels/profit/11": {
         view: "admin.channels.profit-show",
         flash: [],
-        data: { order: { ...order, items: [] }, row: { ...row, cost: 86420, profit: 34580 }, canViewCost: true, canUpdate: true, sourceLabels: index(true).sourceLabels, manual: { fee: null, shipping: null, other: "2500.00", note: "Bubble wrap" } },
+        data: { order: { ...order, items: [] }, row: { ...row, cost: 86420, profit: 34580 }, canViewCost: true, canUpdate: true, sourceLabels: index(true).sourceLabels, manual: { fee: null, shipping: null, voucher: null, other: "2500.00", note: "Bubble wrap" } },
       },
       "PUT /admin/channels/profit/11": { redirect: "/admin/channels/profit/11", flash: { success: "Biaya pesanan disimpan." } },
     });
@@ -277,7 +283,7 @@ describe("halaman Laba per Pesanan", () => {
     expect(within(dialog).getByDisplayValue("2.500")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: /Simpan/ }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
-    expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ manual_fee_amount: "", manual_shipping_cost: "", manual_other_cost: "2500", manual_note: "Bubble wrap" });
+    expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ manual_fee_amount: "", manual_shipping_cost: "", manual_voucher_amount: "", manual_other_cost: "2500", manual_note: "Bubble wrap" });
   });
 
   it("tanpa izin HPP, laba tidak tampil", async () => {
@@ -286,6 +292,19 @@ describe("halaman Laba per Pesanan", () => {
     await screen.findAllByText("PESANAN-A");
     expect(screen.queryByText("Laba")).not.toBeInTheDocument();
     expect(screen.queryByText("HPP")).not.toBeInTheDocument();
+    expect(screen.queryByRole("radiogroup", { name: "Laba" })).not.toBeInTheDocument();
+  });
+
+  it("tab Per SKU menandai SKU rugi dan saringan Rugi mengubah alamat", async () => {
+    const { calls } = mockApi({ "/admin/channels/profit": { view: "admin.channels.profit", flash: [], data: index(true) } });
+    const user = userEvent.setup();
+    renderPage(<ProfitPage />, { url: "/channels/profit?tab=sku" });
+    const table = (await screen.findAllByText("KAOS-RUGI"))[0].closest("[data-profit-by-sku]") as HTMLElement;
+    expect(table.querySelector(".text-red-600")?.textContent).toContain("19.000");
+    await user.click(screen.getByRole("tab", { name: "Per pesanan" }));
+    await user.click(await screen.findByRole("radio", { name: /Rugi/ }));
+    await waitFor(() => expect(currentLocation()).toContain("laba=rugi"));
+    expect(calls.some((c) => c.search.get("laba") === "rugi")).toBe(true);
   });
 });
 

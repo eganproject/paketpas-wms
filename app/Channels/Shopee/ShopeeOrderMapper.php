@@ -76,15 +76,17 @@ class ShopeeOrderMapper
                 $subtotal += (float) $price * $qty;
             }
 
+            $discounted = is_numeric($original) && is_numeric($price) && (float) $original > (float) $price;
+
             $items[] = new ChannelOrderItemData(
                 quantity: $qty,
                 externalProductId: (string) $line['item_id'],
                 externalVariantId: self::variantId($modelId),
                 externalSku: $sku === '' ? null : mb_substr($sku, 0, 100),
                 name: self::name($line),
-                unitPrice: self::money($price),
-                discountAmount: is_numeric($original) && is_numeric($price) && (float) $original > (float) $price
-                    ? self::money(((float) $original - (float) $price) * $qty) : null,
+                // Harga asli + diskon baris: harga × jumlah − diskon = yang dibayar.
+                unitPrice: self::money($discounted ? $original : $price),
+                discountAmount: $discounted ? self::money(((float) $original - (float) $price) * $qty) : null,
                 externalItemId: isset($line['order_item_id']) ? (string) $line['order_item_id'] : null,
             );
         }

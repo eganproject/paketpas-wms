@@ -81,15 +81,17 @@ class TiktokShopOrderMapper
             $original = $line['original_price'] ?? null;
             $sku = trim((string) ($line['seller_sku'] ?? ''));
 
+            $discounted = is_numeric($original) && is_numeric($price) && (float) $original > (float) $price;
+
             $items[] = new ChannelOrderItemData(
                 quantity: $qty,
                 externalProductId: filled($line['product_id'] ?? null) ? (string) $line['product_id'] : null,
                 externalVariantId: (string) $skuId,
                 externalSku: $sku === '' ? null : mb_substr($sku, 0, 100),
                 name: self::name($line),
-                unitPrice: self::money($price),
-                discountAmount: is_numeric($original) && is_numeric($price) && (float) $original > (float) $price
-                    ? self::money(((float) $original - (float) $price) * $qty) : null,
+                // Harga asli + diskon baris: harga × jumlah − diskon = yang dibayar.
+                unitPrice: self::money($discounted ? $original : $price),
+                discountAmount: $discounted ? self::money(((float) $original - (float) $price) * $qty) : null,
                 externalItemId: filled($line['id'] ?? null) ? (string) $line['id'] : null,
             );
         }

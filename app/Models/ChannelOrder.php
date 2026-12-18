@@ -77,6 +77,7 @@ class ChannelOrder extends Model
             'manual_fee_amount' => 'decimal:2',
             'manual_shipping_cost' => 'decimal:2',
             'manual_other_cost' => 'decimal:2',
+            'manual_voucher_amount' => 'decimal:2',
             'manual_updated_at' => 'datetime',
             'payout_amount' => 'decimal:2',
             'payout_released_at' => 'datetime',
