@@ -1,5 +1,6 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { vi } from "vitest";
 import LocationsPage from "../page";
 import LocationDetailPage from "../detail/page";
 import LocationMovesPage from "../../location-moves/page";
@@ -86,6 +87,22 @@ describe("halaman Lokasi Rak", () => {
     const get = calls.find((c) => c.path === "/admin/locations");
     expect(get?.search.get("warehouse")).toBe("1");
     expect(get?.search.get("fill")).toBe("empty");
+  });
+
+  it("cetak label memilih barcode garis dan ukuran lalu membuka PDF", async () => {
+    mockApi({ "/admin/locations": index });
+    const opened = vi.spyOn(window, "open").mockImplementation(() => null);
+    const user = userEvent.setup();
+    renderPage(<LocationsPage />, { url: "/locations" });
+    await user.click(await screen.findByRole("button", { name: /Cetak Label/ }));
+    await user.click(await screen.findByRole("radio", { name: /Barcode garis/ }));
+    await user.click(screen.getByRole("button", { name: /Buka PDF/ }));
+    const url = String(opened.mock.calls[0][0]);
+    expect(url).toContain("/admin/locations/labels/pdf");
+    expect(url).toContain("code=barcode");
+    expect(new URL(url, "http://x").searchParams.get("layout")).toBe("a4");
+    expect(window.localStorage.getItem("location-label-code")).toBe("barcode");
+    opened.mockRestore();
   });
 
   it("detail lokasi menampilkan isi rak dan riwayat", async () => {

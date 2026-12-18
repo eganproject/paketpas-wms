@@ -164,4 +164,28 @@ class ProductQrLabelTest extends TestCase
         $this->assertSame(1, QrLabelLayout::get('thermal-40x30')['per_page']);
         $this->assertSame('a4-40', QrLabelLayout::get('unknown')['key']);
     }
+
+    public function test_barcode_labels_use_code128_of_the_sku_or_the_factory_barcode(): void
+    {
+        $topi = Product::where('sku', 'TOPI-01')->first();
+        $topi->forceFill(['barcode' => '8991234567890'])->save();
+        $kaos = Product::where('sku', 'KAOS-MRH')->first();
+
+        foreach (['a4-40', 'thermal-50x30', 'thermal-33x15-3'] as $layout) {
+            $response = $this->actingAs($this->admin)->post(route('admin.products.labels.pdf'), [
+                'items' => [['id' => $topi->id, 'copies' => 2], ['id' => $kaos->id, 'copies' => 1]],
+                'layout' => $layout, 'code' => 'barcode', 'content' => 'barcode',
+            ]);
+            $response->assertOk();
+            $this->assertSame('application/pdf', $response->headers->get('content-type'));
+        }
+
+        // Barcode pabrik untuk TOPI, SKU untuk kaos yang tidak punya barcode.
+        $this->assertFileExists(storage_path('app/barcode-cache/'.sha1('8991234567890|4|120').'.png'));
+        $this->assertFileExists(storage_path('app/barcode-cache/'.sha1('KAOS-MRH|4|120').'.png'));
+
+        $this->actingAs($this->admin)->post(route('admin.products.labels.pdf'), [
+            'items' => [['id' => $topi->id, 'copies' => 1]], 'code' => 'garis',
+        ])->assertSessionHasErrors('code');
+    }
 }

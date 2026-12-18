@@ -251,6 +251,20 @@ describe("Cetak label QR", () => {
     expect(screen.getByText(/Maksimal 1\.000 label sekali cetak/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Buat PDF Label/ })).toBeDisabled();
   });
+
+  it("barcode garis dan isi barcode pabrik ikut dikirim dan diingat", async () => {
+    mockApi({ "/admin/products/labels": labels });
+    const user = userEvent.setup();
+    renderPage(<ProductLabelsPage />, { url: "/products/labels" });
+    await screen.findByText("TOPI");
+
+    await user.click(screen.getByRole("radio", { name: /Barcode garis/ }));
+    expect(window.localStorage.getItem("qr-label-code")).toBe("barcode");
+    expect(screen.getByText("Posisi tulisan SKU & nama").closest("fieldset")).toHaveClass("hidden");
+    const form = screen.getByRole("button", { name: /Buat PDF Label/ }).closest("form") as HTMLFormElement;
+    expect(new FormData(form).get("code")).toBe("barcode");
+    expect(new FormData(form).get("content")).toBe("sku");
+  });
 });
 
 describe("Produk bervarian", () => {
