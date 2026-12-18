@@ -28,6 +28,10 @@ diantrekan ulang).
 
 ## Restock otomatis (`App\Automation\RestockPlanner`)
 
+- Bila modul **Prediksi Restock & Stok Mati** (`stock_forecast`) terbuka, barang jadi diambil dari
+  `App\Inventory\Forecast\StockForecaster` (lihat `docs/PREDIKSI-STOK.md`): status Habis/Pesan sekarang,
+  jumlah = saran pesan prediksi (sudah dikurangi PO & produksi terbuka), tanggal tiba PO = hari ini + waktu tunggu.
+  Penjelasan di bawah berlaku bila modul itu tertutup.
 - Barang jadi: barang aktif non-paket yang saldo bebasnya (stok - sudah dijanjikan) ≤ stok minimum.
   Jumlah = saran Laporan Restock (`max(kekurangan minimum, perkiraan penjualan × hari cakupan - saldo bebas)`)
   dikurangi yang masih di PO terbuka (draf/dipesan/sebagian) dan produksi terbuka.
