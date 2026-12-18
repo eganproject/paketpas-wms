@@ -61,6 +61,8 @@ export function ReturnForm({ data }: { data: ReturnFormData }) {
             damaged: i.damaged_quantity,
             missing: Math.max(0, i.quantity - i.good_quantity - i.damaged_quantity),
             note: i.note ?? "",
+            lot_code: i.lot_code ?? "",
+            expiry_date: i.expiry_date ? String(i.expiry_date).slice(0, 10) : "",
           }),
         )
       : [blankRow()],
@@ -251,7 +253,7 @@ export function ReturnForm({ data }: { data: ReturnFormData }) {
         </Card>
       </div>
 
-      <LineEditor mode="return" products={data.products} rows={rows} onChange={setRows} error={form.error} errorKeys={Object.keys(form.errors)} />
+      <LineEditor mode="return" products={data.products} rows={rows} onChange={setRows} error={form.error} errorKeys={Object.keys(form.errors)} withLots={setting("lots.method") !== undefined} />
     </form>
   );
 }

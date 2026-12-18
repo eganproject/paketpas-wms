@@ -58,6 +58,9 @@ export interface InboundItem {
   /** Lokasi rak tujuan (modul Lokasi Rak). */
   location_id?: number | null;
   location?: { id: number; code: string } | null;
+  /** Batch & kedaluwarsa (modul Batch & Kedaluwarsa). */
+  lot_code?: string | null;
+  expiry_date?: string | null;
 }
 
 export interface InboundRow extends ApprovalDocument {

@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Alert, EmptyState } from "@/components/ui/feedback";
-import { Input } from "@/components/ui/input";
+import { DateInput, Input } from "@/components/ui/input";
 import { LocationPicker } from "@/components/locations/location-picker";
 import { formatNumber } from "@/lib/format";
 import type { ValidationErrors } from "@/lib/types";
@@ -44,11 +44,14 @@ export interface LineRow {
   note: string;
   /** Lokasi rak tujuan (modul Lokasi Rak), kosong = antrean putaway. */
   location_id: string;
+  /** Kode batch & tanggal kedaluwarsa (modul Batch & Kedaluwarsa). */
+  lot_code: string;
+  expiry_date: string;
 }
 
 let sequence = 0;
 
-export function lineRow(row: { product_id?: number | string | null; quantity?: number | null; damaged?: number | null; cartons?: number | null; loose?: number | null; note?: string | null; location_id?: number | string | null } = {}): LineRow {
+export function lineRow(row: { product_id?: number | string | null; quantity?: number | null; damaged?: number | null; cartons?: number | null; loose?: number | null; note?: string | null; location_id?: number | string | null; lot_code?: string | null; expiry_date?: string | null } = {}): LineRow {
   sequence += 1;
   return {
     key: `row-${sequence}`,
@@ -59,6 +62,8 @@ export function lineRow(row: { product_id?: number | string | null; quantity?: n
     loose: Number(row.loose ?? 0),
     note: row.note ?? "",
     location_id: row.location_id === null || row.location_id === undefined ? "" : String(row.location_id),
+    lot_code: row.lot_code ?? "",
+    expiry_date: row.expiry_date ? String(row.expiry_date).slice(0, 10) : "",
   };
 }
 
@@ -96,6 +101,8 @@ export function rowsPayload(rows: LineRow[], mode: LineMode, catalog?: CatalogIt
       ...(size ? { carton_quantity: num(row.cartons), loose_quantity: num(row.loose) } : {}),
       note: row.note,
       ...(row.location_id ? { location_id: row.location_id } : {}),
+      ...(row.lot_code ? { lot_code: row.lot_code } : {}),
+      ...(row.expiry_date ? { expiry_date: row.expiry_date } : {}),
     };
   });
 }
@@ -133,6 +140,7 @@ export function LineItems({
   emptyState,
   locations,
   locationRequired = false,
+  lots,
 }: {
   mode: LineMode;
   catalog: CatalogItem[];
@@ -148,12 +156,14 @@ export function LineItems({
   /** Pilihan lokasi rak (modul Lokasi Rak, sudah disaring per gudang). Tanpa ini kolom lokasi tidak tampil. */
   locations?: Array<{ value: string; label: string }>;
   locationRequired?: boolean;
+  /** Kolom batch & kedaluwarsa (modul Batch & Kedaluwarsa). Tanpa ini kolomnya tidak tampil. */
+  lots?: { codeRequired?: boolean; expiryRequired?: boolean; codeHint?: string };
 }) {
   const withDamaged = mode === "inbound";
   const checkStock = mode === "outbound";
   const summary = lineSummary(rows, catalog, mode);
   const product = (row: LineRow) => catalog.find((item) => String(item.id) === row.product_id);
-  const isDuplicate = (row: LineRow) => !!row.product_id && rows.filter((other) => other.product_id === row.product_id && other.location_id === row.location_id).length > 1;
+  const isDuplicate = (row: LineRow) => !!row.product_id && rows.filter((other) => other.product_id === row.product_id && other.location_id === row.location_id && other.lot_code.toUpperCase() === row.lot_code.toUpperCase() && other.expiry_date === row.expiry_date).length > 1;
 
   const update = (index: number, change: Partial<LineRow>) => onChange(rows.map((row, i) => (i === index ? { ...row, ...change } : row)));
   const remove = (index: number) => {
@@ -298,6 +308,46 @@ export function LineItems({
                             {rowError(errors, index, "location_id")}
                           </p>
                         ) : null}
+                      </div>
+                    ) : null}
+                    {lots ? (
+                      <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-2 sm:max-w-md">
+                        <div className="space-y-1">
+                          <label htmlFor={`${base}-lot`} className="flex items-center gap-1 text-[11px] font-medium text-stone-500">
+                            <Icons.tag className="size-3.5" aria-hidden="true" /> Kode batch{lots.codeRequired ? " *" : ""}
+                          </label>
+                          <Input
+                            id={`${base}-lot`}
+                            value={row.lot_code}
+                            maxLength={60}
+                            placeholder={lots.codeRequired ? "Mis. B2401" : lots.codeHint ?? "Kosong = nomor dokumen"}
+                            className="h-9 font-mono uppercase"
+                            aria-invalid={!!rowError(errors, index, "lot_code") || undefined}
+                            onChange={(e) => update(index, { lot_code: e.target.value.toUpperCase() })}
+                          />
+                          {rowError(errors, index, "lot_code") ? (
+                            <p role="alert" className="text-xs font-medium text-red-600">
+                              {rowError(errors, index, "lot_code")}
+                            </p>
+                          ) : null}
+                        </div>
+                        <div className="space-y-1">
+                          <label htmlFor={`${base}-expiry`} className="flex items-center gap-1 text-[11px] font-medium text-stone-500">
+                            <Icons.calendar className="size-3.5" aria-hidden="true" /> Kedaluwarsa{lots.expiryRequired ? " *" : ""}
+                          </label>
+                          <DateInput
+                            id={`${base}-expiry`}
+                            value={row.expiry_date}
+                            placeholder={lots.expiryRequired ? "Pilih tanggal" : "Tidak ada"}
+                            aria-invalid={!!rowError(errors, index, "expiry_date") || undefined}
+                            onChange={(e) => update(index, { expiry_date: e.target.value })}
+                          />
+                          {rowError(errors, index, "expiry_date") ? (
+                            <p role="alert" className="text-xs font-medium text-red-600">
+                              {rowError(errors, index, "expiry_date")}
+                            </p>
+                          ) : null}
+                        </div>
                       </div>
                     ) : null}
                   </div>

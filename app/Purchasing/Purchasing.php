@@ -233,6 +233,10 @@ class Purchasing
                 'carton_quantity' => 0,
                 'units_per_carton' => $item->product->units_per_carton,
                 'loose_quantity' => $quantity,
+                // Harga pokok batch (modul Batch & Kedaluwarsa); kode batch =
+                // nomor penerimaan, kedaluwarsa bisa dilengkapi di menu Batch.
+                'lot_code' => $receipt->code,
+                'unit_cost' => $item->unit_price,
             ]);
             $before[$item->product_id] ??= (int) $item->product->stock;
         }

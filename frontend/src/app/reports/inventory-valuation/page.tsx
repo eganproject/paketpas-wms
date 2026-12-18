@@ -44,6 +44,8 @@ interface Data {
   tab: "goods" | "materials" | "hpp";
   materials_enabled: boolean;
   production_enabled: boolean;
+  /** Metode HPP barang jadi (modul Batch & Kedaluwarsa). */
+  costing_label?: string;
   summary: { goods?: number; materials?: number; wip?: number; total?: number; goods_without_cost: number };
   rows: Paginated<StockRow> | HppRow[];
 }
@@ -132,7 +134,7 @@ export default function InventoryValuationPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Nilai Persediaan & HPP" summary="Nilai stok saat ini memakai HPP rata-rata bergerak." />
+      <PageHeader title="Nilai Persediaan & HPP" summary={`Nilai stok saat ini memakai HPP ${data?.costing_label ?? "rata-rata bergerak"}.`} />
       {error ? <ErrorState error={error} onRetry={() => refetch()} /> : null}
       {data ? (
         <StatGrid>

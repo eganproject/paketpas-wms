@@ -42,6 +42,10 @@ class InventoryValuationController extends Controller implements HasMiddleware
             'tab' => $tab,
             'materials_enabled' => $materialsOn,
             'production_enabled' => $productionOn,
+            // Modul Batch & Kedaluwarsa: HPP bisa mengikuti batch (FIFO/FEFO).
+            'costing_label' => app(\App\Lots\LotLedger::class)->lotCosting()
+                ? 'per batch ('.strtoupper(\App\Lots\LotLedger::method()).'); HPP barang = rata-rata batch yang tersisa'
+                : 'rata-rata bergerak',
             'summary' => [
                 'goods' => $goodsValue,
                 'materials' => $materialsValue,

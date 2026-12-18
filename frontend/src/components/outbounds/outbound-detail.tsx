@@ -182,6 +182,7 @@ export function OutboundDetail({ id, variant = "sheet", onDeleted }: { id: strin
 
   const outbound = data.outbound;
   const picks = (Array.isArray(data.pick_locations) ? {} : (data.pick_locations ?? {})) as Record<string, { label?: string; short?: number }>;
+  const lotPicks = (Array.isArray(data.pick_lots) ? {} : (data.pick_lots ?? {})) as Record<string, { label?: string }>;
   const ready = outbound.is_ready_to_post === true;
   const total = outbound.total_quantity ?? outbound.items.reduce((sum, item) => sum + item.quantity, 0);
   const scanned = outbound.total_scanned ?? outbound.items.reduce((sum, item) => sum + item.scanned_quantity, 0);
@@ -268,6 +269,11 @@ export function OutboundDetail({ id, variant = "sheet", onDeleted }: { id: strin
               {picks[String(item.product_id)]?.label ? (
                 <p className="mt-1 flex items-center gap-1 text-xs text-stone-600">
                   <Icons.mapPin className="size-3.5 shrink-0 text-stone-400" aria-hidden="true" /> Ambil: {picks[String(item.product_id)]?.label}
+                </p>
+              ) : null}
+              {lotPicks[String(item.product_id)]?.label ? (
+                <p className="mt-1 flex items-center gap-1 text-xs text-stone-600">
+                  <Icons.tag className="size-3.5 shrink-0 text-stone-400" aria-hidden="true" /> Batch: <span className="font-mono">{lotPicks[String(item.product_id)]?.label}</span>
                 </p>
               ) : null}
             </div>

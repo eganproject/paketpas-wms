@@ -25,6 +25,8 @@ class ReturnReceiptItem extends Model
         'good_quantity',
         'damaged_quantity',
         'note',
+        'lot_code',
+        'expiry_date',
     ];
 
     protected function casts(): array
@@ -33,6 +35,7 @@ class ReturnReceiptItem extends Model
             'quantity' => 'integer',
             'good_quantity' => 'integer',
             'damaged_quantity' => 'integer',
+            'expiry_date' => 'date:Y-m-d',
         ];
     }
 

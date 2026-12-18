@@ -15,6 +15,7 @@ import { useAdminPage } from "@/hooks/use-admin-page";
 import { formatDate, formatDateTime, formatNumber } from "@/lib/format";
 import { linkHref } from "@/lib/routes";
 import { CartonLabelMenu } from "@/components/cartons/carton-label-menu";
+import { LotBadge } from "@/components/lots/lot-badge";
 import { ApprovalActions, ApprovalStatusBox } from "./approval";
 import { statusTone, type InboundRow, type InboundShow } from "./types";
 
@@ -149,6 +150,7 @@ export function InboundDetail({ id, variant = "sheet", onDeleted }: { id: string
                       <Icons.mapPin className="size-3" aria-hidden="true" /> {item.location.code}
                     </Link>
                   ) : null}
+                  {item.lot_code ? <LotBadge code={item.lot_code} expiry={item.expiry_date} /> : null}
                 </div>
               ) : null}
               <p className="mt-1 text-xs text-stone-500">

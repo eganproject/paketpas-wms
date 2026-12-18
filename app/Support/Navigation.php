@@ -184,6 +184,9 @@ class Navigation
                     ['label' => 'Lokasi Rak', 'icon' => 'map-pin', 'route' => 'admin.locations.index',
                         'match' => 'admin.locations.*', 'can' => 'locations.view',
                         'keywords' => 'lokasi rak bin slot kode lokasi label qr lokasi isi rak'],
+                    ['label' => 'Batch & Kedaluwarsa', 'icon' => 'calendar', 'route' => 'admin.lots.index',
+                        'match' => 'admin.lots.*', 'can' => 'lots.view',
+                        'keywords' => 'batch lot kedaluwarsa expired exp fifo fefo lifo tanggal kadaluarsa'],
                 ],
             ],
             [
