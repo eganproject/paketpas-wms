@@ -101,6 +101,10 @@ class Navigation
                         ['label' => 'Retur dari Toko', 'icon' => 'store', 'route' => 'admin.channels.returns.index',
                             'match' => 'admin.channels.returns.*', 'can' => 'channels.view',
                             'keywords' => 'retur toko shopee tiktok pengembalian refund pengajuan pembeli'],
+                        ['label' => 'Klaim', 'icon' => 'shield', 'route' => 'admin.claims.index',
+                            'match' => 'admin.claims.*', 'can' => 'claims.view',
+                            'search' => 'Klaim Retur & Barang Hilang',
+                            'keywords' => 'klaim retur tidak kembali paket hilang rusak kurir ekspedisi banding ganti rugi kompensasi bukti video'],
                     ]],
                     ['label' => 'Toko Marketplace', 'icon' => 'store', 'tabs' => [
                         ['label' => 'Toko', 'icon' => 'store', 'route' => 'admin.channels.index',

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { MarketplaceMark, rupiah } from "@/components/channels/shared";
 import { Icons } from "@/components/icons";
@@ -63,6 +64,8 @@ interface SettlementsIndex {
   to: string;
   lateDays: number;
   canUpdate: boolean;
+  /** Klaim retur & barang hilang per pesanan (bila modulnya terbuka). */
+  claims?: Record<string, Array<{ id: number; code: string; status: string; status_label: string }>>;
 }
 
 const STATE_TONES: Record<string, BadgeTone> = {
@@ -167,6 +170,11 @@ export default function SettlementsPage() {
         <div className="space-y-1">
           <Badge tone={STATE_TONES[o.recon_state] ?? "neutral"}>{data.stateLabels[o.recon_state] ?? o.recon_state}</Badge>
           {o.recon_note ? <p className="max-w-56 text-xs text-stone-500">{o.recon_note}</p> : null}
+          {(data.claims?.[String(o.id)] ?? []).map((c) => (
+            <Link key={c.id} href={`/claims/detail?id=${c.id}`} className="block text-xs text-brand-700 hover:underline">
+              Klaim {c.code} · {c.status_label}
+            </Link>
+          ))}
         </div>
       ),
     },
@@ -230,6 +238,7 @@ export default function SettlementsPage() {
 
       <Card className="space-y-3 p-3 sm:p-4">
         <FilterBar
+          search="Cari no. pesanan atau resi"
           chips={{ key: "state", label: "Keadaan", all: false, chips: stateChips }}
           filters={[
             { kind: "date", label: "Tanggal pesanan", primary: true },

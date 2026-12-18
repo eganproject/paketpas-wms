@@ -44,6 +44,7 @@ class AccountChart
         'sales_returns' => ['4-1100', 'Retur Penjualan', 'revenue'],
         'other_income' => ['4-9000', 'Pendapatan Lain-lain', 'revenue'],
         'purchase_discount' => ['4-9100', 'Potongan Pembelian', 'revenue'],
+        'claim_income' => ['4-9200', 'Pendapatan Klaim & Ganti Rugi', 'revenue'],
         'cogs' => ['5-1000', 'Harga Pokok Penjualan', 'expense'],
         'inventory_adjustment' => ['5-2000', 'Selisih & Penyesuaian Persediaan', 'expense'],
         'production_loss' => ['5-3000', 'Kerugian Produksi', 'expense'],
