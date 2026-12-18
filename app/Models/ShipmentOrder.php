@@ -119,6 +119,12 @@ class ShipmentOrder extends Model
         return $this->hasMany(ReturnReceipt::class);
     }
 
+    /** Keikutsertaan resi ini di gelombang picking (lihat docs/PICKING-GELOMBANG.md). */
+    public function pickBatchOrders(): HasMany
+    {
+        return $this->hasMany(PickBatchOrder::class);
+    }
+
     public function canceller(): BelongsTo
     {
         return $this->belongsTo(User::class, 'cancelled_by');
