@@ -19,6 +19,7 @@ class DamagedDisposalItem extends Model
         'rejected_quantity',
         'cancelled_quantity',
         'note',
+        'lot_id',
     ];
 
     protected function casts(): array
@@ -51,5 +52,11 @@ class DamagedDisposalItem extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    /** Batch asal yang dikeluarkan (modul Batch & Kedaluwarsa), kosong = menurut metode. */
+    public function lot(): BelongsTo
+    {
+        return $this->belongsTo(StockLot::class, 'lot_id');
     }
 }

@@ -269,6 +269,7 @@ function NextCard({
           <p className="font-mono text-base font-semibold text-ink">{item.sku}</p>
           <p className="truncate text-sm text-stone-600">{item.name}</p>
           {item.barcode ? <p className="font-mono text-[11px] text-stone-400">{item.barcode}</p> : null}
+          {item.lot_label ? <p className="mt-1 text-xs font-medium text-amber-800">Batch: {item.lot_label}</p> : null}
         </div>
         <div className="text-right">
           <p className="text-[11px] uppercase text-stone-400">Ambil</p>

@@ -103,9 +103,15 @@ class StockTransferController extends Controller implements HasMiddleware
 
         $breakdown = WarehouseStock::breakdown($transfer->items->pluck('product_id'));
         $ledger = app(\App\Locations\LocationLedger::class);
+        $lots = app(\App\Lots\LotLedger::class);
 
         return view('admin.transfers.show', [
             'transfer' => $transfer,
+            // Modul Batch & Kedaluwarsa: batch yang ikut pindah selama masih draf.
+            'pick_lots' => $transfer->isDraft() && $lots->enabled()
+                ? collect($lots->suggest((int) $transfer->from_warehouse_id, $transfer->items->groupBy('product_id')->map(fn ($i) => (int) $i->sum('quantity'))->all()))
+                    ->map(fn ($suggestion) => \App\Lots\LotLedger::describe($suggestion))
+                : [],
             // Modul Lokasi Rak: rak ambil di gudang asal selama masih draf.
             'pick_locations' => $transfer->isDraft() && $ledger->enabled()
                 ? collect($ledger->suggest((int) $transfer->from_warehouse_id, $transfer->items->groupBy('product_id')->map(fn ($i) => (int) $i->sum('quantity'))->all()))

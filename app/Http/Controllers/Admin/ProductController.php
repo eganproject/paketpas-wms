@@ -146,6 +146,10 @@ class ProductController extends Controller implements HasMiddleware
                     'stock' => (int) ($this->warehouseBalance($product)[$w->id]['stock'] ?? 0),
                     'damaged_stock' => (int) ($this->warehouseBalance($product)[$w->id]['damaged_stock'] ?? 0),
                 ])->values(),
+            // Saldo per batch, urut menurut metode keluar (modul Batch & Kedaluwarsa).
+            'lot_stocks' => $product->isBundle() || ! app(\App\Lots\LotLedger::class)->enabled()
+                ? []
+                : app(\App\Lots\LotLedger::class)->forProduct($product->id)->values(),
             // Saldo per lokasi rak (hanya bila modul Lokasi Rak aktif).
             'location_stocks' => $product->isBundle() || ! app(\App\Locations\LocationLedger::class)->enabled()
                 ? []

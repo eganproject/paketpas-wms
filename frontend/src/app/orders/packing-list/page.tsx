@@ -12,7 +12,7 @@ import { PillFilter } from "@/components/orders/pill-filter";
 import type { ShipmentOrderRow } from "@/components/orders/types";
 import { useSort } from "@/components/orders/use-sort";
 import { dmyHm, toneOf } from "@/components/orders/utils";
-import { Can } from "@/components/session";
+import { Can, useSession } from "@/components/session";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -112,6 +112,7 @@ function Progress({ row }: { row: PackingRow }) {
 
 export default function PackingListPage() {
   const { query, get, update } = useQueryState();
+  const { setting } = useSession();
   const skuSort = useSort(["", "asc"], ["orders", "ordered", "scanned", "remaining"], "sku");
   const resiSort = useSort(["", "asc"], ["order_date"], "resi");
   const { data, isLoading, isFetching, error, refetch } = useAdminPage<PackingData>("/admin/orders/packing-list", query);
@@ -218,7 +219,7 @@ export default function PackingListPage() {
       cell: (row) => <span className={cn("font-semibold tabular", row.remaining > 0 ? "text-rose-700" : "text-stone-400")}>{formatNumber(row.remaining)}</span>,
     },
     { key: "progress", header: "Progres", sortKey: "progress", width: "10rem", cell: (row) => <Progress row={row} /> },
-    ...(data?.pick_warehouse
+    ...(data?.pick_warehouse && setting("locations.pick_strategy") !== undefined
       ? [
           {
             key: "location",
@@ -227,6 +228,21 @@ export default function PackingListPage() {
             sortKey: "location",
             cell: (row: PackingRow) =>
               row.pick_label ? <span className="font-mono text-xs text-ink">{row.pick_label}</span> : <span className="text-xs text-stone-400">-</span>,
+          } satisfies Column<PackingRow>,
+        ]
+      : []),
+    ...(data?.pick_warehouse && setting("lots.method") !== undefined
+      ? [
+          {
+            key: "lot",
+            header: <span title="Batch yang diambil untuk sisa yang belum dikemas, urut sesuai metode FIFO/FEFO/LIFO di Pengaturan Modul">Batch ambil</span>,
+            mobileLabel: "Batch ambil",
+            cell: (row: PackingRow) =>
+              row.lot_label ? (
+                <span className={cn("font-mono text-xs", row.lot_label.includes("KEDALUWARSA") ? "text-red-700" : "text-ink")}>{row.lot_label}</span>
+              ) : (
+                <span className="text-xs text-stone-400">-</span>
+              ),
           } satisfies Column<PackingRow>,
         ]
       : []),

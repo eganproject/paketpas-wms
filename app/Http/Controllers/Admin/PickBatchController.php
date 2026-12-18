@@ -265,6 +265,28 @@ class PickBatchController extends Controller implements HasMiddleware
      *
      * @return array<string, mixed>
      */
+    /**
+     * Saran batch ambil (modul Batch & Kedaluwarsa) per barang untuk seluruh
+     * kebutuhan gelombang, sama seperti kolom "Batch Ambil" di packing list.
+     *
+     * @return array<int, string>
+     */
+    protected function lotLabels(PickBatch $batch, \Illuminate\Support\Collection $items): array
+    {
+        $lots = app(\App\Lots\LotLedger::class);
+
+        if (! $batch->isActive() || ! $lots->enabled()) {
+            return [];
+        }
+
+        $needs = $items->groupBy('product_id')->map(fn ($rows) => (int) $rows->sum('quantity'))->all();
+
+        return collect($lots->suggest((int) $batch->warehouse_id, $needs))
+            ->map(fn (array $suggestion) => \App\Lots\LotLedger::describe($suggestion))
+            ->filter()
+            ->all();
+    }
+
     protected function payload(PickBatch $batch): array
     {
         $batch->load('warehouse:id,name,code', 'user:id,name', 'picker:id,name', 'sorter:id,name');
@@ -288,6 +310,7 @@ class PickBatchController extends Controller implements HasMiddleware
         $products = Product::query()->whereKey($productIds->all())->get(['id', 'sku', 'name', 'unit'])->keyBy('id');
         $leftovers = $this->picker->leftovers($batch);
         $leftoverProducts = Product::query()->whereKey($leftovers->pluck('product_id')->all())->get(['id', 'sku', 'name', 'unit'])->keyBy('id');
+        $lotLabels = $this->lotLabels($batch, $items);
 
         return [
             'batch' => $batch,
@@ -301,6 +324,7 @@ class PickBatchController extends Controller implements HasMiddleware
                 'image_url' => $item->product?->image_url,
                 'location_id' => $item->location_id,
                 'location_code' => $item->location_code,
+                'lot_label' => $lotLabels[$item->product_id] ?? null,
                 'sequence' => $item->sequence,
                 'quantity' => $item->quantity,
                 'picked_quantity' => $item->picked_quantity,

@@ -43,7 +43,7 @@ class QueryBudgetTest extends TestCase
     public static function pages(): array
     {
         return [
-            'dashboard' => ['admin.dashboard', 24], // +2: retur terlambat (hitungan + batas hari)
+            'dashboard' => ['admin.dashboard', 25], // +2: retur terlambat (hitungan + batas hari), +1: batch kedaluwarsa
             'barang & stok' => ['admin.products.index', 15],
             'mutasi stok' => ['admin.movements.index', 15],
             'pemasok' => ['admin.suppliers.index', 12],

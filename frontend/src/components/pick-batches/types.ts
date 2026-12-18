@@ -77,6 +77,8 @@ export interface PickItem {
   image_url: string | null;
   location_id: number | null;
   location_code: string | null;
+  /** Saran batch ambil (modul Batch & Kedaluwarsa), mis. "B-01 exp 01/02/27 (5)". */
+  lot_label?: string | null;
   sequence: number;
   quantity: number;
   picked_quantity: number;

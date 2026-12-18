@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Can, useSession } from "@/components/session";
 import { Icons } from "@/components/icons";
+import { LotBadge } from "@/components/lots/lot-badge";
 import { Sku } from "@/components/domain/product";
 import { ApprovalActions, ApprovalStatus, Blockers, InfoRow, isoDate, toneFromVariant } from "@/components/adjustments/shared";
 import { Badge } from "@/components/ui/badge";
@@ -270,6 +271,7 @@ function SupplierReturn({ doc, overdue }: { doc: Disposal; overdue: boolean }) {
               {item.product ? (
                 <div className="mt-1">
                   <Sku value={item.product.sku} />
+                  {item.lot ? <LotBadge code={item.lot.lot_code} expiry={item.lot.expiry_date} className="ml-1.5" /> : null}
                 </div>
               ) : null}
               <dl className="mt-2 grid grid-cols-4 gap-2 text-center text-xs">
@@ -314,6 +316,7 @@ function SupplierReturn({ doc, overdue }: { doc: Disposal; overdue: boolean }) {
                     {item.product ? (
                       <div className="mt-1">
                         <Sku value={item.product.sku} />
+                        {item.lot ? <LotBadge code={item.lot.lot_code} expiry={item.lot.expiry_date} className="ml-1.5" /> : null}
                       </div>
                     ) : null}
                   </td>
@@ -426,6 +429,7 @@ export function DisposalBody({ data, compact = false }: { data: DisposalShow; co
                   {item.product ? (
                     <div className="mt-1">
                       <Sku value={item.product.sku} />
+                      {item.lot ? <LotBadge code={item.lot.lot_code} expiry={item.lot.expiry_date} className="ml-1.5" /> : null}
                     </div>
                   ) : null}
                 </div>

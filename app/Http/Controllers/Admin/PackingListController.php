@@ -136,7 +136,8 @@ class PackingListController extends Controller implements HasMiddleware
             ['Sisa', 'sum'],
             ['Resi Belum Tuntas', 'number'],
             // Modul Lokasi Rak: kolom terakhir supaya susunan kolom lama tetap.
-            ...($data['pick_warehouse'] ? [['Lokasi Ambil', 'text']] : []),
+            ...($data['pick_warehouse'] && app(\App\Locations\LocationLedger::class)->enabled() ? [['Lokasi Ambil', 'text']] : []),
+            ...($data['pick_warehouse'] && app(\App\Lots\LotLedger::class)->enabled() ? [['Batch Ambil', 'text']] : []),
         ], $rows->values()->map(fn (array $row, int $index) => [
             $index + 1,
             $row['sku'],
@@ -147,7 +148,8 @@ class PackingListController extends Controller implements HasMiddleware
             $row['scanned'],
             $row['remaining'],
             $row['open_orders'],
-            ...($data['pick_warehouse'] ? [$row['pick_label'] ?? ''] : []),
+            ...($data['pick_warehouse'] && app(\App\Locations\LocationLedger::class)->enabled() ? [$row['pick_label'] ?? ''] : []),
+            ...($data['pick_warehouse'] && app(\App\Lots\LotLedger::class)->enabled() ? [$row['lot_label'] ?? ''] : []),
         ]));
 
         if ($data['type'] !== self::BY_UPLOAD) {
@@ -258,15 +260,18 @@ class PackingListController extends Controller implements HasMiddleware
     protected function withPickLocations(Request $request, $rows): array
     {
         $ledger = app(\App\Locations\LocationLedger::class);
+        $lots = app(\App\Lots\LotLedger::class);
+        $locationsOn = $ledger->enabled();
+        $lotsOn = $lots->enabled();
 
-        if (! $ledger->enabled()) {
+        if (! $locationsOn && ! $lotsOn) {
             return [$rows, null];
         }
 
         $warehouseId = $request->integer('warehouse') ?: (\App\Models\Warehouse::isMulti() ? null : \App\Models\Warehouse::defaultId());
 
         if (! $warehouseId) {
-            return [$rows->map(fn (array $row) => $row + ['pick' => null, 'pick_label' => null, 'pick_first' => null]), null];
+            return [$rows->map(fn (array $row) => $row + ['pick' => null, 'pick_label' => null, 'pick_first' => null, 'lot_pick' => null, 'lot_label' => null]), null];
         }
 
         $singles = Product::query()->singles()->whereKey($rows->pluck('product_id')->filter()->unique()->all())->pluck('id')->flip();
@@ -274,15 +279,20 @@ class PackingListController extends Controller implements HasMiddleware
             ->groupBy('product_id')
             ->map(fn ($group) => (int) $group->sum('remaining'))
             ->all();
-        $suggestions = $ledger->suggest($warehouseId, $needs);
+        $suggestions = $locationsOn ? $ledger->suggest($warehouseId, $needs) : [];
+        // Modul Batch & Kedaluwarsa: batch yang diambil menurut FIFO/FEFO/LIFO.
+        $lotSuggestions = $lotsOn ? $lots->suggest($warehouseId, $needs) : [];
 
-        return [$rows->map(function (array $row) use ($suggestions) {
+        return [$rows->map(function (array $row) use ($suggestions, $lotSuggestions) {
             $pick = $row['product_id'] ? ($suggestions[$row['product_id']] ?? null) : null;
+            $lot = $row['product_id'] ? ($lotSuggestions[$row['product_id']] ?? null) : null;
 
             return $row + [
                 'pick' => $pick,
                 'pick_label' => \App\Locations\LocationLedger::describe($pick) ?: null,
                 'pick_first' => $pick['locations'][0]['code'] ?? null,
+                'lot_pick' => $lot,
+                'lot_label' => \App\Lots\LotLedger::describe($lot) ?: null,
             ];
         }), $warehouseId];
     }

@@ -176,7 +176,15 @@ function SettingInput({
   return (
     <Field label={setting.suffix && !money ? `${setting.label} (${setting.suffix})` : setting.label} hint={hint || undefined} error={error ?? undefined} id={id}>
       {setting.type === "select" ? (
-        <Select value={String(value)} disabled={disabled} options={setting.options} onChange={(e) => onChange(e.target.value)} />
+        <>
+          <Select value={String(value)} disabled={disabled} options={setting.options} onChange={(e) => onChange(e.target.value)} />
+          {OPTION_WARNINGS[setting.key]?.[String(value)] ? (
+            <p role="note" className="mt-2 flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-900 ring-1 ring-inset ring-amber-200">
+              <Icons.warning className="mt-px size-3.5 shrink-0" aria-hidden="true" />
+              {OPTION_WARNINGS[setting.key][String(value)]}
+            </p>
+          ) : null}
+        </>
       ) : money ? (
         <MoneyInput value={String(value)} disabled={disabled} className="max-w-48" onValueChange={onChange} />
       ) : (
@@ -191,6 +199,13 @@ function SettingInput({
     </Field>
   );
 }
+
+/** Peringatan yang muncul saat pilihan tertentu dipilih. */
+const OPTION_WARNINGS: Record<string, Record<string, string>> = {
+  "lots.method": {
+    lifo: "LIFO tidak diakui PSAK 14 maupun aturan pajak Indonesia untuk menilai persediaan. Paketpas hanya memakai LIFO untuk urutan ambil barang; HPP dan laporan keuangan tetap rata-rata bergerak.",
+  },
+};
 
 function display(change: SettingChange, value: string | null): string {
   if (value === null) return "—";

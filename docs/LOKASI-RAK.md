@@ -61,3 +61,9 @@ Kolom teks `products.location` (Lokasi Rak di master barang) dibaca sekali oleh
 migrasi: tiap teks menjadi lokasi di gudang utama dan stok gudang utama barang itu
 ditempatkan di sana (riwayat: "Saldo awal dari Lokasi Rak di master barang").
 Kolomnya tetap ada untuk keterangan.
+
+## Batch & kedaluwarsa
+
+Saldo per batch (FIFO/FEFO/LIFO) adalah buku bantu terpisah, lihat
+[BATCH-KEDALUWARSA.md](BATCH-KEDALUWARSA.md). Packing list menampilkan Lokasi ambil
+dan Batch ambil berdampingan.

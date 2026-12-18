@@ -21,6 +21,9 @@ class InboundItem extends Model
         'damaged_quantity',
         'note',
         'location_id',
+        'lot_code',
+        'expiry_date',
+        'unit_cost',
     ];
 
     protected function casts(): array
@@ -31,6 +34,8 @@ class InboundItem extends Model
             'units_per_carton' => 'integer',
             'loose_quantity' => 'integer',
             'damaged_quantity' => 'integer',
+            'expiry_date' => 'date:Y-m-d',
+            'unit_cost' => 'float',
         ];
     }
 

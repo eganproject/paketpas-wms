@@ -47,6 +47,7 @@ class ModuleAccess
 
     public const SETTLEMENTS = 'settlement_recon';
 
+    public const LOTS = 'lot_tracking';
     public const CLAIMS = 'marketplace_claims';
 
     public const STOCK_FORECAST = 'stock_forecast';
@@ -94,6 +95,11 @@ class ModuleAccess
             'label' => 'Picking Gelombang',
             'description' => 'Pesanan dikelompokkan jadi satu gelombang: barang diambil sekali jalan per SKU dan rak (rute urut lokasi), scan verifikasi di HP supaya tidak salah ambil, lalu disortir ke slot per pesanan sebelum QC Kemas.',
             'abilities' => ['pick-batches.'],
+        ],
+        self::LOTS => [
+            'label' => 'Batch & Kedaluwarsa',
+            'description' => 'Kode batch/lot dan tanggal kedaluwarsa per barang per gudang, metode keluar FIFO/FEFO/LIFO, saran batch ambil di packing list, peringatan mendekati kedaluwarsa, dan HPP per batch (FIFO/FEFO).',
+            'abilities' => ['lots.'],
         ],
         self::MATERIALS => [
             'label' => 'Bahan Baku',

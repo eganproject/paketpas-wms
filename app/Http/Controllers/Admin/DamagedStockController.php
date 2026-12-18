@@ -544,7 +544,22 @@ class DamagedStockController extends Controller implements HasMiddleware
                 ? Product::singles()->where('is_active', true)->orderBy('name')->get(['id', 'sku', 'name', 'unit', 'barcode', 'stock', 'damaged_stock'])
                 : collect(),
             'canProcess' => $request->user()->can('disposals.approve'),
+            // Dibuka dari menu Batch & Kedaluwarsa ("Keluarkan batch ini"):
+            // unitnya dikeluarkan dari batch itu, bukan menurut metode FIFO.
+            'preselected_lot' => $this->lotFor($request->integer('lot'), $bucket),
         ]);
+    }
+
+    /** Batch yang dipilih dari menu Batch & Kedaluwarsa, bila modulnya aktif dan batchnya berisi. */
+    protected function lotFor(int $lotId, string $bucket): ?\App\Models\StockLot
+    {
+        if (! $lotId || ! app(\App\Lots\LotLedger::class)->enabled()) {
+            return null;
+        }
+
+        $lot = \App\Models\StockLot::query()->with('warehouse:id,name')->find($lotId);
+
+        return $lot && $lot->{\App\Lots\LotLedger::column($bucket)} > 0 ? $lot : null;
     }
 
     public function store(Request $request): RedirectResponse
@@ -572,6 +587,8 @@ class DamagedStockController extends Controller implements HasMiddleware
             'outputs.*' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             // Penyetuju bisa menyimpan dan langsung memproses dalam satu klik.
             'process' => ['nullable', 'boolean'],
+            // Modul Batch & Kedaluwarsa: batch asal barangnya.
+            'lot_id' => ['nullable', 'integer'],
         ], [
             'supplier_id.required' => 'Pilih pemasok tujuan untuk barang yang dikembalikan.',
             'outputs.required' => 'Isi barang hasil rakit ulang.',
@@ -630,7 +647,23 @@ class DamagedStockController extends Controller implements HasMiddleware
             }
         }
 
-        $disposal = DB::transaction(function () use ($data, $lines, $outputs, $bucket, $warehouseId) {
+        $lot = $this->lotFor((int) ($data['lot_id'] ?? 0), $bucket);
+
+        if ($lot) {
+            $units = (int) ($lines[$lot->product_id] ?? 0);
+
+            if ((int) $lot->warehouse_id !== $warehouseId || $units === 0) {
+                throw ValidationException::withMessages(['quantities' => "Batch {$lot->lot_code} tidak ada di gudang atau barang yang dipilih."]);
+            }
+
+            if ($units > $lot->{\App\Lots\LotLedger::column($bucket)}) {
+                throw ValidationException::withMessages([
+                    'quantities' => "Jumlah melebihi isi batch {$lot->lot_code} ({$lot->{\App\Lots\LotLedger::column($bucket)}}).",
+                ]);
+            }
+        }
+
+        $disposal = DB::transaction(function () use ($data, $lines, $outputs, $bucket, $warehouseId, $lot) {
             $disposal = DamagedDisposal::create([
                 'code' => DamagedDisposal::nextCode(),
                 'warehouse_id' => $warehouseId,
@@ -647,6 +680,7 @@ class DamagedStockController extends Controller implements HasMiddleware
                 $lines->map(fn ($quantity, $productId) => [
                     'product_id' => (int) $productId,
                     'quantity' => (int) $quantity,
+                    'lot_id' => $lot && (int) $lot->product_id === (int) $productId ? $lot->id : null,
                 ])->values()->all(),
             );
 
@@ -702,7 +736,7 @@ class DamagedStockController extends Controller implements HasMiddleware
 
     public function show(DamagedDisposal $disposal): View
     {
-        $disposal->load('items.product', 'outputs.product', 'user', 'supplier', 'closer', 'replacements.items.product', 'replacements.user');
+        $disposal->load('items.product', 'items.lot:id,lot_code,expiry_date', 'outputs.product', 'user', 'supplier', 'closer', 'replacements.items.product', 'replacements.user');
 
         // Tampilan Next.js membaca status persetujuan dan tanda terlambat
         // dari JSON.

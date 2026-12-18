@@ -91,6 +91,8 @@ export interface OutboundShow {
   outbound: OutboundRow & { items: OutboundItem[]; bundles: OutboundBundleRow[] };
   /** Modul Lokasi Rak: product_id → saran rak ambil (selama belum diproses). */
   pick_locations?: Record<string, { label?: string; short?: number }> | unknown[];
+  /** Modul Batch & Kedaluwarsa: batch yang akan terpotong saat dikirim. */
+  pick_lots?: Record<string, { label?: string }> | unknown[];
 }
 
 /** Produk di katalog form barang keluar (withBundleAvailability + bundleComponents). */

@@ -87,6 +87,7 @@ class DashboardController extends Controller implements HasMiddleware
             'movements' => StockMovement::with('product')->latest('id')->take(8)->get(),
             'couriers' => $this->ordersPerCourier($range),
             'sla' => $this->shipSla($request),
+            'expiry' => $this->expiry($request),
             'pendingOutbounds' => Outbound::with('items')
                 ->where('status', Outbound::STATUS_DRAFT)
                 ->notCancelled()
@@ -94,6 +95,46 @@ class DashboardController extends Controller implements HasMiddleware
                 ->take(5)
                 ->get(),
         ]);
+    }
+
+    /**
+     * Modul Batch & Kedaluwarsa: batch berisi stok layak jual yang sudah atau
+     * segera kedaluwarsa. Null bila modulnya mati atau pengguna tak berizin.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function expiry(Request $request): ?array
+    {
+        if (! app(\App\Lots\LotLedger::class)->enabled() || ! $request->user()->can('lots.view')) {
+            return null;
+        }
+
+        $days = \App\Lots\LotLedger::nearExpiryDays();
+        $today = now()->toDateString();
+        $query = fn () => \App\Models\StockLot::query()->where('stock', '>', 0)->expiringWithin($days);
+        // Satu kueri untuk kedua hitungan; daftar hanya dibaca bila ada isinya.
+        $counts = $query()->toBase()
+            ->selectRaw('SUM(CASE WHEN expiry_date <= ? THEN 1 ELSE 0 END) as expired, COUNT(*) as total', [$today])
+            ->first();
+        $expired = (int) ($counts->expired ?? 0);
+        $total = (int) ($counts->total ?? 0);
+
+        return [
+            'days' => $days,
+            'expired' => $expired,
+            'near' => $total - $expired,
+            'lots' => $total === 0 ? [] : $query()->with('product:id,sku,name,unit', 'warehouse:id,name')
+                ->orderBy('expiry_date')->limit(6)->get()
+                ->map(fn (\App\Models\StockLot $lot) => [
+                    'id' => $lot->id,
+                    'lot_code' => $lot->lot_code,
+                    'expiry_date' => $lot->expiry_date?->toDateString(),
+                    'days_to_expiry' => $lot->daysToExpiry(),
+                    'stock' => $lot->stock,
+                    'product' => $lot->product?->only(['id', 'sku', 'name', 'unit']),
+                    'warehouse' => \App\Models\Warehouse::isMulti() ? $lot->warehouse?->name : null,
+                ]),
+        ];
     }
 
     /**

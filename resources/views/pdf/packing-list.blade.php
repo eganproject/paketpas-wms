@@ -115,6 +115,9 @@
                         @if (! empty($row['pick_label']))
                             <br><span class="small"><b>Ambil:</b> {{ $row['pick_label'] }}</span>
                         @endif
+                        @if (! empty($row['lot_label']))
+                            <br><span class="small"><b>Batch:</b> {{ $row['lot_label'] }}</span>
+                        @endif
                     </td>
                     <td class="right">{{ $num($row['orders']) }}</td>
                     <td class="right qty">{{ $num($row['ordered']) }}</td>

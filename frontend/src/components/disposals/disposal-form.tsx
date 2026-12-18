@@ -19,7 +19,7 @@ import { Field } from "@/components/ui/field";
 import { Select, Textarea, DateInput } from "@/components/ui/input";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { useForm } from "@/hooks/use-form";
-import { formatNumber, todayIso } from "@/lib/format";
+import { formatDate, formatNumber, todayIso } from "@/lib/format";
 import { cn, matchesWords } from "@/lib/utils";
 import { actionDescription, actionsFor, type DisposalProduct } from "./types";
 
@@ -37,6 +37,8 @@ export interface DisposalFormData {
   /** Barang yang boleh menjadi hasil rakit ulang (semua barang satuan aktif). */
   outputProducts?: DisposalProduct[];
   canProcess?: boolean;
+  /** Dibuka dari menu Batch & Kedaluwarsa: unit dikeluarkan dari batch ini. */
+  preselected_lot?: { id: number; product_id: number; warehouse_id: number; lot_code: string; expiry_date: string | null; stock: number; damaged_stock: number; warehouse?: { name: string } | null } | null;
 }
 
 interface Row {
@@ -204,7 +206,8 @@ export function DisposalForm({ data }: { data: DisposalFormData }) {
   const listId = useId();
   const fromGood = data.bucket === "good";
   const balanceLabel = fromGood ? "layak jual" : "karantina";
-  const [warehouseId, setWarehouseId] = useState(() => defaultWarehouseId(data.warehouses));
+  const lot = data.preselected_lot ?? null;
+  const [warehouseId, setWarehouseId] = useState(() => (lot ? String(lot.warehouse_id) : defaultWarehouseId(data.warehouses)));
   const balances = hasManyWarehouses(data.warehouses) && data.warehouse_stocks && !Array.isArray(data.warehouse_stocks) ? data.warehouse_stocks : null;
   // Saldo yang bisa dikeluarkan: saldo gudang terpilih bila ada beberapa gudang.
   const available = (p: DisposalProduct | undefined) => {
@@ -222,7 +225,9 @@ export function DisposalForm({ data }: { data: DisposalFormData }) {
   const [outputs, setOutputs] = useState<Row[]>(() => (initialAction === "dirakit_ulang" && data.preselected ? [{ id: data.preselected.id, quantity: 1 }] : []));
   const rework = form.values.action === "dirakit_ulang";
   const processAllowed = can("disposals.post");
-  const [rows, setRows] = useState<Row[]>(() => (data.preselected ? [{ id: data.preselected.id, quantity: available(data.preselected) }] : []));
+  const [rows, setRows] = useState<Row[]>(() =>
+    data.preselected ? [{ id: data.preselected.id, quantity: lot && lot.product_id === data.preselected.id ? (fromGood ? lot.stock : lot.damaged_stock) : available(data.preselected) }] : [],
+  );
   const [term, setTerm] = useState("");
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(0);
@@ -327,6 +332,7 @@ export function DisposalForm({ data }: { data: DisposalFormData }) {
         supplier_id: v.action === "dikembalikan" ? v.supplier_id || null : null,
         note: v.note || null,
         quantities: Object.fromEntries(rows.map((r) => [r.id, r.quantity === "" ? null : r.quantity])),
+        ...(lot && rows.some((r) => r.id === lot.product_id) ? { lot_id: lot.id } : {}),
         ...(v.action === "dirakit_ulang" ? { outputs: Object.fromEntries(outputs.map((r) => [r.id, r.quantity === "" ? null : r.quantity])) } : {}),
         process,
       },
@@ -342,6 +348,16 @@ export function DisposalForm({ data }: { data: DisposalFormData }) {
         save(processAllowed);
       }}
     >
+      {lot ? (
+        <p className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-900 ring-1 ring-inset ring-amber-200">
+          <Icons.tag className="mt-px size-3.5 shrink-0" aria-hidden="true" />
+          <span>
+            Unit dikeluarkan dari batch <b className="font-mono">{lot.lot_code}</b>
+            {lot.expiry_date ? ` (kedaluwarsa ${formatDate(lot.expiry_date)})` : ""}
+            {lot.warehouse ? ` di ${lot.warehouse.name}` : ""}, bukan menurut urutan FIFO/FEFO.
+          </span>
+        </p>
+      ) : null}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <div className="min-w-0 space-y-2 lg:col-span-2">
           <Card>

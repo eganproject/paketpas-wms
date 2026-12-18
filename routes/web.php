@@ -73,6 +73,7 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\WarehouseController;
 use App\Http\Controllers\Admin\LocationController;
 use App\Http\Controllers\Admin\LocationMoveController;
+use App\Http\Controllers\Admin\LotController;
 use App\Http\Controllers\Admin\WorkShiftController;
 use App\Http\Controllers\AppDownloadPageController;
 use App\Http\Controllers\Attendance\IclockController;
@@ -283,6 +284,12 @@ Route::middleware('auth')
             Route::post('pick-batches/{pickBatch}/sort/scan', [PickBatchController::class, 'scanSort'])->whereNumber('pickBatch')->name('pick-batches.sort.scan');
             Route::post('pick-batches/{pickBatch}/finish', [PickBatchController::class, 'finish'])->whereNumber('pickBatch')->name('pick-batches.finish');
             Route::post('pick-batches/{pickBatch}/cancel', [PickBatchController::class, 'cancel'])->whereNumber('pickBatch')->name('pick-batches.cancel');
+        });
+
+        // Batch & kedaluwarsa (modul berbayar). Lihat docs/BATCH-KEDALUWARSA.md.
+        Route::middleware('module:lot_tracking')->group(function () {
+            Route::get('lots/export', [LotController::class, 'export'])->name('lots.export');
+            Route::resource('lots', LotController::class)->only(['index', 'show', 'update']);
         });
 
         // Persetujuan dokumen
