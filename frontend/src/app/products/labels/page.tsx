@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ErrorState, PageSkeleton } from "@/components/ui/feedback";
 import { Checkbox, Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { PageHeader } from "@/components/ui/page-header";
 import { useAdminPage } from "@/hooks/use-admin-page";
 import { useQueryState } from "@/hooks/use-query-state";
@@ -50,6 +51,18 @@ type Row = LabelItem & { copies: number | "" };
 const PDF_URL = "/admin/products/labels/pdf";
 const LAYOUT_KEY = "qr-label-layout";
 const GAP_KEY = "qr-label-gap";
+
+const CODE_KEY = "qr-label-code";
+
+const CODES = [
+  { value: "qr", title: "QR code", hint: "Kecil dan tahan kusut. Untuk kamera HP & scanner 2D." },
+  { value: "barcode", title: "Barcode garis", hint: "Code 128. Untuk scanner laser/CCD yang tidak bisa membaca QR." },
+] as const;
+
+const CONTENTS = [
+  { value: "sku", title: "SKU" },
+  { value: "barcode", title: "Barcode pabrik", hint: "EAN/UPC dari data barang; barang tanpa barcode tetap memakai SKU." },
+] as const;
 
 const POSITIONS = [
   { value: "below", title: "Di bawah QR", hint: "QR di atas, tulisan rata tengah" },
@@ -100,8 +113,8 @@ export default function ProductLabelsPage() {
     <div className="space-y-5">
       <PageHeader
         back={<BackLink href="/products">Barang</BackLink>}
-        title="Cetak Label QR"
-        summary="Label berisi QR code SKU barang dan tiap variannya. Bisa langsung discan di semua layar scan aplikasi."
+        title="Cetak Label QR & Barcode"
+        summary="Label berisi QR code atau barcode garis (Code 128) dari SKU barang dan tiap variannya. Bisa langsung discan di semua layar scan aplikasi."
       />
       {error ? <ErrorState error={error} onRetry={() => refetch()} /> : !data ? <PageSkeleton /> : <LabelsForm key={JSON.stringify(query)} data={data} />}
     </div>
@@ -126,6 +139,8 @@ function LabelsForm({ data }: { data: LabelsData }) {
   const [position, setPosition] = useState<"below" | "right">(current?.stacked ? "below" : "right");
   const [positionTouched, setPositionTouched] = useState(false);
   const [showName, setShowName] = useState(true);
+  const [code, setCode] = useState<"qr" | "barcode">(() => (readStorage(CODE_KEY) === "barcode" ? "barcode" : "qr"));
+  const [content, setContent] = useState<"sku" | "barcode">("sku");
   const [skip, setSkip] = useState<number | "">(0);
   const [itemsError, setItemsError] = useState<string | null>(null);
 
@@ -301,8 +316,52 @@ function LabelsForm({ data }: { data: LabelsData }) {
 
       <div className="space-y-5">
         <Card>
-          <CardHeader title="Ukuran label" />
+          <CardHeader title="Jenis & ukuran label" />
           <CardBody>
+            <fieldset className="mb-4 border-b border-line pb-4">
+              <legend className="text-sm text-ink">Jenis kode</legend>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                {CODES.map((option) => (
+                  <label
+                    key={option.value}
+                    className={cn(
+                      "flex cursor-pointer flex-col gap-1 rounded-lg border p-3 transition focus-within:ring-2 focus-within:ring-brand-500",
+                      code === option.value ? "border-ink bg-stone-50/60" : "border-line hover:border-stone-300",
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="code"
+                      value={option.value}
+                      checked={code === option.value}
+                      onChange={() => {
+                        setCode(option.value);
+                        writeStorage(CODE_KEY, option.value);
+                      }}
+                      className="sr-only"
+                    />
+                    <span className="flex items-center gap-1.5 text-sm font-medium text-ink">
+                      {option.value === "qr" ? <Icons.qr /> : <Icons.barcode />} {option.title}
+                    </span>
+                    <span className="text-[11px] leading-tight text-stone-500">{option.hint}</span>
+                  </label>
+                ))}
+              </div>
+              <label className="mt-3 block">
+                <span className="text-sm text-ink">Isi kode</span>
+                <input type="hidden" name="content" value={content} />
+                <Select
+                  className="mt-1.5"
+                  value={content}
+                  onChange={(e) => setContent(e.target.value === "barcode" ? "barcode" : "sku")}
+                  options={CONTENTS.map((option) => ({ value: option.value, label: option.title }))}
+                />
+                {content === "barcode" ? <span className="mt-1 block text-xs text-stone-500">{CONTENTS[1].hint}</span> : null}
+              </label>
+              {code === "barcode" && perPage > 1 && !sheet ? (
+                <p className="mt-2 text-xs text-amber-700">Label 33 × 15 mm sempit untuk barcode garis. SKU lebih dari ±10 karakter lebih aman dicetak sebagai QR.</p>
+              ) : null}
+            </fieldset>
             <fieldset className="space-y-2">
               <legend className="sr-only">Ukuran label</legend>
               {Object.entries(layouts).map(([key, item]) => (
@@ -322,7 +381,7 @@ function LabelsForm({ data }: { data: LabelsData }) {
               ))}
             </fieldset>
 
-            <fieldset className="mt-4 border-t border-line pt-4">
+            <fieldset className={cn("mt-4 border-t border-line pt-4", code === "barcode" && "hidden")}>
               <legend className="text-sm text-ink">Posisi tulisan SKU &amp; nama</legend>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 {POSITIONS.map((option) => (
@@ -371,7 +430,7 @@ function LabelsForm({ data }: { data: LabelsData }) {
                 checked={showName}
                 onChange={(e) => setShowName(e.target.checked)}
                 label="Tampilkan nama barang & varian"
-                description="Matikan untuk label kecil yang hanya berisi QR dan SKU."
+                description="Matikan untuk label kecil yang hanya berisi kode dan SKU."
               />
               {gapDefault !== null ? (
                 <label className="block">

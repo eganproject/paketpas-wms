@@ -1,5 +1,5 @@
 {{--
-    Label QR SKU untuk dicetak. Dirender dompdf.
+    Label QR atau barcode garis (Code 128) SKU untuk dicetak. Dirender dompdf.
 
     Setiap label diletakkan dengan posisi absolut dalam milimeter, bukan
     lewat tabel: posisinya jadi pasti sama dengan lembar stiker, teks panjang
@@ -36,6 +36,12 @@
         $textLeft = $pad;
         $textWidth = $w - 2 * $pad;
     }
+
+    // Barcode garis: selebar label di atas, lalu SKU (dan isi barcode bila
+    // berbeda), lalu nama, semua rata tengah.
+    $bSku = $layout['sku_font'] * 1.35 * $pt;
+    $bName = $layout['font'] * 1.45 * $pt;
+    $bWidth = $w - 2 * $pad;
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -65,6 +71,12 @@
             .sku { line-height: 1.35; }
             .name, .variant { line-height: 1.45; }
         @endif
+        .bars { position: absolute; left: {{ $pad }}mm; top: {{ $pad + 0.3 }}mm; width: {{ $bWidth }}mm; }
+        .btext { position: absolute; left: {{ $pad }}mm; width: {{ $bWidth }}mm; text-align: center; }
+        .btext .sku, .btext .name, .btext .value { white-space: nowrap; overflow: hidden; margin-top: 0; word-wrap: normal; }
+        .btext .sku { line-height: 1.35; }
+        .btext .name { line-height: 1.45; }
+        .value { font-family: "DejaVu Sans Mono", monospace; font-size: {{ $layout['font'] }}pt; line-height: 1.45; }
     </style>
 </head>
 <body>
@@ -77,6 +89,23 @@
             @endphp
             @if ($label)
                 <div class="cell" style="left: {{ $left }}mm; top: {{ $top }}mm;">
+                @if (! empty($label['barcode']))
+                    @php
+                        $extra = $label['value'] !== $label['sku'];
+                        $named = $label['name'] !== '';
+                        $textHeight = $bSku + ($extra ? $bName : 0) + ($named ? $bName : 0);
+                        $barHeight = max(round($h - 2 * $pad - $textHeight - 1.6, 2), 3);
+                        $skuFont = min($layout['sku_font'], round($bWidth / max(mb_strlen($label['sku']), 1) / 0.6 / $pt, 1));
+                    @endphp
+                    <img class="bars" src="{{ $label['barcode'] }}" style="height: {{ $barHeight }}mm;" alt="">
+                    <div class="btext" style="top: {{ $pad + 0.3 + $barHeight + 0.5 }}mm;">
+                        @if ($extra)<div class="value">{{ $label['value'] }}</div>@endif
+                        <div class="sku" style="font-size: {{ $skuFont }}pt;">{{ $label['sku'] }}</div>
+                        @if ($named)
+                            <div class="name">{{ $label['name'] }}@if ($label['variant'] !== '') · <b>{{ $label['variant'] }}</b>@endif</div>
+                        @endif
+                    </div>
+                @else
                     <img class="qr" src="{{ $label['qr'] }}" alt="">
                     <div class="text">
                         @php
@@ -102,6 +131,7 @@
                             @endif
                         @endif
                     </div>
+                @endif
                 </div>
             @endif
         @endforeach

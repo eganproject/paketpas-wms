@@ -199,6 +199,14 @@ class WarehouseLocationTest extends TestCase
         $this->get(route('admin.locations.labels', ['ids' => [$this->a1->id], 'layout' => 'a4-8']))
             ->assertOk()
             ->assertHeader('content-type', 'application/pdf');
+
+        // Ukuran khusus rak dan barcode garis untuk scanner laser.
+        foreach (['thermal-50x30', 'thermal-75x50', 'a4-14', 'a4-21'] as $layout) {
+            $this->get(route('admin.locations.labels', ['scope' => 'filtered', 'layout' => $layout, 'code' => 'barcode']))
+                ->assertOk()
+                ->assertHeader('content-type', 'application/pdf');
+        }
+        $this->assertFileExists(storage_path('app/barcode-cache/'.sha1('A-01-02|4|120').'.png'));
     }
 
     public function test_a_used_location_is_deactivated_instead_of_deleted(): void

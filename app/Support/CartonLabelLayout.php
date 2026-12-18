@@ -36,10 +36,52 @@ class CartonLabelLayout
         ];
     }
 
-    /** @return array<string, mixed> */
-    public static function get(?string $key): array
+    /**
+     * Ukuran tambahan khusus label lokasi rak: label kecil untuk ditempel di
+     * tepi rak/bin, di rol thermal umum atau lembar stiker A4.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public static function rackOnly(): array
     {
-        $all = self::all();
+        return [
+            'thermal-50x30' => [
+                'label' => 'Thermal 50 × 30 mm',
+                'hint' => 'Rol label barang biasa; cukup untuk kode lokasi di tepi rak.',
+                'sheet' => false, 'width' => 50, 'height' => 30,
+                'font' => 5.5, 'code_font' => 6, 'name_chars' => 22, 'pad' => 1.5,
+            ],
+            'thermal-75x50' => [
+                'label' => 'Thermal 75 × 50 mm',
+                'hint' => 'Label rak sedang, kode besar terbaca dari lorong.',
+                'sheet' => false, 'width' => 75, 'height' => 50,
+                'font' => 6.5, 'code_font' => 10, 'name_chars' => 26, 'pad' => 2.5,
+            ],
+            'a4-14' => [
+                'label' => 'A4 – 14 label (2 × 7)',
+                'hint' => 'Strip panjang ±97 × 39 mm untuk tepi rak.',
+                'sheet' => true, 'cols' => 2, 'rows' => 7, 'margin_x' => 8, 'margin_y' => 10,
+                'font' => 6.5, 'code_font' => 10, 'name_chars' => 30, 'pad' => 2.5,
+            ],
+            'a4-21' => [
+                'label' => 'A4 – 21 label (3 × 7)',
+                'hint' => 'Label kecil ±65 × 39 mm untuk bin.',
+                'sheet' => true, 'cols' => 3, 'rows' => 7, 'margin_x' => 8, 'margin_y' => 10,
+                'font' => 5.5, 'code_font' => 7, 'name_chars' => 22, 'pad' => 2,
+            ],
+        ];
+    }
+
+    /** Semua ukuran yang bisa dipakai label lokasi rak. */
+    public static function forLocations(): array
+    {
+        return self::all() + self::rackOnly();
+    }
+
+    /** @return array<string, mixed> */
+    public static function get(?string $key, bool $locations = false): array
+    {
+        $all = $locations ? self::forLocations() : self::all();
         $key = isset($all[$key]) ? $key : self::DEFAULT;
         $layout = $all[$key] + ['key' => $key];
 

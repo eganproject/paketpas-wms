@@ -9,6 +9,7 @@ use App\Models\LocationStock;
 use App\Models\Warehouse;
 use App\Models\WarehouseLocation;
 use App\Services\TableExport;
+use App\Support\Barcode128;
 use App\Support\CartonLabelLayout;
 use App\Support\Listing;
 use App\Support\QrCode;
@@ -94,7 +95,7 @@ class LocationController extends Controller implements HasMiddleware
                 'unplaced_units' => (int) $unplaced->sum(fn ($row) => max(0, (int) $row->unplaced)),
                 'unplaced_skus' => $unplaced->filter(fn ($row) => (int) $row->unplaced > 0)->count(),
             ],
-            'layouts' => collect(CartonLabelLayout::all())->map(fn ($layout, $key) => ['key' => $key, 'label' => $layout['label']])->values(),
+            'layouts' => collect(CartonLabelLayout::forLocations())->map(fn ($layout, $key) => ['key' => $key, 'label' => $layout['label'], 'hint' => $layout['hint']])->values(),
         ]);
     }
 
@@ -275,7 +276,12 @@ class LocationController extends Controller implements HasMiddleware
     /** PDF label QR lokasi (isi QR = kode lokasi). Pilih lewat ids[] atau scope=filtered. */
     public function labels(Request $request): Response
     {
-        $request->validate(['ids' => ['nullable', 'array'], 'ids.*' => ['integer'], 'layout' => ['nullable', 'string']]);
+        $request->validate([
+            'ids' => ['nullable', 'array'], 'ids.*' => ['integer'], 'layout' => ['nullable', 'string'],
+            'code' => ['nullable', 'in:qr,barcode'],
+        ]);
+        // Barcode garis (Code 128) untuk scanner laser yang tidak bisa membaca QR.
+        $barcode = $request->input('code') === 'barcode';
 
         $query = match (true) {
             $request->filled('ids') => WarehouseLocation::query()->whereIn('id', collect((array) $request->input('ids'))->map(fn ($id) => (int) $id)->all()),
@@ -295,13 +301,15 @@ class LocationController extends Controller implements HasMiddleware
                 : 'Maksimal '.self::MAX_LABELS.' label sekali cetak; yang diminta '.number_format($total, 0, ',', '.').'.']);
         }
 
-        $layout = CartonLabelLayout::get($request->input('layout'));
+        $layout = CartonLabelLayout::get($request->input('layout'), locations: true);
         $labels = $query->with('warehouse:id,code,name')
             ->orderBy('warehouse_locations.pick_sequence')->orderBy('warehouse_locations.code')
             ->get(['warehouse_locations.*'])
             ->map(fn (WarehouseLocation $location) => [
                 'code' => $location->code,
-                'qr' => QrCode::file($location->code),
+                // Kode beraksen tidak bisa jadi Code 128: label itu tetap QR.
+                'qr' => $barcode && Barcode128::supports($location->code) ? null : QrCode::file($location->code),
+                'barcode' => $barcode && Barcode128::supports($location->code) ? Barcode128::file($location->code) : null,
                 'zone' => $location->zone,
                 'name' => Str::limit((string) $location->name, $layout['name_chars'], '…'),
                 'type' => $location->typeLabel(),
@@ -313,6 +321,7 @@ class LocationController extends Controller implements HasMiddleware
         return Pdf::loadView('pdf.location-labels', [
             'pages' => array_chunk($labels, $layout['per_page']),
             'layout' => $layout,
+            'barcode' => $barcode,
         ])
             ->setPaper(CartonLabelLayout::paper($layout))
             ->setOption('isFontSubsettingEnabled', true)

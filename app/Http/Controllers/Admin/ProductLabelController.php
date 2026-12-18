@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\ProductGroup;
+use App\Support\Barcode128;
 use App\Support\QrCode;
 use App\Support\QrLabelLayout;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -110,6 +111,8 @@ class ProductLabelController extends Controller implements HasMiddleware
             'text_position' => ['nullable', 'in:below,right'],
             'skip' => ['nullable', 'integer', 'min:0', 'max:99'],
             'gap' => ['nullable', 'numeric', 'min:0', 'max:10'],
+            'code' => ['nullable', 'in:qr,barcode'],
+            'content' => ['nullable', 'in:sku,barcode'],
         ], [
             'items.required' => 'Pilih minimal satu barang untuk dicetak.',
         ], [
@@ -148,6 +151,8 @@ class ProductLabelController extends Controller implements HasMiddleware
             $layout['stacked'] = $data['text_position'] === 'below';
         }
         $showName = (bool) ($data['show_name'] ?? true);
+        $code = $data['code'] ?? 'qr';
+        $content = $data['content'] ?? 'sku';
 
         // Lembar A4 yang sebagian labelnya sudah terpakai: lewati sejumlah
         // kotak pertama supaya stiker sisa bisa dipakai lagi.
@@ -155,7 +160,7 @@ class ProductLabelController extends Controller implements HasMiddleware
         $labels = array_fill(0, $skip, null);
 
         foreach ($products as $product) {
-            $label = $this->label($product, $layout, $showName);
+            $label = $this->label($product, $layout, $showName, $code, $content);
 
             for ($i = 0; $i < $copies[$product->id]; $i++) {
                 $labels[] = $label;
@@ -180,7 +185,7 @@ class ProductLabelController extends Controller implements HasMiddleware
             // Hanya huruf yang dipakai yang disematkan: PDF jadi puluhan KB, bukan 1 MB.
             ->setOption('isFontSubsettingEnabled', true);
 
-        $name = 'label-qr-'.now()->format('Ymd-His').'.pdf';
+        $name = ($code === 'barcode' ? 'label-barcode-' : 'label-qr-').now()->format('Ymd-His').'.pdf';
 
         return $pdf->stream($name);
     }
@@ -240,16 +245,27 @@ class ProductLabelController extends Controller implements HasMiddleware
         ];
     }
 
-    /** Isi satu label. QR dibuat sekali per barang, dipakai ulang tiap salinan. */
-    protected function label(Product $product, array $layout, bool $showName): array
+    /**
+     * Isi satu label. Gambar kode dibuat sekali per barang, dipakai ulang
+     * tiap salinan. Isi kode = SKU, atau barcode pabrik barang (EAN/UPC)
+     * bila diminta dan terisi; layar scan mencari barcode lalu SKU, jadi
+     * keduanya terbaca.
+     */
+    protected function label(Product $product, array $layout, bool $showName, string $code = 'qr', string $content = 'sku'): array
     {
+        $value = $content === 'barcode' && filled($product->barcode) ? trim((string) $product->barcode) : $product->sku;
+        // SKU beraksen tidak bisa jadi Code 128: label itu tetap QR.
+        $bars = $code === 'barcode' && Barcode128::supports($value);
+
         $title = $product->isVariant() ? ($product->group?->name ?? $product->name) : $product->name;
         $variant = $product->variantLabel();
         $chars = $layout['name_chars'];
 
         return [
             'sku' => $product->sku,
-            'qr' => QrCode::file($product->sku),
+            'value' => $value,
+            'qr' => $bars ? null : QrCode::file($value),
+            'barcode' => $bars ? Barcode128::file($value) : null,
             // Label bertumpuk (thermal): "Nama · Varian" satu baris di bawah
             // QR; varian ditulis utuh, namanya yang dipendekkan.
             'name' => $showName ? Str::limit($title, match (true) {
