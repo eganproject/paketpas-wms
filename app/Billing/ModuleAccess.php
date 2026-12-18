@@ -47,6 +47,8 @@ class ModuleAccess
 
     public const CLAIMS = 'marketplace_claims';
 
+    public const STOCK_FORECAST = 'stock_forecast';
+
     /**
      * Modul yang bisa dijual terpisah.
      *
@@ -121,6 +123,11 @@ class ModuleAccess
             'label' => 'Klaim Retur & Barang Hilang',
             'description' => 'Lacak retur yang tidak kembali ke gudang, retur yang kembali rusak/tidak sesuai, dan paket hilang/rusak di kurir; ajukan klaim dengan bukti foto, video, dan dokumen, catat keputusan dan dana yang diterima (terhubung ke Rekonsiliasi Dana dan jurnal Akuntansi).',
             'abilities' => ['claims.'],
+        ],
+        self::STOCK_FORECAST => [
+            'label' => 'Prediksi Restock & Stok Mati',
+            'description' => 'Kecepatan jual per SKU (per gudang), perkiraan tanggal stok habis, batas pesan memperhitungkan waktu tunggu pemasok, saran jumlah pesan ulang, draf PO sekali klik, tanda stok mati (tidak laku N hari) beserta nilai yang tertahan, dan ringkasannya di laporan harian.',
+            'abilities' => ['stock-forecast.'],
         ],
     ];
 

@@ -131,7 +131,7 @@ class NavigationTest extends TestCase
     {
         $stock = $this->item($this->sectionsFor($this->admin), 'Laporan Stok');
 
-        $this->assertSame(['admin.reports.stock', 'admin.movements.index', 'admin.reports.inventory-valuation', 'admin.reports.restock'],
+        $this->assertSame(['admin.reports.stock', 'admin.movements.index', 'admin.reports.inventory-valuation', 'admin.reports.restock', 'admin.reports.forecast'],
             collect($stock['tabs'])->pluck('route')->all());
         // Menu samping menunjuk ke tab pertama.
         $this->assertSame(route('admin.reports.stock'), $stock['href']);
