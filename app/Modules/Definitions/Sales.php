@@ -49,7 +49,7 @@ class Sales extends ModuleDefinition
             'profit' => FieldGroup::make('Laba, margin & potongan marketplace', [
                 'profit', 'profit_amount', 'margin', 'margin_percent', 'gross_profit', 'net_profit',
                 'fee_amount', 'settlement_amount', 'finance_breakdown', 'shipping_cost_amount',
-                'manual_other_cost', 'manual_fee_amount', 'manual_shipping_cost',
+                'manual_other_cost', 'manual_fee_amount', 'manual_shipping_cost', 'manual_voucher_amount',
             ])->description('Laba kotor, margin, potongan dan dana cair dari marketplace.'),
         ];
     }

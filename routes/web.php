@@ -363,6 +363,7 @@ Route::middleware('auth')
         Route::post('channels/allocations/overrides', [ChannelAllocationController::class, 'storeOverride'])->name('channels.allocations.overrides.store');
         Route::delete('channels/allocations/overrides/{allocation}', [ChannelAllocationController::class, 'destroyOverride'])->whereNumber('allocation')->name('channels.allocations.overrides.destroy');
         Route::get('channels/profit', [ChannelProfitController::class, 'index'])->name('channels.profit.index');
+        Route::get('channels/profit/export', [ChannelProfitController::class, 'export'])->name('channels.profit.export');
         Route::get('channels/profit/{order}', [ChannelProfitController::class, 'show'])->whereNumber('order')->name('channels.profit.show');
         Route::put('channels/profit/{order}', [ChannelProfitController::class, 'update'])->whereNumber('order')->name('channels.profit.update');
         Route::get('channels/returns', [ChannelReturnController::class, 'index'])->name('channels.returns.index');
