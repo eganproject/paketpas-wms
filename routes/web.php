@@ -17,6 +17,7 @@ use App\Http\Controllers\Admin\Channels\ChannelReturnController;
 use App\Http\Controllers\Admin\Channels\ChannelSyncLogController;
 use App\Http\Controllers\Admin\Channels\ListingStudioController;
 use App\Http\Controllers\Admin\Channels\SettlementController;
+use App\Http\Controllers\Admin\ClaimController;
 use App\Http\Controllers\Admin\Channels\ShopeeConnectController;
 use App\Http\Controllers\Admin\Channels\TiktokShopConnectController;
 use App\Http\Controllers\Admin\CourierReportController;
@@ -370,6 +371,7 @@ Route::middleware('auth')
         Route::post('channels/allocations/overrides', [ChannelAllocationController::class, 'storeOverride'])->name('channels.allocations.overrides.store');
         Route::delete('channels/allocations/overrides/{allocation}', [ChannelAllocationController::class, 'destroyOverride'])->whereNumber('allocation')->name('channels.allocations.overrides.destroy');
         Route::get('channels/profit', [ChannelProfitController::class, 'index'])->name('channels.profit.index');
+        Route::get('channels/profit/export', [ChannelProfitController::class, 'export'])->name('channels.profit.export');
         Route::get('channels/profit/{order}', [ChannelProfitController::class, 'show'])->whereNumber('order')->name('channels.profit.show');
         Route::put('channels/profit/{order}', [ChannelProfitController::class, 'update'])->whereNumber('order')->name('channels.profit.update');
         Route::get('channels/returns', [ChannelReturnController::class, 'index'])->name('channels.returns.index');
@@ -393,6 +395,20 @@ Route::middleware('auth')
             Route::post('channels/studio/batches/{batch}/retry', [ListingStudioController::class, 'retry'])->whereNumber('batch')->name('channels.studio.retry');
             Route::get('channels/studio/updates', [ListingStudioController::class, 'updates'])->name('channels.studio.updates');
             Route::post('channels/studio/updates', [ListingStudioController::class, 'storeUpdates'])->name('channels.studio.updates.store');
+        });
+
+        Route::middleware('module:marketplace_claims')->group(function () {
+            Route::get('claims', [ClaimController::class, 'index'])->name('claims.index');
+            Route::get('claims/export', [ClaimController::class, 'export'])->name('claims.export');
+            Route::get('claims/prefill', [ClaimController::class, 'prefill'])->name('claims.prefill');
+            Route::post('claims', [ClaimController::class, 'store'])->name('claims.store');
+            Route::get('claims/{claim}', [ClaimController::class, 'show'])->whereNumber('claim')->name('claims.show');
+            Route::put('claims/{claim}', [ClaimController::class, 'update'])->whereNumber('claim')->name('claims.update');
+            Route::delete('claims/{claim}', [ClaimController::class, 'destroy'])->whereNumber('claim')->name('claims.destroy');
+            Route::put('claims/{claim}/status', [ClaimController::class, 'status'])->whereNumber('claim')->name('claims.status');
+            Route::post('claims/{claim}/attachments', [ClaimController::class, 'storeAttachments'])->whereNumber('claim')->name('claims.attachments.store');
+            Route::get('claims/{claim}/attachments/{attachment}', [ClaimController::class, 'attachment'])->whereNumber(['claim', 'attachment'])->name('claims.attachments.show');
+            Route::delete('claims/{claim}/attachments/{attachment}', [ClaimController::class, 'destroyAttachment'])->whereNumber(['claim', 'attachment'])->name('claims.attachments.destroy');
         });
 
         Route::middleware('module:settlement_recon')->group(function () {

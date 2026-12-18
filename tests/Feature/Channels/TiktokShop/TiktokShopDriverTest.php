@@ -82,7 +82,7 @@ class TiktokShopDriverTest extends TestCase
         $this->assertSame('1729001', $item->externalProductId);
         $this->assertSame('1729001-1', $item->externalVariantId);
         $this->assertSame('SKU-A', $item->externalSku);
-        $this->assertSame('12500.00', $item->unitPrice);
+        $this->assertSame('15000.00', $item->unitPrice);
         $this->assertSame('5000.00', $item->discountAmount);
         $this->assertStringNotContainsString('Rahasia', serialize($order));
         $this->assertNull($order->buyerName);

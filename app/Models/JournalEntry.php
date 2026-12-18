@@ -32,6 +32,7 @@ class JournalEntry extends Model
         PurchaseBill::class => ['label' => 'Tagihan Pemasok', 'path' => '/admin/purchase-bills/'],
         PurchasePayment::class => ['label' => 'Pembayaran Pemasok', 'path' => null],
         ProductionOrder::class => ['label' => 'Produksi', 'path' => '/admin/production-orders/'],
+        MarketplaceClaim::class => ['label' => 'Klaim Retur & Barang Hilang', 'path' => '/admin/claims/'],
     ];
 
     protected $fillable = ['code', 'date', 'description', 'source_type', 'source_id', 'purpose', 'is_manual', 'total', 'user_id'];

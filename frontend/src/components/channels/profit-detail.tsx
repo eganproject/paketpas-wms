@@ -22,6 +22,7 @@ export interface ProfitRow {
   revenue: number | null;
   fee: number;
   shipping: number;
+  voucher: number;
   other: number;
   cost?: number | null;
   profit?: number | null;
@@ -30,6 +31,8 @@ export interface ProfitRow {
   fee_estimated: boolean;
   missing_cost: boolean;
   settlement: number | null;
+  payout: number | null;
+  received: number | null;
 }
 
 export interface ProfitOrder {
@@ -60,11 +63,17 @@ export interface ProfitShow {
   canViewCost: boolean;
   canUpdate: boolean;
   sourceLabels: Record<string, string>;
-  manual: { fee: string | number | null; shipping: string | number | null; other: string | number | null; note: string | null };
+  manual: {
+    fee: string | number | null;
+    shipping: string | number | null;
+    voucher: string | number | null;
+    other: string | number | null;
+    note: string | null;
+  };
 }
 
 export function SourceBadge({ source, labels }: { source: string; labels: Record<string, string> }) {
-  return <Badge tone={source === "estimate" ? "warning" : "neutral"}>{labels[source] ?? source}</Badge>;
+  return <Badge tone={source === "estimate" ? "warning" : source === "payout" ? "success" : "neutral"}>{labels[source] ?? source}</Badge>;
 }
 
 const plain = (value: string | number | null) => (value === null || value === undefined ? "" : String(Number(value)));
@@ -73,6 +82,7 @@ function ManualForm({ id, manual }: { id: number; manual: ProfitShow["manual"] }
   const [values, setValues] = useState({
     manual_fee_amount: plain(manual.fee),
     manual_shipping_cost: plain(manual.shipping),
+    manual_voucher_amount: plain(manual.voucher),
     manual_other_cost: plain(manual.other),
     manual_note: manual.note ?? "",
   });
@@ -94,6 +104,9 @@ function ManualForm({ id, manual }: { id: number; manual: ProfitShow["manual"] }
       </Field>
       <Field label="Ongkir ditanggung penjual" error={err("manual_shipping_cost")}>
         <MoneyInput value={values.manual_shipping_cost} onValueChange={(raw) => set("manual_shipping_cost", raw)} />
+      </Field>
+      <Field label="Voucher ditanggung penjual" error={err("manual_voucher_amount")}>
+        <MoneyInput value={values.manual_voucher_amount} onValueChange={(raw) => set("manual_voucher_amount", raw)} />
       </Field>
       <Field label="Biaya lain" error={err("manual_other_cost")}>
         <MoneyInput allowNegative value={values.manual_other_cost} onValueChange={(raw) => set("manual_other_cost", raw)} />
@@ -182,6 +195,7 @@ export function ProfitDetail({ id, variant = "sheet" }: { id: string | number; v
             <Line label="Penjualan" value={rupiah(row.revenue)} />
             <Line label={`Potongan marketplace${row.fee_estimated ? " (perkiraan)" : ""}`} value={`− ${rupiah(row.fee)}`} />
             <Line label="Ongkir ditanggung penjual" value={`− ${rupiah(row.shipping)}`} />
+            <Line label="Voucher penjual" value={`− ${rupiah(row.voucher)}`} />
             <Line label="Biaya lain" value={`− ${rupiah(row.other)}`} />
             {canViewCost ? (
               <>
@@ -189,7 +203,8 @@ export function ProfitDetail({ id, variant = "sheet" }: { id: string | number; v
                 <Line label="Laba" value={rupiah(row.profit)} strong data-profit-value />
               </>
             ) : null}
-            {row.settlement !== null ? <Line label="Dana diterima dari marketplace" value={rupiah(row.settlement)} /> : null}
+            {row.settlement !== null ? <Line label="Dana seharusnya (rincian dana pesanan)" value={rupiah(row.settlement)} /> : null}
+            {row.payout !== null ? <Line label="Dana cair (Rekonsiliasi Dana)" value={rupiah(row.payout)} /> : null}
           </dl>
           <p className="mt-3 text-xs text-stone-500">
             Sumber: {sourceLabels[row.source] ?? row.source}
@@ -209,6 +224,7 @@ export function ProfitDetail({ id, variant = "sheet" }: { id: string | number; v
             <dl className="mt-3 text-sm">
               <Line label="Potongan" value={rupiah(manual.fee)} />
               <Line label="Ongkir" value={rupiah(manual.shipping)} />
+              <Line label="Voucher" value={rupiah(manual.voucher)} />
               <Line label="Biaya lain" value={rupiah(manual.other)} />
               {manual.note ? <Line label="Catatan" value={manual.note} /> : null}
             </dl>

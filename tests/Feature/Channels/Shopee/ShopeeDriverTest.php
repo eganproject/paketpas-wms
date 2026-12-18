@@ -134,7 +134,8 @@ class ShopeeDriverTest extends TestCase
         $this->assertSame('55', $order->items[0]->externalVariantId);
         $this->assertSame('SKU-B', $order->items[0]->externalSku);
         $this->assertSame(3, $order->items[0]->quantity);
-        $this->assertSame('20000.00', $order->items[0]->unitPrice);
+        $this->assertSame('25000.00', $order->items[0]->unitPrice);
+        $this->assertSame('15000.00', $order->items[0]->discountAmount);
         $this->assertCount(1, $this->shopeeCalls('/api/v2/logistics/get_tracking_number'));
     }
 

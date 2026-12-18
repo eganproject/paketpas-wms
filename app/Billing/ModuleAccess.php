@@ -46,6 +46,8 @@ class ModuleAccess
     public const SETTLEMENTS = 'settlement_recon';
 
     public const LOTS = 'lot_tracking';
+    public const CLAIMS = 'marketplace_claims';
+
     public const STOCK_FORECAST = 'stock_forecast';
 
     /**
@@ -122,6 +124,11 @@ class ModuleAccess
             'label' => 'Rekonsiliasi Dana Marketplace',
             'description' => 'Cocokkan dana pencairan Shopee/TikTok Shop dengan pesanan: dana belum cair, selisih dari rincian dana, dana cair untuk pesanan batal/retur, ringkasan per toko, dan tanda sudah diperiksa.',
             'abilities' => ['settlements.'],
+        ],
+        self::CLAIMS => [
+            'label' => 'Klaim Retur & Barang Hilang',
+            'description' => 'Lacak retur yang tidak kembali ke gudang, retur yang kembali rusak/tidak sesuai, dan paket hilang/rusak di kurir; ajukan klaim dengan bukti foto, video, dan dokumen, catat keputusan dan dana yang diterima (terhubung ke Rekonsiliasi Dana dan jurnal Akuntansi).',
+            'abilities' => ['claims.'],
         ],
         self::STOCK_FORECAST => [
             'label' => 'Prediksi Restock & Stok Mati',
