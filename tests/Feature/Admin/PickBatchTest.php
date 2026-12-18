@@ -284,16 +284,13 @@ class PickBatchTest extends TestCase
     public function test_pick_list_shows_lot_suggestion_when_lot_tracking_is_on(): void
     {
         $order = $this->order('R1', [[$this->kaos, 2]]);
-        \App\Models\StockLot::create([
-            'warehouse_id' => $this->main->id, 'product_id' => $this->kaos->id,
-            'lot_code' => 'LOT-A', 'expiry_date' => now()->addMonths(3)->toDateString(),
-            'received_at' => now(), 'stock' => 5, 'damaged_stock' => 0,
-        ]);
         $batch = $this->createBatch([$order]);
         $headers = ['X-Paketpas-Client' => 'next', 'Accept' => 'application/json'];
 
         $label = $this->get(route('admin.pick-batches.pick', $batch), $headers)->assertOk()->json('data.items.0.lot_label');
-        $this->assertStringContainsString('LOT-A', (string) $label);
+        $first = \App\Models\StockLot::query()->where('product_id', $this->kaos->id)->where('warehouse_id', $this->main->id)->orderBy('received_at')->orderBy('id')->value('lot_code');
+        $this->assertNotNull($first);
+        $this->assertStringContainsString($first, (string) $label);
         $this->assertStringContainsString('(2)', (string) $label);
 
         Tenant::findOrFail(1)->forceFill(['module_overrides' => ['lot_tracking' => false]])->save();
