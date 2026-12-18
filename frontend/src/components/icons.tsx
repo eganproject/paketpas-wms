@@ -5,6 +5,8 @@
 import type { LucideIcon, LucideProps } from "lucide-react";
 import {
   BookOpen,
+  FileText,
+  Video,
   Pin,
   PinOff,
   Factory,
@@ -171,6 +173,8 @@ export const Icons = {
   filter: Funnel,
   home: House,
   image: Image,
+  video: Video,
+  fileText: FileText,
   import: Import,
   info: Info,
   key: Key,

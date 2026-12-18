@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Tenancy\TenantContext;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use Tests\Feature\Channels\InteractsWithChannels;
 use Tests\TestCase;
 
@@ -120,5 +121,53 @@ class ProfitPagesTest extends TestCase
         $this->actingAs($this->admin)->put(route('admin.channels.profit.update', $this->orderB), ['manual_fee_amount' => 1])->assertNotFound();
 
         $this->assertNull($this->as($this->tenantB, fn () => $this->orderB->refresh()->manual_fee_amount));
+    }
+
+    public function test_loss_filter_sku_summary_and_excel_respect_the_cost_permission(): void
+    {
+        // PESANAN-A: 100.000 − 70.000 (potongan manual) − 43.210 = −13.210 (rugi).
+        $this->actingAs($this->admin)->put(route('admin.channels.profit.update', $this->order), ['manual_fee_amount' => 70000, 'manual_voucher_amount' => 0]);
+
+        $this->actingAs($this->admin)->getJson(route('admin.channels.profit.index', ['laba' => 'rugi']), ['X-Paketpas-Client' => 'next'])
+            ->assertOk()->assertJsonPath('data.total.loss_orders', 1)->assertJsonPath('data.lossSkuCount', 1)
+            ->assertJsonPath('data.orders.meta.total', 1)->assertJsonPath('data.bySku.0.sku', 'KAOS')->assertJsonPath('data.bySku.0.profit', -13210);
+        $this->actingAs($this->admin)->getJson(route('admin.channels.profit.index', ['laba' => 'untung']), ['X-Paketpas-Client' => 'next'])
+            ->assertOk()->assertJsonPath('data.orders.meta.total', 0);
+
+        // Tanpa izin HPP: saringan laba diabaikan dan laba per SKU tidak dikirim.
+        $json = $this->actingAs($this->viewer)->getJson(route('admin.channels.profit.index', ['laba' => 'untung']), ['X-Paketpas-Client' => 'next'])
+            ->assertOk()->assertJsonPath('data.orders.meta.total', 1)->assertJsonPath('data.bySku.0.sku', 'KAOS')->json();
+        $this->assertArrayNotHasKey('profit', $json['data']['bySku'][0]);
+        $this->assertArrayNotHasKey('loss_orders', $json['data']['total']);
+        $this->assertNull($json['data']['lossSkuCount']);
+
+        $admin = $this->actingAs($this->admin)->get(route('admin.channels.profit.export'))->assertOk();
+        $this->assertSheet($admin, 'Per SKU', ['SKU', 'Laba (Rp)', 'HPP (Rp)'], ['KAOS', -13210]);
+
+        $viewer = $this->actingAs($this->viewer)->get(route('admin.channels.profit.export'))->assertOk();
+        $this->assertSheet($viewer, 'Per Pesanan', ['Pesanan', 'Penjualan (Rp)'], ['PESANAN-A'], ['HPP (Rp)', 'Laba (Rp)', 'Potongan (Rp)']);
+        $this->assertStringNotContainsString('PESANAN-B', $this->sheetText($viewer, 'Per Pesanan'));
+    }
+
+    /** @param  array<int, string>  $absent */
+    private function assertSheet($response, string $sheet, array $headers, array $values, array $absent = []): void
+    {
+        $text = $this->sheetText($response, $sheet);
+        foreach ([...$headers, ...$values] as $needle) {
+            $this->assertStringContainsString((string) $needle, $text);
+        }
+        foreach ($absent as $needle) {
+            $this->assertStringNotContainsString($needle, $text);
+        }
+    }
+
+    private function sheetText($response, string $sheet): string
+    {
+        $path = tempnam(sys_get_temp_dir(), 'xlsx');
+        file_put_contents($path, $response->streamedContent());
+        $rows = IOFactory::load($path)->getSheetByName($sheet)->toArray(null, true, false);
+        unlink($path);
+
+        return json_encode($rows);
     }
 }

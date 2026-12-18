@@ -45,11 +45,13 @@ class Sales extends ModuleDefinition
                 'sale_amount', 'total_amount', 'subtotal_amount', 'discount_amount', 'shipping_fee',
                 'unit_price', 'channel_price', 'base_price', 'price_pushed', 'previous_price',
                 'markup_amount', 'refund_amount', 'revenue', 'manual_revenue',
-            ])->description('Harga jual per barang, total pesanan, omzet, dan nilai retur.'),
+                // Klaim retur & barang hilang: nilai klaim dihitung dari harga jual.
+                'claimed_amount', 'approved_amount', 'received_amount', 'unit_value', 'estimated_value',
+            ])->description('Harga jual per barang, total pesanan, omzet, nilai retur, dan nilai klaim.'),
             'profit' => FieldGroup::make('Laba, margin & potongan marketplace', [
                 'profit', 'profit_amount', 'margin', 'margin_percent', 'gross_profit', 'net_profit',
                 'fee_amount', 'settlement_amount', 'finance_breakdown', 'shipping_cost_amount',
-                'manual_other_cost', 'manual_fee_amount', 'manual_shipping_cost',
+                'manual_other_cost', 'manual_fee_amount', 'manual_shipping_cost', 'manual_voucher_amount',
             ])->description('Laba kotor, margin, potongan dan dana cair dari marketplace.'),
         ];
     }
