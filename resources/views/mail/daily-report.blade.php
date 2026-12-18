@@ -53,6 +53,23 @@
         <div style="height:12px;"></div>
     @endif
 
+    @if (! empty($r['forecast']))
+        @php($f = $r['forecast'])
+        <h2 style="font-size:15px;margin:0 0 8px;">Prediksi stok: pesan hari ini ({{ $num($f['need_count']) }} barang)</h2>
+        <p style="font-size:13px;margin:0 0 8px;color:#57534e;">Diramal habis sebelum kiriman pemasok tiba (waktu tunggu {{ $num($f['lead_time_days']) }} hari).{{ $f['soon_count'] > 0 ? ' '.$num($f['soon_count']).' barang lain perlu dipesan minggu ini.' : '' }}</p>
+        @if ($f['need'])
+            <table width="100%" cellpadding="6" cellspacing="0" style="border-collapse:collapse;font-size:13px;margin-bottom:8px;">
+                <tr style="background:#1c1917;color:#fff;"><th align="left">SKU</th><th align="left">Barang</th><th align="left">Perkiraan</th><th align="right">Saran pesan</th></tr>
+                @foreach ($f['need'] as $p)
+                    <tr style="border-bottom:1px solid #e7e5e4;"><td style="font-family:monospace;">{{ $p['sku'] }}</td><td>{{ $p['name'] }}</td><td>{{ $p['label'] }}</td><td align="right">{{ $num($p['suggested']) }} {{ $p['unit'] }}</td></tr>
+                @endforeach
+            </table>
+        @endif
+        <p style="font-size:13px;margin:0 0 20px;color:{{ $f['dead_count'] > 0 ? '#b45309' : '#57534e' }};">
+            Stok mati (tidak laku {{ $num($f['dead_days']) }} hari): <strong>{{ $num($f['dead_count']) }} barang</strong>, {{ $num($f['dead_units']) }} unit{{ $f['dead_value'] > 0 ? ', nilai tertahan '.$rupiah($f['dead_value']) : '' }}.
+        </p>
+    @endif
+
     <h2 style="font-size:15px;margin:0 0 8px;">Stok karantina</h2>
     <p style="font-size:14px;margin:0 0 8px;color:{{ $r['quarantine_piling'] ? '#b91c1c' : 'inherit' }};">
         {{ $num($r['quarantine_units']) }} unit

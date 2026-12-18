@@ -3,6 +3,8 @@
 namespace App\Automation;
 
 use App\Billing\ModuleAccess;
+use App\Inventory\Forecast\ForecastSettings;
+use App\Inventory\Forecast\StockForecaster;
 use App\Inventory\MaterialStock;
 use App\Models\Material;
 use App\Models\Product;
@@ -30,6 +32,7 @@ class RestockPlanner implements Automation
         private readonly Demand $demand,
         private readonly Purchasing $purchasing,
         private readonly ModuleAccess $modules,
+        private readonly StockForecaster $forecaster,
     ) {}
 
     public function run(): array
@@ -44,18 +47,34 @@ class RestockPlanner implements Automation
         $skipProduced = module_setting('auto_restock.skip_produced') === true
             && $this->modules->enabled($tenantId, ModuleAccess::PRODUCTION);
         $produced = $skipProduced ? $this->demand->productsWithBom() : [];
-        $onOrder = $this->demand->onOrder(PurchaseOrderItem::TYPE_PRODUCT);
-        $inProduction = $this->demand->inProduction();
+        $leadTime = null;
 
-        foreach ($this->demand->thinProducts($lookback, $cover) as $id => $row) {
-            if (isset($produced[$id])) {
-                continue;
+        if ($this->modules->enabled($tenantId, ModuleAccess::STOCK_FORECAST)) {
+            $leadTime = ForecastSettings::current()->leadTimeDays;
+
+            // Modul Prediksi Stok terbuka: pesan juga barang yang diramal habis
+            // sebelum kiriman pemasok tiba (waktu tunggu + stok pengaman), bukan
+            // hanya yang sudah di bawah minimum. Jumlahnya sama dengan saran di
+            // halaman Prediksi Stok (sudah dikurangi PO dan produksi berjalan).
+            foreach ($this->forecaster->rows(activeOnly: true) as $id => $row) {
+                if (! isset($produced[$id]) && $row->needsOrder()) {
+                    $needs["product:{$id}"] = $this->productNeed($id, $row->sku, $row->suggested, 'Prediksi: '.strtolower($row->daysLeftLabel()));
+                }
             }
+        } else {
+            $onOrder = $this->demand->onOrder(PurchaseOrderItem::TYPE_PRODUCT);
+            $inProduction = $this->demand->inProduction();
 
-            $quantity = $row->suggested() - (int) ceil($onOrder[$id] ?? 0) - ($inProduction[$id] ?? 0);
+            foreach ($this->demand->thinProducts($lookback, $cover) as $id => $row) {
+                if (isset($produced[$id])) {
+                    continue;
+                }
 
-            if ($quantity > 0) {
-                $needs["product:{$id}"] = ['type' => PurchaseOrderItem::TYPE_PRODUCT, 'id' => $id, 'label' => $row->sku, 'quantity' => (float) $quantity, 'price' => null];
+                $quantity = $row->suggested() - (int) ceil($onOrder[$id] ?? 0) - ($inProduction[$id] ?? 0);
+
+                if ($quantity > 0) {
+                    $needs["product:{$id}"] = $this->productNeed($id, $row->sku, $quantity);
+                }
             }
         }
 
@@ -65,7 +84,35 @@ class RestockPlanner implements Automation
             }
         }
 
-        return $this->draft($needs);
+        return $this->draft($needs, null, $leadTime);
+    }
+
+    /**
+     * Draf PO untuk barang pilihan dengan jumlah tertentu (tombol "Buat draf
+     * PO" di Prediksi Stok). Disambung ke draf otomatis pemasok yang sama
+     * untuk gudang yang sama, jadi tidak ada PO kembar.
+     *
+     * @param  array<int, int>  $quantities  product_id => jumlah
+     * @return array<string, mixed>
+     */
+    public function draftProducts(array $quantities, ?int $warehouseId = null, ?int $leadTimeDays = null): array
+    {
+        $skus = Product::query()->whereIn('id', array_keys($quantities))->pluck('sku', 'id');
+        $needs = [];
+
+        foreach ($quantities as $id => $quantity) {
+            if ($quantity > 0 && isset($skus[$id])) {
+                $needs["product:{$id}"] = $this->productNeed((int) $id, (string) $skus[$id], $quantity, 'Dari Prediksi Stok');
+            }
+        }
+
+        return $this->draft($needs, $warehouseId, $leadTimeDays);
+    }
+
+    /** @return array{type: string, id: int, label: string, quantity: float, price: ?float, note: string} */
+    private function productNeed(int $id, string $sku, int $quantity, string $note = 'Otomatis: di bawah stok minimum'): array
+    {
+        return ['type' => PurchaseOrderItem::TYPE_PRODUCT, 'id' => $id, 'label' => $sku, 'quantity' => (float) $quantity, 'price' => null, 'note' => $note];
     }
 
     /**
@@ -108,7 +155,7 @@ class RestockPlanner implements Automation
      * @param  array<string, array{type: string, id: int, label: string, quantity: float, price: ?float}>  $needs
      * @return array<string, mixed>
      */
-    private function draft(array $needs): array
+    private function draft(array $needs, ?int $warehouseId = null, ?int $leadTimeDays = null): array
     {
         $byType = collect($needs)->groupBy('type');
         $sources = [];
@@ -142,13 +189,13 @@ class RestockPlanner implements Automation
                 'product_id' => $need['type'] === PurchaseOrderItem::TYPE_PRODUCT ? $need['id'] : null,
                 'quantity' => $need['quantity'],
                 'unit_price' => round((float) $price, 2),
-                'note' => 'Otomatis: di bawah stok minimum',
+                'note' => $need['note'] ?? 'Otomatis: di bawah stok minimum',
             ];
         }
 
         $codes = [];
         foreach ($perSupplier as $supplierId => $lines) {
-            $codes[] = DB::transaction(fn () => $this->saveForSupplier((int) $supplierId, $lines))->code;
+            $codes[] = DB::transaction(fn () => $this->saveForSupplier((int) $supplierId, $lines, $warehouseId, $leadTimeDays))->code;
         }
 
         return [
@@ -160,10 +207,11 @@ class RestockPlanner implements Automation
     }
 
     /** @param  list<array<string, mixed>>  $lines */
-    private function saveForSupplier(int $supplierId, array $lines): PurchaseOrder
+    private function saveForSupplier(int $supplierId, array $lines, ?int $warehouseId = null, ?int $leadTimeDays = null): PurchaseOrder
     {
         $existing = PurchaseOrder::query()
             ->where('origin', self::ORIGIN)->where('status', PurchaseOrder::STATUS_DRAFT)->where('supplier_id', $supplierId)
+            ->when($warehouseId === null, fn ($q) => $q->whereNull('warehouse_id'), fn ($q) => $q->where('warehouse_id', $warehouseId))
             ->lockForUpdate()->latest('id')->first();
 
         if ($existing) {
@@ -196,9 +244,10 @@ class RestockPlanner implements Automation
         $order = $this->purchasing->saveDraft(null, [
             'supplier_id' => $supplierId,
             'date' => today()->toDateString(),
+            'expected_date' => $leadTimeDays === null ? null : today()->addDays($leadTimeDays)->toDateString(),
             'note' => 'Draf otomatis dari Restock Otomatis. Periksa jumlah dan harga, lalu klik Pesan ke Pemasok dan kirim PDF/WhatsApp ke pemasok.',
         ], $lines);
-        $order->forceFill(['origin' => self::ORIGIN])->save();
+        $order->forceFill(['origin' => self::ORIGIN, 'warehouse_id' => $warehouseId])->save();
 
         return $order;
     }
