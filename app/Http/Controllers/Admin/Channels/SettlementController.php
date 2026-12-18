@@ -10,6 +10,7 @@ use App\Jobs\Channels\PullChannelPayouts;
 use App\Models\ChannelAccount;
 use App\Models\ChannelOrder;
 use App\Models\ChannelPayout;
+use App\Models\MarketplaceClaim;
 use App\Services\TableExport;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
@@ -45,6 +46,7 @@ class SettlementController extends Controller implements HasMiddleware
         $query = $this->reconciler->whereState($this->reconciler->query($from, $to, $filters['account'] ?? null), $filters['state'] ?? null);
 
         $orders = $query
+            ->when($filters['search'] ?? null, fn ($q, $term) => $q->where(fn ($q) => $q->where('external_order_id', trim($term))->orWhere('tracking_number', trim($term))))
             ->with('account:id,name,channel')
             ->orderByRaw('CASE WHEN recon_resolved_at IS NULL THEN 0 ELSE 1 END')
             ->orderByDesc('ordered_at')
@@ -76,6 +78,16 @@ class SettlementController extends Controller implements HasMiddleware
             'to' => $to->subDay()->toDateString(),
             'lateDays' => (int) config('channels.payouts.late_days', 14),
             'canUpdate' => (bool) $request->user()?->can('settlements.update'),
+            // Klaim retur & barang hilang per pesanan (modul marketplace_claims).
+            'claims' => $request->user()?->can('claims.view')
+                ? MarketplaceClaim::query()->whereIn('channel_order_id', $orders->getCollection()->pluck('id'))
+                    ->get(['id', 'code', 'status', 'channel_order_id', 'received_amount'])
+                    ->groupBy('channel_order_id')
+                    ->map(fn ($claims) => $claims->map(fn (MarketplaceClaim $c) => [
+                        'id' => $c->id, 'code' => $c->code, 'status' => $c->status,
+                        'status_label' => MarketplaceClaim::STATUSES[$c->status] ?? $c->status,
+                    ])->values())
+                : (object) [],
         ]);
     }
 
@@ -159,6 +171,7 @@ class SettlementController extends Controller implements HasMiddleware
             'to' => ['nullable', 'date'],
             'account' => ['nullable', 'integer'],
             'state' => ['nullable', Rule::in([...array_keys(SettlementReconciler::STATES), 'problems'])],
+            'search' => ['nullable', 'string', 'max:100'],
         ]);
 
         $to = isset($filters['to']) ? CarbonImmutable::parse($filters['to'])->startOfDay()->addDay() : CarbonImmutable::today()->addDay();

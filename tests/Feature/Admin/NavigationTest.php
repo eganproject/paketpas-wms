@@ -167,7 +167,7 @@ class NavigationTest extends TestCase
     {
         $sections = $this->sectionsFor($this->admin);
 
-        $this->assertSame(['Stasiun Retur', 'Dokumen Retur', 'Retur dari Toko'],
+        $this->assertSame(['Stasiun Retur', 'Dokumen Retur', 'Retur dari Toko', 'Klaim'],
             collect($this->item($sections, 'Retur')['tabs'])->pluck('label')->all());
 
         // Halaman Hak Akses tersendiri sudah tidak ada; hak akses diatur di Peran.

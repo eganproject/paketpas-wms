@@ -106,6 +106,7 @@ class AutoJournal
         }
 
         match (true) {
+            $document instanceof \App\Models\MarketplaceClaim => app(\App\Claims\ClaimJournal::class)->sync($document),
             $document instanceof PurchaseReceipt => $this->purchaseReceipt($document),
             $document instanceof PurchaseBill => $this->purchaseBill($document),
             $document instanceof PurchasePayment => $this->purchasePayment($document),
@@ -138,7 +139,8 @@ class AutoJournal
             }
         }
 
-        foreach ([MaterialAdjustment::class, PurchaseReceipt::class, PurchaseBill::class, PurchasePayment::class, ProductionOrder::class] as $class) {
+        foreach ([MaterialAdjustment::class, PurchaseReceipt::class, PurchaseBill::class, PurchasePayment::class, ProductionOrder::class,
+            \App\Models\MarketplaceClaim::class] as $class) {
             foreach ($class::query()->lazyById(200) as $document) {
                 $this->sync($document);
                 $count++;
