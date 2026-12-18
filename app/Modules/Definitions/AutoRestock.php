@@ -44,7 +44,7 @@ class AutoRestock extends ModuleDefinition
     {
         return [
             Setting::boolean(self::ENABLED, 'Nyalakan restock otomatis')
-                ->help('Pemasok langganan = pemasok PO terakhir barang itu, atau pemasok Barang Masuk terakhirnya bila belum pernah di-PO. Barang tanpa pemasok dilewati dan disebut di laporan harian. Jumlah = kekurangan dari stok minimum atau dari perkiraan penjualan, mana yang lebih besar, dikurangi yang sudah dipesan.'),
+                ->help('Pemasok langganan = pemasok PO terakhir barang itu, atau pemasok Barang Masuk terakhirnya bila belum pernah di-PO. Barang tanpa pemasok dilewati dan disebut di laporan harian. Jumlah = kekurangan dari stok minimum atau dari perkiraan penjualan, mana yang lebih besar, dikurangi yang sudah dipesan. Bila modul Prediksi Restock & Stok Mati aktif, barang yang diramal habis sebelum kiriman pemasok tiba ikut dipesan, dengan jumlah dan waktu tunggu dari pengaturan Prediksi Stok (dua isian di bawah hanya untuk bahan baku).'),
             Setting::integer('auto_restock.lookback_days', 'Rata-rata penjualan dari')
                 ->default(30)->min(7)->max(180)->suffix('hari terakhir')->requires(self::ENABLED),
             Setting::integer('auto_restock.cover_days', 'Pesan untuk kebutuhan')

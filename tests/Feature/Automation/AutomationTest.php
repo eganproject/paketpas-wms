@@ -57,6 +57,13 @@ class AutomationTest extends ManufacturingTestCase
         $this->travelBack();
     }
 
+    /** Aturan lama (stok minimum + Laporan Restock): modul Prediksi Stok tertutup. Lihat tests/Feature/Forecast. */
+    protected function withoutForecastModule(): void
+    {
+        Tenant::whereKey(1)->update(['module_overrides' => json_encode(['stock_forecast' => false])]);
+        app(\App\Billing\ModuleAccess::class)->forget();
+    }
+
     protected function minStock(Product|Material $item, float $min): void
     {
         $item->forceFill(['min_stock' => $min])->save();
@@ -129,6 +136,7 @@ class AutomationTest extends ManufacturingTestCase
 
     public function test_restock_drafts_one_po_per_regular_supplier_without_double_ordering(): void
     {
+        $this->withoutForecastModule();
         $supplier = $this->supplier();
         $shirt = $this->product('KAOS-1', 15000);
         $this->receiveFrom($supplier, $shirt, 2);
@@ -172,6 +180,7 @@ class AutomationTest extends ManufacturingTestCase
 
     public function test_restock_uses_sales_rate_when_it_needs_more_than_the_minimum(): void
     {
+        $this->withoutForecastModule();
         $supplier = $this->supplier();
         $shirt = $this->product('LARIS-1', 10000);
         $this->receiveFrom($supplier, $shirt, 70);

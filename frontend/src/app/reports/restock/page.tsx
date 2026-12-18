@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Can } from "@/components/session";
 import { Icons } from "@/components/icons";
@@ -18,6 +19,7 @@ import { StatCard, StatGrid } from "@/components/ui/stat";
 import { useAdminPage } from "@/hooks/use-admin-page";
 import { useQueryState } from "@/hooks/use-query-state";
 import { buildUrl } from "@/lib/api";
+import { linkHref } from "@/lib/routes";
 import { formatNumber } from "@/lib/format";
 import type { Paginated } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -204,13 +206,22 @@ export default function RestockReportPage() {
         title="Kebutuhan Restock"
         summary="Barang yang perlu dipesan beserta jumlahnya, dihitung dari saldo bebas dan laju keluar."
         actions={
-          <Can ability="reports.export">
-            <Button asChild variant="secondary">
-              <a href={buildUrl("/admin/reports/restock/export", query)} download>
-                <Icons.download /> Unduh Excel
-              </a>
-            </Button>
-          </Can>
+          <>
+            <Can ability="stock-forecast.view">
+              <Button asChild variant="secondary">
+                <Link href={linkHref("/admin/reports/forecast")}>
+                  <Icons.trendingUp /> Prediksi Stok
+                </Link>
+              </Button>
+            </Can>
+            <Can ability="reports.export">
+              <Button asChild variant="secondary">
+                <a href={buildUrl("/admin/reports/restock/export", query)} download>
+                  <Icons.download /> Unduh Excel
+                </a>
+              </Button>
+            </Can>
+          </>
         }
       />
 
