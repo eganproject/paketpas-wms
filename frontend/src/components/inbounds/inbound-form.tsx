@@ -38,7 +38,7 @@ export function InboundForm({ data }: { data: InboundFormData }) {
     note: inbound?.note ?? "",
   });
   const [rows, setRows] = useState<LineRow[]>(() =>
-    initialRows(inbound?.items.map((item) => ({ product_id: item.product_id, quantity: item.quantity, damaged: item.damaged_quantity, cartons: item.carton_quantity ?? 0, loose: item.loose_quantity ?? 0, note: item.note, location_id: item.location_id ?? null }))),
+    initialRows(inbound?.items.map((item) => ({ product_id: item.product_id, quantity: item.quantity, damaged: item.damaged_quantity, cartons: item.carton_quantity ?? 0, loose: item.loose_quantity ?? 0, note: item.note, location_id: item.location_id ?? null, lot_code: item.lot_code ?? null, expiry_date: item.expiry_date ?? null }))),
   );
 
   const catalog: CatalogItem[] = useMemo(
@@ -171,6 +171,7 @@ export function InboundForm({ data }: { data: InboundFormData }) {
         errors={form.errors}
         locations={Array.isArray(data.locations) && data.locations.length ? locationOptions(data.locations, form.values.warehouse_id) : undefined}
         locationRequired={setting("locations.require_inbound") === true}
+        lots={setting("lots.method") !== undefined ? { codeRequired: setting("lots.require_inbound") === true, expiryRequired: setting("lots.require_expiry") === true } : undefined}
       />
     </form>
   );

@@ -93,6 +93,7 @@ export function TransferDetail({ id, variant = "sheet", onDeleted }: { id: strin
   const t = data.transfer;
   const balances = asMap(data.balances);
   const picks = asMap(data.pick_locations ?? []) as Record<string, string>;
+  const lotPicks = asMap(data.pick_lots ?? []) as Record<string, string>;
   const total = t.items.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
@@ -158,6 +159,11 @@ export function TransferDetail({ id, variant = "sheet", onDeleted }: { id: strin
                   {picks[String(item.product_id)] ? (
                     <p className="mt-1 inline-flex items-center gap-1 text-xs text-stone-600">
                       <Icons.mapPin className="size-3.5 text-stone-400" /> Ambil: {picks[String(item.product_id)]}
+                    </p>
+                  ) : null}
+                  {lotPicks[String(item.product_id)] ? (
+                    <p className="mt-1 flex items-center gap-1 text-xs text-stone-600">
+                      <Icons.tag className="size-3.5 text-stone-400" /> Batch ikut pindah: <span className="font-mono">{lotPicks[String(item.product_id)]}</span>
                     </p>
                   ) : null}
                 </div>

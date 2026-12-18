@@ -16,6 +16,8 @@ export interface PackingRow {
   /** Modul Lokasi Rak: saran rak ambil untuk sisa yang belum dikemas. */
   pick_label?: string | null;
   pick_first?: string | null;
+  /** Modul Batch & Kedaluwarsa: batch yang diambil (FIFO/FEFO/LIFO). */
+  lot_label?: string | null;
 }
 
 export interface PackingTotals {

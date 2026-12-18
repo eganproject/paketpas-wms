@@ -53,6 +53,7 @@ export interface TransferShow {
   balances: Record<string, { from: number; to: number }> | unknown[];
   /** Modul Lokasi Rak: product_id → rak ambil di gudang asal (selama draf). */
   pick_locations?: Record<string, string> | unknown[];
+  pick_lots?: Record<string, string> | unknown[];
 }
 
 export interface TransferFormData {

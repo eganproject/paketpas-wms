@@ -11,6 +11,9 @@ export interface ReturnItem {
   condition_summary: string;
   note: string | null;
   product?: { id: number; sku: string; name: string; unit: string } | null;
+  /** Batch & kedaluwarsa (modul Batch & Kedaluwarsa), opsional. */
+  lot_code?: string | null;
+  expiry_date?: string | null;
 }
 
 export interface ForeignItem {

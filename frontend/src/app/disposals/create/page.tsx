@@ -11,7 +11,8 @@ export default function CreateDisposalPage() {
   const bucket = get("bucket");
   const product = get("product");
   const action = get("action");
-  const query = { ...(bucket ? { bucket } : {}), ...(product ? { product } : {}), ...(action ? { action } : {}) };
+  const lot = get("lot");
+  const query = { ...(bucket ? { bucket } : {}), ...(product ? { product } : {}), ...(action ? { action } : {}), ...(lot ? { lot } : {}) };
   const { data, error, refetch } = useDocumentPage<DisposalFormData>("/admin/disposals/create", query, { refetchOnWindowFocus: false });
   const fromGood = (data?.bucket ?? bucket) === "good";
 

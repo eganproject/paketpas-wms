@@ -53,15 +53,23 @@ class StockService
                 // saldo layak jual tidak pernah memuat barang yang penyok.
                 // Lokasi rak baris ini (modul Lokasi Rak): barang layak jual
                 // langsung tercatat di rak; tanpa lokasi masuk antrean putaway.
+                // Batch (modul Batch & Kedaluwarsa): kode dari petugas, atau
+                // nomor dokumen ini bila dikosongkan.
+                $lot = [
+                    'code' => $item->lot_code ?: $inbound->code,
+                    'expiry' => $item->expiry_date,
+                    'cost' => $item->unit_cost,
+                ];
+
                 if ($item->goodQuantity() > 0) {
                     $this->move($item->product_id, 'in', $item->goodQuantity(), $inbound, "Barang masuk {$inbound->code}",
-                        locationId: $item->location_id ? (int) $item->location_id : null);
+                        locationId: $item->location_id ? (int) $item->location_id : null, lot: $lot);
                 }
 
                 if ($item->damaged_quantity > 0) {
                     $this->move(
                         $item->product_id, 'in', $item->damaged_quantity, $inbound,
-                        "Barang masuk rusak {$inbound->code}", StockMovement::BUCKET_DAMAGED,
+                        "Barang masuk rusak {$inbound->code}", StockMovement::BUCKET_DAMAGED, lot: $lot,
                     );
                 }
             }
@@ -133,7 +141,8 @@ class StockService
             }
 
             foreach ($outbound->items as $item) {
-                $this->move($item->product_id, 'in', $item->quantity, $outbound, $description);
+                // Unit kembali ke batch yang tadi dipakai.
+                $this->move($item->product_id, 'in', $item->quantity, $outbound, $description, lot: ['restore' => $outbound]);
             }
 
             $outbound->forceFill([
@@ -168,9 +177,18 @@ class StockService
         }
 
         DB::transaction(function () use ($return) {
+            // Batch barang retur: kode yang diisi petugas, lalu batch yang
+            // dulu dipakai pengiriman resinya, lalu nomor dokumen retur.
+            $shipped = $return->shipment_order_id ? $return->shipmentOrder?->outbound : null;
+            $shipped = $shipped?->isPosted() ? $shipped : null;
+
             foreach ($return->items as $item) {
+                $lot = filled($item->lot_code)
+                    ? ['code' => $item->lot_code, 'expiry' => $item->expiry_date]
+                    : ['restore' => $shipped, 'code' => $return->code];
+
                 if ($item->good_quantity > 0) {
-                    $this->move($item->product_id, 'in', $item->good_quantity, $return, "Penerimaan retur {$return->code}");
+                    $this->move($item->product_id, 'in', $item->good_quantity, $return, "Penerimaan retur {$return->code}", lot: $lot);
                 }
 
                 // Barang rusak tidak menambah stok layak jual, tetapi tetap
@@ -179,6 +197,7 @@ class StockService
                     $this->move(
                         $item->product_id, 'in', $item->damaged_quantity, $return,
                         "Retur rusak {$return->code}", StockMovement::BUCKET_DAMAGED,
+                        lot: $lot + ['restore_bucket' => StockMovement::BUCKET_GOOD],
                     );
                 }
             }
@@ -288,10 +307,14 @@ class StockService
             };
 
             foreach ($disposal->items as $item) {
-                $this->move($item->product_id, 'out', $item->quantity, $disposal, $leaving, $source);
+                // Batch asal bisa dipilih (mis. batch kedaluwarsa); bila
+                // pindah saldo, batch yang sama dibawa ke saldo tujuan.
+                $taken = $this->move($item->product_id, 'out', $item->quantity, $disposal, $leaving, $source,
+                    lot: $item->lot_id ? ['lot_id' => (int) $item->lot_id] : []);
 
                 if ($target !== null) {
-                    $this->move($item->product_id, 'in', $item->quantity, $disposal, $arriving, $target);
+                    $this->move($item->product_id, 'in', $item->quantity, $disposal, $arriving, $target,
+                        lot: ['carry' => $taken['taken'] ?? []]);
                 }
             }
 
@@ -301,7 +324,7 @@ class StockService
             if ($disposal->isRework()) {
                 foreach ($disposal->outputs as $output) {
                     $this->move($output->product_id, 'in', $output->quantity, $disposal,
-                        "Hasil rakit ulang {$disposal->code}", StockMovement::BUCKET_GOOD);
+                        "Hasil rakit ulang {$disposal->code}", StockMovement::BUCKET_GOOD, lot: ['code' => $disposal->code]);
                 }
             }
 
@@ -375,7 +398,8 @@ class StockService
                 $item->increment('replaced_quantity', $quantity);
 
                 $this->move($item->product_id, 'in', $quantity, $disposal,
-                    "Pengganti dari pemasok {$disposal->code}", StockMovement::BUCKET_GOOD);
+                    "Pengganti dari pemasok {$disposal->code}", StockMovement::BUCKET_GOOD,
+                    lot: ['code' => "{$disposal->code}-G{$replacement->id}"]);
             }
 
             $this->finishSupplierReturnIfSettled($disposal);
@@ -416,7 +440,8 @@ class StockService
 
                 if ($backToWarehouse) {
                     $this->move($item->product_id, 'in', $remaining, $disposal,
-                        "Ditolak pemasok, kembali ke gudang {$disposal->code}", $disposal->sourceBucket());
+                        "Ditolak pemasok, kembali ke gudang {$disposal->code}", $disposal->sourceBucket(),
+                        lot: ['restore' => $disposal, 'restore_bucket' => $disposal->sourceBucket()]);
                 }
             }
 
@@ -451,7 +476,8 @@ class StockService
                 $item->increment('cancelled_quantity', $remaining);
 
                 $this->move($item->product_id, 'in', $remaining, $disposal,
-                    "Batal kirim ke pemasok {$disposal->code}", $disposal->sourceBucket());
+                    "Batal kirim ke pemasok {$disposal->code}", $disposal->sourceBucket(),
+                    lot: ['restore' => $disposal, 'restore_bucket' => $disposal->sourceBucket()]);
             }
 
             $disposal->forceFill([
@@ -646,10 +672,14 @@ class StockService
             $to = $transfer->toWarehouse->name;
 
             foreach ($transfer->items as $item) {
-                $this->move($item->product_id, 'out', $item->quantity, $transfer,
+                // Batch yang keluar dari gudang asal (menurut metode
+                // FIFO/LIFO/FEFO) tiba di gudang tujuan dengan kode,
+                // tanggal masuk, dan kedaluwarsa yang sama.
+                $taken = $this->move($item->product_id, 'out', $item->quantity, $transfer,
                     "Pindah stok {$transfer->code} ke {$to}", StockMovement::BUCKET_GOOD, (int) $transfer->from_warehouse_id);
                 $this->move($item->product_id, 'in', $item->quantity, $transfer,
-                    "Pindah stok {$transfer->code} dari {$from}", StockMovement::BUCKET_GOOD, (int) $transfer->to_warehouse_id);
+                    "Pindah stok {$transfer->code} dari {$from}", StockMovement::BUCKET_GOOD, (int) $transfer->to_warehouse_id,
+                    lot: ['carry' => $taken['taken'] ?? []]);
             }
 
             $this->moveTransferCartons($transfer);
@@ -712,14 +742,17 @@ class StockService
     {
         DB::transaction(function () use ($order, $outputs) {
             foreach ($outputs as $output) {
+                // Satu batch per perintah produksi, dengan HPP produksinya.
+                $lot = ['code' => $order->code, 'cost' => $output->good_quantity > 0 ? $output->unit_cost : null];
+
                 if ($output->good_quantity > 0) {
-                    $this->move($output->product_id, 'in', $output->good_quantity, $order, "Hasil produksi {$order->code}");
+                    $this->move($output->product_id, 'in', $output->good_quantity, $order, "Hasil produksi {$order->code}", lot: $lot);
                 }
 
                 if ($output->reject_quantity > 0) {
                     $this->move(
                         $output->product_id, 'in', $output->reject_quantity, $order,
-                        "Hasil produksi cacat {$order->code}", StockMovement::BUCKET_DAMAGED,
+                        "Hasil produksi cacat {$order->code}", StockMovement::BUCKET_DAMAGED, lot: $lot,
                     );
                 }
             }
@@ -746,7 +779,8 @@ class StockService
         ?int $warehouseId = null,
         ?int $locationId = null,
         bool $strictLocation = true,
-    ): void {
+        array $lot = [],
+    ): ?array {
         // Kunci baris agar dua dokumen tidak menghitung saldo dari angka yang sama.
         $product = Product::lockForUpdate()->findOrFail($productId);
 
@@ -809,6 +843,19 @@ class StockService
             $locationId, $reference, $description, $strictLocation,
         );
 
+        // Rincian per batch (modul Batch & Kedaluwarsa): batch mana yang
+        // masuk/keluar menurut metode FIFO/LIFO/FEFO klien.
+        $lots = app(\App\Lots\LotLedger::class);
+        $outcome = $lots->afterMove(
+            $product, $warehouseId, $bucket, $type, $quantity, $warehouseBalance,
+            $reference, $description, $lot,
+        );
+
+        // HPP mutasi: rata-rata bergerak, atau harga pokok batch yang benar-
+        // benar bergerak bila metode HPP klien "ikuti batch" (FIFO/FEFO).
+        $lotCosting = $outcome !== null && $lots->lotCosting();
+        $unitCost = $lotCosting && $outcome['unit_cost'] !== null ? $outcome['unit_cost'] : $product->cost;
+
         StockMovement::create([
             'product_id' => $product->id,
             'warehouse_id' => $warehouseId,
@@ -818,12 +865,18 @@ class StockService
             'balance_after' => $balance,
             'warehouse_balance_after' => $warehouseBalance,
             // HPP saat mutasi, dasar nilai jurnal persediaan (modul Akuntansi).
-            'unit_cost' => $product->cost,
+            'unit_cost' => $unitCost,
             'reference_type' => $reference->getMorphClass(),
             'reference_id' => $reference->getKey(),
             'description' => $description,
             'user_id' => auth()->id(),
         ]);
+
+        if ($lotCosting) {
+            $lots->refreshProductCost($product);
+        }
+
+        return $outcome;
     }
 
     /**

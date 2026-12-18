@@ -86,6 +86,10 @@ class StoreReturnReceiptRequest extends FormRequest
             'items.*.good_quantity' => ['required', 'integer', 'min:0'],
             'items.*.damaged_quantity' => ['required', 'integer', 'min:0'],
             'items.*.note' => ['nullable', 'string', 'max:255'],
+            // Modul Batch & Kedaluwarsa (opsional): kosong = kembali ke batch
+            // yang dulu dipakai pengiriman resinya.
+            'items.*.lot_code' => ['nullable', 'string', 'max:60'],
+            'items.*.expiry_date' => ['nullable', 'date'],
         ];
     }
 
@@ -107,9 +111,13 @@ class StoreReturnReceiptRequest extends FormRequest
 
                 // Layak jual selalu dihitung dari jumlah dikurangi rusak; nilai
                 // kiriman form diabaikan supaya stok tidak bisa digelembungkan.
+                $lots = app(\App\Lots\LotLedger::class)->enabled();
+
                 return array_merge($item, [
                     'good_quantity' => max(0, $quantity - $damaged),
                     'damaged_quantity' => $damaged,
+                    'lot_code' => $lots && filled($item['lot_code'] ?? null) ? \App\Lots\LotLedger::normalizeCode($item['lot_code']) : null,
+                    'expiry_date' => $lots && filled($item['expiry_date'] ?? null) ? $item['expiry_date'] : null,
                 ]);
             })
             ->values()

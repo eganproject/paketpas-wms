@@ -313,13 +313,15 @@ class InboundController extends Controller implements HasMiddleware
      */
     protected function mergeLines(array $lines): array
     {
-        // Satu baris per barang per lokasi rak: barang yang sama boleh dibagi
-        // ke beberapa rak.
+        // Satu baris per barang per lokasi rak per batch: barang yang sama
+        // boleh dibagi ke beberapa rak dan beberapa batch.
         return collect($lines)
-            ->groupBy(fn ($line) => $line['product_id'].'|'.($line['location_id'] ?? ''))
+            ->groupBy(fn ($line) => $line['product_id'].'|'.($line['location_id'] ?? '').'|'.($line['lot_code'] ?? '').'|'.($line['expiry_date'] ?? ''))
             ->map(fn ($group) => [
                 'product_id' => (int) $group->first()['product_id'],
                 'location_id' => filled($group->first()['location_id'] ?? null) ? (int) $group->first()['location_id'] : null,
+                'lot_code' => $group->first()['lot_code'] ?? null,
+                'expiry_date' => $group->first()['expiry_date'] ?? null,
                 'quantity' => (int) $group->sum('quantity'),
                 'carton_quantity' => (int) $group->sum('carton_quantity'),
                 'loose_quantity' => (int) $group->sum('loose_quantity'),

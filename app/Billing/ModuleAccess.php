@@ -45,6 +45,8 @@ class ModuleAccess
 
     public const SETTLEMENTS = 'settlement_recon';
 
+    public const LOTS = 'lot_tracking';
+
     /**
      * Modul yang bisa dijual terpisah.
      *
@@ -83,6 +85,11 @@ class ModuleAccess
             'label' => 'Lokasi Rak',
             'description' => 'Kode lokasi rak/bin per gudang, stok per lokasi, putaway saat barang masuk, saran lokasi ambil di packing list, pindah antar rak, opname per rak, dan label QR lokasi.',
             'abilities' => ['locations.', 'location-moves.'],
+        ],
+        self::LOTS => [
+            'label' => 'Batch & Kedaluwarsa',
+            'description' => 'Kode batch/lot dan tanggal kedaluwarsa per barang per gudang, metode keluar FIFO/FEFO/LIFO, saran batch ambil di packing list, peringatan mendekati kedaluwarsa, dan HPP per batch (FIFO/FEFO).',
+            'abilities' => ['lots.'],
         ],
         self::MATERIALS => [
             'label' => 'Bahan Baku',

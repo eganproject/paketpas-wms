@@ -13,7 +13,7 @@ import { Sku } from "@/components/domain/product";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/feedback";
-import { Input } from "@/components/ui/input";
+import { DateInput, Input } from "@/components/ui/input";
 import { formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { ProductPicker } from "./product-picker";
@@ -39,6 +39,9 @@ export interface LineRow {
   missing: number | "";
   actual: number | "";
   note: string;
+  /** Retur (modul Batch & Kedaluwarsa): kosong = kembali ke batch pengirimannya. */
+  lot_code?: string;
+  expiry_date?: string;
 }
 
 let sequence = 0;
@@ -84,8 +87,11 @@ export function LineEditor({
   bucket = "good",
   error,
   errorKeys,
+  withLots = false,
 }: {
   mode: "adjustment" | "return";
+  /** Kolom batch & kedaluwarsa opsional (retur, modul Batch & Kedaluwarsa). */
+  withLots?: boolean;
   products: LineProduct[];
   rows: LineRow[];
   onChange: (rows: LineRow[]) => void;
@@ -201,6 +207,20 @@ export function LineEditor({
                           ? `Bisa dirakit: ${formatNumber(product.available_stock ?? product.stock)} ${product.unit}, isinya dipecah saat disimpan`
                           : `Stok tersedia: ${formatNumber(product.available_stock ?? product.stock)} ${product.unit}`}
                       </p>
+                    ) : null}
+                    {withLots && !adjustment ? (
+                      <div className="grid grid-cols-2 gap-2 pt-1 sm:max-w-md">
+                        <Input
+                          aria-label={`Kode batch baris ${index + 1}`}
+                          value={row.lot_code ?? ""}
+                          maxLength={60}
+                          placeholder="Batch (opsional)"
+                          title="Kosong = kembali ke batch yang dulu dikirim"
+                          className="h-9 font-mono uppercase"
+                          onChange={(e) => patch(row.key, { lot_code: e.target.value.toUpperCase() })}
+                        />
+                        <DateInput aria-label={`Kedaluwarsa baris ${index + 1}`} value={row.expiry_date ?? ""} placeholder="Kedaluwarsa" onChange={(e) => patch(row.key, { expiry_date: e.target.value })} />
+                      </div>
                     ) : null}
                   </div>
 
@@ -342,6 +362,8 @@ export function returnPayload(rows: LineRow[]) {
         damaged_quantity: damaged,
         missing_quantity: missing,
         note: r.note || null,
+        ...(r.lot_code ? { lot_code: r.lot_code } : {}),
+        ...(r.expiry_date ? { expiry_date: r.expiry_date } : {}),
       };
     });
 }

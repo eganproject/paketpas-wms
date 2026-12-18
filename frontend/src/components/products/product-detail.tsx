@@ -1,5 +1,6 @@
 "use client";
 
+import { LotBadge } from "@/components/lots/lot-badge";
 import Link from "next/link";
 import { useState } from "react";
 import { Can, useSession } from "@/components/session";
@@ -58,6 +59,8 @@ export interface ProductShow {
   warehouse_stocks?: Array<{ id: number; name: string; is_default: boolean; stock: number; damaged_stock: number }>;
   /** Saldo per lokasi rak (kosong bila modul Lokasi Rak tertutup). */
   location_stocks?: Array<{ warehouse_id: number; location_id: number; code: string; zone: string | null; is_active: boolean; stock: number; damaged_stock: number }>;
+  /** Saldo per batch, urut menurut metode keluar (modul Batch & Kedaluwarsa). */
+  lot_stocks?: import("@/components/lots/types").LotRow[];
 }
 
 /** Berapa paket yang bisa dirakit dari satu komponen (sama dengan ProductBundleItem::availableSets). */
@@ -146,6 +149,25 @@ export function ProductDetail({ id, variant = "sheet" }: { id: string | number; 
                         <span className="tabular text-stone-600">{formatNumber(l.stock)}</span>
                         {l.damaged_stock > 0 ? <span className="tabular text-red-600">+{formatNumber(l.damaged_stock)}</span> : null}
                       </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            {!isBundle && (data.lot_stocks?.length ?? 0) > 0 ? (
+              <div className="mt-3 border-t border-line pt-3">
+                <p className="mb-1.5 flex items-center justify-between text-xs text-stone-500">
+                  <span>Batch (urutan keluar)</span>
+                  <Link href={`/lots?search=${encodeURIComponent(product.sku)}`} className="underline-offset-2 hover:underline">
+                    Semua batch
+                  </Link>
+                </p>
+                <ul className="flex flex-wrap gap-1.5" aria-label="Stok per batch">
+                  {data.lot_stocks!.slice(0, 12).map((l) => (
+                    <li key={l.id} className="inline-flex items-center gap-1">
+                      <LotBadge code={l.lot_code} expiry={l.expiry_date} status={l.expiry_status} href={`/lots/detail?id=${l.id}`} />
+                      <span className="tabular text-xs text-stone-600">{formatNumber(l.stock)}</span>
+                      {l.damaged_stock > 0 ? <span className="tabular text-xs text-red-600">+{formatNumber(l.damaged_stock)}</span> : null}
                     </li>
                   ))}
                 </ul>

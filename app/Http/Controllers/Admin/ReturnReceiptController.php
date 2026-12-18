@@ -451,14 +451,17 @@ class ReturnReceiptController extends Controller implements HasMiddleware
      */
     protected function mergeLines(array $lines): array
     {
+        // Satu baris per barang per batch (modul Batch & Kedaluwarsa).
         return collect($lines)
-            ->groupBy('product_id')
-            ->map(function ($group, $productId) {
+            ->groupBy(fn ($line) => $line['product_id'].'|'.($line['lot_code'] ?? '').'|'.($line['expiry_date'] ?? ''))
+            ->map(function ($group) {
                 $quantity = (int) $group->sum('quantity');
                 $damaged = (int) $group->sum('damaged_quantity');
 
                 return [
-                    'product_id' => (int) $productId,
+                    'product_id' => (int) $group->first()['product_id'],
+                    'lot_code' => $group->first()['lot_code'] ?? null,
+                    'expiry_date' => $group->first()['expiry_date'] ?? null,
                     'quantity' => $quantity,
                     // Sisa terhadap jumlah pada resi dihitung sebagai hilang.
                     'good_quantity' => (int) $group->sum('good_quantity'),

@@ -259,7 +259,17 @@ class OutboundController extends Controller implements HasMiddleware
                 ->map(fn ($suggestion) => $suggestion + ['label' => \App\Locations\LocationLedger::describe($suggestion)]);
         }
 
-        return view('admin.outbounds.show', compact('outbound') + ['pick_locations' => $pickLocations]);
+        // Modul Batch & Kedaluwarsa: batch yang akan terpotong (FIFO/FEFO/LIFO).
+        $pickLots = [];
+        $lots = app(\App\Lots\LotLedger::class);
+
+        if (! $outbound->isPosted() && $lots->enabled()) {
+            $needs = $outbound->items->groupBy('product_id')->map(fn ($items) => (int) $items->sum('quantity'))->all();
+            $pickLots = collect($lots->suggest($outbound->warehouseId(), $needs))
+                ->map(fn ($suggestion) => $suggestion + ['label' => \App\Lots\LotLedger::describe($suggestion)]);
+        }
+
+        return view('admin.outbounds.show', compact('outbound') + ['pick_locations' => $pickLocations, 'pick_lots' => $pickLots]);
     }
 
     public function edit(Outbound $outbound): View|RedirectResponse

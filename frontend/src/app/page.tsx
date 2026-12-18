@@ -16,7 +16,7 @@ import { StatCard } from "@/components/ui/stat";
 import { useAdminPage } from "@/hooks/use-admin-page";
 import { useQueryState } from "@/hooks/use-query-state";
 import { buildUrl } from "@/lib/api";
-import { formatDateTime, formatNumber } from "@/lib/format";
+import { formatDate, formatDateTime, formatNumber } from "@/lib/format";
 import { adminToApp, linkHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
@@ -63,6 +63,21 @@ interface DashboardData {
       warehouse: string | null;
       ship_by: string;
       overdue: boolean;
+    }>;
+  } | null;
+  /** Modul Batch & Kedaluwarsa: batch berisi yang sudah/segera kedaluwarsa; null bila mati. */
+  expiry?: {
+    days: number;
+    expired: number;
+    near: number;
+    lots: Array<{
+      id: number;
+      lot_code: string;
+      expiry_date: string | null;
+      days_to_expiry: number | null;
+      stock: number;
+      product: { id: number; sku: string; name: string; unit: string } | null;
+      warehouse: string | null;
     }>;
   } | null;
 }
@@ -147,6 +162,51 @@ function ShipSlaCard({ sla }: { sla: NonNullable<DashboardData["sla"]> }) {
   );
 }
 
+function ExpiryCard({ expiry }: { expiry: NonNullable<DashboardData["expiry"]> }) {
+  return (
+    <Card className={cn("overflow-hidden ring-1", expiry.expired > 0 ? "ring-red-200" : "ring-amber-200")}>
+      <CardHeader
+        title={
+          expiry.expired > 0
+            ? `${formatNumber(expiry.expired)} batch sudah kedaluwarsa`
+            : `${formatNumber(expiry.near)} batch kedaluwarsa dalam ${expiry.days} hari`
+        }
+        description={
+          expiry.expired > 0
+            ? `${expiry.near > 0 ? `${formatNumber(expiry.near)} batch lain segera menyusul. ` : ""}Pindahkan ke karantina supaya tidak terkirim ke pembeli.`
+            : "Prioritaskan penjualannya atau atur promo sebelum tanggalnya lewat."
+        }
+        action={
+          <Button asChild size="sm" variant="secondary">
+            <Link href={`/lots?status=${expiry.expired > 0 ? "expired" : "near"}`}>
+              Buka Batch <Icons.chevronRight />
+            </Link>
+          </Button>
+        }
+      />
+      <ul className="divide-y divide-line">
+        {expiry.lots.map((lot) => {
+          const expired = (lot.days_to_expiry ?? 1) <= 0;
+          return (
+            <li key={lot.id} className="flex items-center gap-3 px-5 py-2.5 text-sm">
+              <span className={cn("w-28 shrink-0 font-semibold tabular-nums", expired ? "text-red-700" : "text-amber-700")}>{formatDate(lot.expiry_date)}</span>
+              <div className="min-w-0 flex-1">
+                <Link href={`/lots/detail?id=${lot.id}`} className="block truncate text-ink underline-offset-4 hover:underline">
+                  {lot.product?.name ?? "Barang"} <span className="font-mono text-xs text-stone-500">{lot.lot_code}</span>
+                </Link>
+                <p className="truncate text-xs text-stone-500">{[lot.product?.sku, lot.warehouse].filter(Boolean).join(" · ")}</p>
+              </div>
+              <span className="shrink-0 tabular text-xs text-stone-600">
+                {formatNumber(lot.stock)} {lot.product?.unit}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
+  );
+}
+
 export default function DashboardPage() {
   const { query } = useQueryState();
   const { can, session } = useSession();
@@ -211,6 +271,7 @@ export default function DashboardPage() {
       ) : null}
 
       {data?.sla && data.sla.count > 0 ? <ShipSlaCard sla={data.sla} /> : null}
+      {data?.expiry && data.expiry.expired + data.expiry.near > 0 ? <ExpiryCard expiry={data.expiry} /> : null}
 
       {/* Pintasan di atas supaya pekerjaan harian bisa dibuka tanpa menggulir. */}
       {shortcuts.length ? (

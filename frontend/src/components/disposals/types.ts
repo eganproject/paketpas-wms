@@ -20,6 +20,8 @@ export interface DisposalItem {
   cancelled_quantity: number;
   outstanding_quantity: number;
   product?: DisposalProduct | null;
+  /** Batch asal (modul Batch & Kedaluwarsa). */
+  lot?: { id: number; lot_code: string; expiry_date: string | null } | null;
 }
 
 export interface DisposalOutput {

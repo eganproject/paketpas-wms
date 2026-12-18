@@ -20,6 +20,17 @@ class ProductCost
             return;
         }
 
+        // Metode HPP "ikuti batch" (FIFO/FEFO): HPP barang adalah rata-rata
+        // lapisan batch yang tersisa, dan harga pokok batch ini sudah dicatat
+        // saat stoknya masuk.
+        $lots = app(\App\Lots\LotLedger::class);
+
+        if ($lots->lotCosting()) {
+            $lots->refreshProductCost($product->refresh());
+
+            return;
+        }
+
         $old = $product->cost === null ? null : (float) $product->cost;
         $stockBefore = max(0, $stockBefore);
 

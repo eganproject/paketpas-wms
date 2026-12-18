@@ -42,6 +42,9 @@ class StoreInboundRequest extends FormRequest
             'items.*.units_per_carton' => ['nullable', 'integer', 'min:1'],
             'items.*.damaged_quantity' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'items.*.note' => ['nullable', 'string', 'max:255'],
+            // Modul Batch & Kedaluwarsa: kode batch dan tanggal kedaluwarsa.
+            'items.*.lot_code' => [$this->lotsEnabled() && module_setting('lots.require_inbound') ? 'required' : 'nullable', 'string', 'max:60'],
+            'items.*.expiry_date' => [$this->lotsEnabled() && module_setting('lots.require_expiry') ? 'required' : 'nullable', 'date'],
             // Modul Lokasi Rak: rak tujuan barang layak jual (putaway langsung).
             'items.*.location_id' => [
                 $this->locationsEnabled() && module_setting('locations.require_inbound') ? 'required' : 'nullable',
@@ -49,6 +52,11 @@ class StoreInboundRequest extends FormRequest
                 TenantRule::exists('warehouse_locations')->where('is_active', true),
             ],
         ];
+    }
+
+    protected function lotsEnabled(): bool
+    {
+        return app(\App\Lots\LotLedger::class)->enabled();
     }
 
     protected function locationsEnabled(): bool
@@ -127,10 +135,14 @@ class StoreInboundRequest extends FormRequest
             ->pluck('units_per_carton', 'id');
 
         $locations = $this->locationsEnabled();
+        $lots = $this->lotsEnabled();
 
-        $items = $items->map(function (array $item) use ($perCarton, $locations) {
+        $items = $items->map(function (array $item) use ($perCarton, $locations, $lots) {
             // Modul Lokasi Rak mati: lokasi dari form diabaikan.
             $item['location_id'] = $locations && filled($item['location_id'] ?? null) ? $item['location_id'] : null;
+            // Modul Batch mati: batch dari form diabaikan. Kode batch huruf besar.
+            $item['lot_code'] = $lots && filled($item['lot_code'] ?? null) ? \App\Lots\LotLedger::normalizeCode($item['lot_code']) : null;
+            $item['expiry_date'] = $lots && filled($item['expiry_date'] ?? null) ? $item['expiry_date'] : null;
 
             $cartons = is_numeric($item['carton_quantity'] ?? null) ? (int) $item['carton_quantity'] : 0;
             $per = (int) ($perCarton[(int) $item['product_id']] ?? 0);
@@ -174,6 +186,8 @@ class StoreInboundRequest extends FormRequest
             'date' => 'tanggal',
             'warehouse_id' => 'gudang',
             'items.*.location_id' => 'lokasi rak',
+            'items.*.lot_code' => 'kode batch',
+            'items.*.expiry_date' => 'tanggal kedaluwarsa',
             'supplier_id' => 'pemasok',
             'reference' => 'nomor referensi',
             'note' => 'catatan',
