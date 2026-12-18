@@ -76,6 +76,11 @@ class RolePermissionSeeder extends Seeder
             'location-moves.view' => 'Melihat putaway & pindah lokasi',
             'location-moves.create' => 'Putaway & memindah barang antar lokasi rak',
         ],
+        'Picking Gelombang' => [
+            'pick-batches.view' => 'Melihat picking gelombang',
+            'pick-batches.create' => 'Membuat & membatalkan gelombang',
+            'pick-batches.pick' => 'Mengambil barang & menyortir ke pesanan (scan di HP)',
+        ],
         'Batch & Kedaluwarsa' => [
             'lots.view' => 'Melihat batch & tanggal kedaluwarsa',
             'lots.manage' => 'Mengubah kode batch & tanggal kedaluwarsa, mengatur metode FIFO/LIFO/FEFO',
@@ -362,6 +367,7 @@ class RolePermissionSeeder extends Seeder
                 'disposals.view', 'disposals.create', 'disposals.post',
                 'warehouses.view', 'transfers.view', 'transfers.create', 'transfers.post',
                 'locations.view', 'location-moves.view', 'location-moves.create',
+                'pick-batches.view', 'pick-batches.create', 'pick-batches.pick',
                 'lots.view',
                 'claims.view', 'claims.create',
                 'stock-forecast.view',

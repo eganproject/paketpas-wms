@@ -78,6 +78,10 @@ class Navigation
                             'keywords' => 'barang keluar penjualan manual reguler pengiriman outbound delivery note surat jalan'],
                     ]],
                     ['label' => 'Stasiun Gudang', 'icon' => 'packing', 'tabs' => [
+                        ['label' => 'Picking Gelombang', 'icon' => 'layers', 'route' => 'admin.pick-batches.index',
+                            'match' => 'admin.pick-batches.*', 'can' => 'pick-batches.view',
+                            'create' => ['route' => 'admin.pick-batches.create', 'can' => 'pick-batches.create'],
+                            'keywords' => 'picking gelombang batch picking wave ambil barang sekali jalan sortir slot troli rute rak'],
                         ['label' => 'QC Kemas', 'icon' => 'packing', 'route' => 'admin.outbounds.marketplace',
                             'match' => ['admin.outbounds.marketplace', 'admin.outbounds.scan'], 'can' => 'outbounds.scan',
                             'keywords' => 'qc kemas stasiun packing scan qc resi pesanan marketplace'],

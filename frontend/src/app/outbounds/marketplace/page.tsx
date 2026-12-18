@@ -47,6 +47,8 @@ interface PackagePayload {
   items: PackageItem[];
   bundles: Array<{ sku: string | null; name: string | null; quantity: number }>;
   progress: ScanProgress;
+  /** Slot sortir bila resi ini ikut picking gelombang. */
+  pick_batch?: { batch_id: number; code: string; slot: number; sorted: boolean } | null;
 }
 
 interface Completed {
@@ -483,6 +485,18 @@ function Station({ data }: { data: StationData }) {
                       {[pkg.outbound.marketplace, pkg.outbound.recipient, pkg.outbound.order_number].filter(Boolean).join(" · ")}
                     </p>
                   </div>
+                  {pkg.pick_batch ? (
+                    <span
+                      className={cn(
+                        "shrink-0 rounded-lg px-2.5 py-1 text-center leading-tight",
+                        pkg.pick_batch.sorted ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800",
+                      )}
+                      title={`Picking gelombang ${pkg.pick_batch.code}${pkg.pick_batch.sorted ? "" : " · belum lengkap disortir"}`}
+                    >
+                      <span className="block text-[10px] font-medium uppercase">Slot</span>
+                      <span className="block font-mono text-lg font-bold">{pkg.pick_batch.slot}</span>
+                    </span>
+                  ) : null}
                   <Button variant="ghost" size="icon-sm" onClick={reset} aria-label="Lepas paket ini" title="Lepas paket ini">
                     <Icons.close />
                   </Button>

@@ -142,6 +142,9 @@ class OutboundMarketplaceController extends Controller implements HasMiddleware
                 'composition' => $bundle->composition,
             ])->values(),
             'progress' => $this->scanner->progress($outbound),
+            // Slot sortir bila resi ini ikut picking gelombang: packer tahu
+            // di slot mana barangnya menunggu.
+            'pick_batch' => $order ? app(\App\Picking\BatchPicker::class)->slotFor($order) : null,
             'urls' => [
                 'item' => route('admin.outbounds.scan.item', $outbound),
                 'damaged' => route('admin.outbounds.scan.damaged', $outbound),
@@ -300,6 +303,12 @@ class OutboundMarketplaceController extends Controller implements HasMiddleware
             $scanned = $existing
                 ? $existing->items->groupBy('product_id')->map(fn ($items) => (int) $items->sum('scanned_quantity'))
                 : collect();
+
+            // Picking gelombang: barang yang sudah lengkap disortir ke slot resi
+            // ini dianggap sudah discan, bila setelannya menyala.
+            foreach (app(\App\Picking\BatchPicker::class)->sortedQuantities($order) as $productId => $sorted) {
+                $scanned[$productId] = max((int) ($scanned[$productId] ?? 0), $sorted);
+            }
 
             $outbound->items()->delete();
             $outbound->bundles()->delete();

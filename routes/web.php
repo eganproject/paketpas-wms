@@ -36,6 +36,7 @@ use App\Http\Controllers\Admin\OutboundMarketplaceController;
 use App\Http\Controllers\Admin\OutboundScanController;
 use App\Http\Controllers\Admin\OwnerReportController;
 use App\Http\Controllers\Admin\PackingListController;
+use App\Http\Controllers\Admin\PickBatchController;
 use App\Http\Controllers\Admin\PayrollComponentController;
 use App\Http\Controllers\Admin\PayrollEmployeeController;
 use App\Http\Controllers\Admin\PayrollRunController;
@@ -266,6 +267,23 @@ Route::middleware('auth')
             Route::resource('locations', LocationController::class)->only(['index', 'show', 'store', 'update', 'destroy']);
             Route::get('location-moves/stock', [LocationMoveController::class, 'stock'])->name('location-moves.stock');
             Route::resource('location-moves', LocationMoveController::class)->only(['index', 'create', 'store', 'show']);
+        });
+
+        // Picking gelombang (modul berbayar). Lihat docs/PICKING-GELOMBANG.md.
+        Route::middleware('module:batch_picking')->group(function () {
+            Route::get('pick-batches', [PickBatchController::class, 'index'])->name('pick-batches.index');
+            Route::get('pick-batches/create', [PickBatchController::class, 'create'])->name('pick-batches.create');
+            Route::post('pick-batches', [PickBatchController::class, 'store'])->name('pick-batches.store');
+            Route::get('pick-batches/{pickBatch}', [PickBatchController::class, 'show'])->whereNumber('pickBatch')->name('pick-batches.show');
+            Route::get('pick-batches/{pickBatch}/pick', [PickBatchController::class, 'pick'])->whereNumber('pickBatch')->name('pick-batches.pick');
+            Route::post('pick-batches/{pickBatch}/pick/scan', [PickBatchController::class, 'scanPick'])->whereNumber('pickBatch')->name('pick-batches.pick.scan');
+            Route::post('pick-batches/{pickBatch}/pick/items/{item}/short', [PickBatchController::class, 'short'])->whereNumber(['pickBatch', 'item'])->name('pick-batches.pick.short');
+            Route::post('pick-batches/{pickBatch}/pick/items/{item}/reset', [PickBatchController::class, 'resetItem'])->whereNumber(['pickBatch', 'item'])->name('pick-batches.pick.reset');
+            Route::post('pick-batches/{pickBatch}/pick/finish', [PickBatchController::class, 'finishPicking'])->whereNumber('pickBatch')->name('pick-batches.pick.finish');
+            Route::get('pick-batches/{pickBatch}/sort', [PickBatchController::class, 'sort'])->whereNumber('pickBatch')->name('pick-batches.sort');
+            Route::post('pick-batches/{pickBatch}/sort/scan', [PickBatchController::class, 'scanSort'])->whereNumber('pickBatch')->name('pick-batches.sort.scan');
+            Route::post('pick-batches/{pickBatch}/finish', [PickBatchController::class, 'finish'])->whereNumber('pickBatch')->name('pick-batches.finish');
+            Route::post('pick-batches/{pickBatch}/cancel', [PickBatchController::class, 'cancel'])->whereNumber('pickBatch')->name('pick-batches.cancel');
         });
 
         // Batch & kedaluwarsa (modul berbayar). Lihat docs/BATCH-KEDALUWARSA.md.

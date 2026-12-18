@@ -33,6 +33,8 @@ class ModuleAccess
 
     public const LOCATIONS = 'bin_locations';
 
+    public const BATCH_PICKING = 'batch_picking';
+
     public const MATERIALS = 'materials';
 
     public const PURCHASING = 'purchasing';
@@ -88,6 +90,11 @@ class ModuleAccess
             'label' => 'Lokasi Rak',
             'description' => 'Kode lokasi rak/bin per gudang, stok per lokasi, putaway saat barang masuk, saran lokasi ambil di packing list, pindah antar rak, opname per rak, dan label QR lokasi.',
             'abilities' => ['locations.', 'location-moves.'],
+        ],
+        self::BATCH_PICKING => [
+            'label' => 'Picking Gelombang',
+            'description' => 'Pesanan dikelompokkan jadi satu gelombang: barang diambil sekali jalan per SKU dan rak (rute urut lokasi), scan verifikasi di HP supaya tidak salah ambil, lalu disortir ke slot per pesanan sebelum QC Kemas.',
+            'abilities' => ['pick-batches.'],
         ],
         self::LOTS => [
             'label' => 'Batch & Kedaluwarsa',

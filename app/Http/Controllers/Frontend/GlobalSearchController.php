@@ -154,6 +154,22 @@ class GlobalSearchController extends Controller
                 ],
             ],
             [
+                'key' => 'pick-batches',
+                'label' => 'Picking Gelombang',
+                'can' => 'pick-batches.view',
+                'query' => fn (string $term) => \App\Models\PickBatch::query()
+                    ->select(['id', 'code', 'status'])
+                    ->where(fn (Builder $q) => $this->prefix($q, 'code', $term))
+                    ->latest('id'),
+                'map' => fn (\App\Models\PickBatch $batch) => [
+                    'id' => 'pick-batch-'.$batch->id,
+                    'title' => $batch->code,
+                    'subtitle' => 'Picking gelombang · '.$batch->statusLabel(),
+                    'href' => route('admin.pick-batches.show', $batch),
+                    'icon' => 'layers',
+                ],
+            ],
+            [
                 'key' => 'outbounds',
                 'label' => 'Barang Keluar',
                 'can' => 'outbounds.view',
