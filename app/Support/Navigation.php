@@ -358,6 +358,9 @@ class Navigation
                         ['label' => 'Kebutuhan Restock', 'icon' => 'restock', 'route' => 'admin.reports.restock',
                             'match' => 'admin.reports.restock', 'can' => 'reports.view',
                             'keywords' => 'restock reorder menipis pembelian'],
+                        ['label' => 'Prediksi Stok', 'icon' => 'trending-up', 'route' => 'admin.reports.forecast',
+                            'match' => 'admin.reports.forecast*', 'can' => 'stock-forecast.view',
+                            'keywords' => 'prediksi stok habis kapan habis kecepatan jual laju penjualan pesan ulang reorder point lead time waktu tunggu stok mati dead stock tidak laku barang diam slow moving'],
                     ]],
                     ['label' => 'Laporan Penjualan', 'icon' => 'trending-up', 'tabs' => [
                         // Ringkasan Bisnis punya tab isi sendiri (?tab=) di dalam halamannya.

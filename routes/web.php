@@ -55,6 +55,7 @@ use App\Http\Controllers\Admin\ReturnReceiptController;
 use App\Http\Controllers\Admin\ReturnScanController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\ShipmentOrderCancellationController;
+use App\Http\Controllers\Admin\StockForecastController;
 use App\Http\Controllers\Admin\ShipmentOrderDeadlineController;
 use App\Http\Controllers\Admin\ShipmentOrderWarehouseController;
 use App\Http\Controllers\Admin\ShipmentSkuMatchController;
@@ -157,6 +158,11 @@ Route::middleware('auth')
         Route::get('reports/stock', [StockReportController::class, 'index'])->name('reports.stock');
         Route::get('reports/restock/export', [RestockReportController::class, 'export'])->name('reports.restock.export');
         Route::get('reports/restock', [RestockReportController::class, 'index'])->name('reports.restock');
+        Route::middleware('module:stock_forecast')->group(function () {
+            Route::get('reports/forecast', [StockForecastController::class, 'index'])->name('reports.forecast');
+            Route::get('reports/forecast/export', [StockForecastController::class, 'export'])->name('reports.forecast.export');
+            Route::post('reports/forecast/draft-po', [StockForecastController::class, 'draftPurchaseOrders'])->name('reports.forecast.draft-po');
+        });
 
         Route::get('inbounds/export', [InboundController::class, 'export'])->name('inbounds.export');
         Route::post('inbounds/{inbound}/submit', [InboundController::class, 'submit'])->name('inbounds.submit');

@@ -226,6 +226,10 @@ class RolePermissionSeeder extends Seeder
             'settlements.view' => 'Melihat rekonsiliasi dana pencairan marketplace',
             'settlements.update' => 'Menandai selisih dana sudah diperiksa & menarik ulang pencairan',
         ],
+        'Prediksi Restock & Stok Mati' => [
+            'stock-forecast.view' => 'Melihat prediksi stok habis, saran pesan ulang, dan stok mati',
+            'stock-forecast.export' => 'Mengunduh Excel prediksi stok dan stok mati',
+        ],
         'Akuntansi' => [
             'accounts.view' => 'Melihat bagan akun',
             'accounts.update' => 'Menambah dan mengubah akun',
@@ -354,6 +358,7 @@ class RolePermissionSeeder extends Seeder
                 'warehouses.view', 'transfers.view', 'transfers.create', 'transfers.post',
                 'locations.view', 'location-moves.view', 'location-moves.create',
                 'lots.view',
+                'stock-forecast.view',
             ])->pluck('id'),
         );
 

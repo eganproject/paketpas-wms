@@ -46,6 +46,7 @@ class ModuleAccess
     public const SETTLEMENTS = 'settlement_recon';
 
     public const LOTS = 'lot_tracking';
+    public const STOCK_FORECAST = 'stock_forecast';
 
     /**
      * Modul yang bisa dijual terpisah.
@@ -121,6 +122,11 @@ class ModuleAccess
             'label' => 'Rekonsiliasi Dana Marketplace',
             'description' => 'Cocokkan dana pencairan Shopee/TikTok Shop dengan pesanan: dana belum cair, selisih dari rincian dana, dana cair untuk pesanan batal/retur, ringkasan per toko, dan tanda sudah diperiksa.',
             'abilities' => ['settlements.'],
+        ],
+        self::STOCK_FORECAST => [
+            'label' => 'Prediksi Restock & Stok Mati',
+            'description' => 'Kecepatan jual per SKU (per gudang), perkiraan tanggal stok habis, batas pesan memperhitungkan waktu tunggu pemasok, saran jumlah pesan ulang, draf PO sekali klik, tanda stok mati (tidak laku N hari) beserta nilai yang tertahan, dan ringkasannya di laporan harian.',
+            'abilities' => ['stock-forecast.'],
         ],
     ];
 
