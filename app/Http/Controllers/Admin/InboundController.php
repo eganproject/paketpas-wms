@@ -166,7 +166,13 @@ class InboundController extends Controller implements HasMiddleware
         // Relasi persetujuan dibaca tampilan Next.js.
         $inbound->load(['warehouse', 'supplier', 'submitter', 'approver', 'rejecter'])->loadCount('cartons');
 
-        return view('admin.inbounds.show', compact('inbound'));
+        return view('admin.inbounds.show', [
+            'inbound' => $inbound,
+            // Total berat & CBM penerimaan (docs/BERAT-DIMENSI.md).
+            'measure' => \App\Support\Measure::totalForIds($inbound->items->map(fn ($item) => [
+                $item->product_id, $item->quantity, $item->carton_quantity, $item->units_per_carton,
+            ])),
+        ]);
     }
 
     public function edit(Inbound $inbound): View|RedirectResponse

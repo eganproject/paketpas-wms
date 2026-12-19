@@ -4,6 +4,7 @@ namespace App\Http\Requests\Admin;
 
 use App\Tenancy\TenantRule;
 use App\Http\Requests\Admin\Concerns\ValidatesBundleRecipe;
+use App\Http\Requests\Admin\Concerns\MeasurementRules;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 
@@ -29,6 +30,7 @@ class StoreProductRequest extends FormRequest
             'unit' => ['required', 'string', 'max:20'],
             // Isi satu koli dalam satuan di atas. Kosong: tidak diterima per koli.
             'units_per_carton' => ['nullable', 'integer', 'min:1', 'max:1000000'],
+            ...MeasurementRules::rules(),
             'location' => ['nullable', 'string', 'max:100'],
             'min_stock' => ['required', 'integer', 'min:0', 'max:1000000'],
             // HPP hanya ditulis oleh yang boleh melihat Ringkasan Bisnis; bagi yang
@@ -49,6 +51,7 @@ class StoreProductRequest extends FormRequest
             'min_stock' => $this->input('min_stock', 0),
             // Tidak dikirim berarti tidak diubah; dikirim kosong/0 berarti dihapus.
             ...($this->exists('units_per_carton') ? ['units_per_carton' => ((int) $this->input('units_per_carton')) ?: null] : []),
+            ...MeasurementRules::normalize($this->all()),
             'cost' => filled($this->input('cost')) ? \App\Support\Money::parse($this->input('cost')) : null,
             'is_active' => $this->boolean('is_active'),
             'remove_image' => $this->boolean('remove_image'),
@@ -77,6 +80,7 @@ class StoreProductRequest extends FormRequest
             'category' => 'kategori',
             'unit' => 'satuan',
             'units_per_carton' => 'isi per koli',
+            ...MeasurementRules::attributes(),
             'location' => 'lokasi rak',
             'min_stock' => 'stok minimum',
             'cost' => 'HPP',

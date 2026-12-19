@@ -60,7 +60,8 @@ class QueryBudgetTest extends TestCase
             // dan di sini cache selalu dikosongkan). Jumlahnya tetap, tidak
             // tumbuh mengikuti banyaknya resi. +2 multi gudang: gudang
             // pengirim per halaman (eager load) & pilihan gudang untuk saringan.
-            'pesanan' => ['admin.orders.index', 34],
+            // +1 perkiraan berat paket: barang di halaman ini, satu whereIn.
+            'pesanan' => ['admin.orders.index', 35],
             'resi per hari' => ['admin.imports.daily', 16],
             'per ekspedisi' => ['admin.imports.couriers', 16],
             // Tiap jenis dokumen berhalaman sendiri, jadi ada satu query hitung per jenis.

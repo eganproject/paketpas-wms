@@ -67,3 +67,8 @@ Kolomnya tetap ada untuk keterangan.
 Saldo per batch (FIFO/FEFO/LIFO) adalah buku bantu terpisah, lihat
 [BATCH-KEDALUWARSA.md](BATCH-KEDALUWARSA.md). Packing list menampilkan Lokasi ambil
 dan Batch ambil berdampingan.
+
+## Kapasitas rak
+
+Batas CBM/kg per rak, persen terisi, dan saran putaway yang melewati rak penuh: lihat
+[BERAT-DIMENSI.md](BERAT-DIMENSI.md).

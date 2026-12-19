@@ -358,8 +358,12 @@ class LocationLedger
             ->selectRaw('warehouse_stocks.warehouse_id, warehouse_stocks.product_id, warehouse_stocks.stock - COALESCE(p.placed, 0) as unplaced, warehouse_stocks.damaged_stock - COALESCE(p.placed_damaged, 0) as unplaced_damaged');
     }
 
-    /** Saran lokasi simpan: lokasi yang sudah berisi barang ini, lalu Lokasi Rak di master barang. */
-    public function putawaySuggestion(Product $product, int $warehouseId): ?WarehouseLocation
+    /**
+     * Saran lokasi simpan: lokasi yang sudah berisi barang ini, lalu Lokasi
+     * Rak di master barang. Bila jumlahnya diketahui dan rak itu tidak muat
+     * (kapasitas rak), disarankan rak lain yang masih muat.
+     */
+    public function putawaySuggestion(Product $product, int $warehouseId, ?int $quantity = null): ?WarehouseLocation
     {
         $existing = LocationStock::query()
             ->where('warehouse_id', $warehouseId)
@@ -369,14 +373,30 @@ class LocationLedger
             ->orderByDesc('stock')
             ->first();
 
-        if ($existing) {
-            return $existing->location;
+        $code = WarehouseLocation::normalizeCode($product->location);
+        $location = $existing?->location ?? ($code === '' ? null : WarehouseLocation::query()->active()
+            ->where('warehouse_id', $warehouseId)->where('code', $code)->first());
+
+        return $this->roomFor($location, $product, $warehouseId, $quantity);
+    }
+
+    /**
+     * Rak yang disarankan bila masih muat; bila penuh, rak lain yang muat
+     * (atau rak semula bila tidak ada yang lain).
+     */
+    public function roomFor(?WarehouseLocation $location, Product $product, int $warehouseId, ?int $quantity): ?WarehouseLocation
+    {
+        if (! $location || ! $quantity || (! ($location->max_cbm > 0) && ! ($location->max_weight_kg > 0))) {
+            return $location;
         }
 
-        $code = WarehouseLocation::normalizeCode($product->location);
+        $capacity = app(LocationCapacity::class);
 
-        return $code === '' ? null : WarehouseLocation::query()->active()
-            ->where('warehouse_id', $warehouseId)->where('code', $code)->first();
+        if ($capacity->fits($location, $product, $quantity)) {
+            return $location;
+        }
+
+        return $capacity->alternative($warehouseId, $product, $quantity, $location) ?? $location;
     }
 
     // -----------------------------------------------------------------

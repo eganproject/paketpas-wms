@@ -1,5 +1,7 @@
 "use client";
 
+import { MeasureSummary } from "@/components/domain/measure";
+import type { MeasureTotal } from "@/lib/measure";
 import Link from "next/link";
 import { Can } from "@/components/session";
 import { Icons } from "@/components/icons";
@@ -19,7 +21,7 @@ type Receipt = NonNullable<PurchaseOrderRow["receipts"]>[number];
 export default function PurchaseOrderDetailPage() {
   const { id } = useQueryState();
   return (
-    <PageShell<{ order: PurchaseOrderRow; share?: PurchaseOrderShare }>
+    <PageShell<{ order: PurchaseOrderRow; share?: PurchaseOrderShare; measure?: MeasureTotal | null }>
       path={id ? `/admin/purchase-orders/${id}` : null}
       back="/purchase-orders"
       backLabel="Purchase Order"
@@ -81,7 +83,7 @@ export default function PurchaseOrderDetailPage() {
         );
       }}
     >
-      {({ order, share }) => (
+      {({ order, share, measure }) => (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
           <div className="space-y-5 lg:col-span-2">
             <Card className="overflow-hidden">
@@ -115,6 +117,12 @@ export default function PurchaseOrderDetailPage() {
                 </div>
               ) : null}
             </Card>
+
+            <MeasureSummary
+              total={measure}
+              title="Berat & volume pesanan"
+              hint={order.items?.some((item) => item.item_type === "material") ? "Hanya barang jadi; bahan baku tidak punya data berat & ukuran." : "Jumlah yang pas satu koli dihitung dengan berat & ukuran koli dari pemasok."}
+            />
 
             <Card className="overflow-hidden">
               <CardHeader title="Penerimaan" description="Bahan masuk kartu stok bahan; barang jadi masuk lewat Barang Masuk otomatis." />

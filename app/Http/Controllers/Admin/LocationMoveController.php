@@ -88,9 +88,21 @@ class LocationMoveController extends Controller implements HasMiddleware
                 ->whereIn('code', $rows->pluck('product_location')->filter()->map(fn ($c) => WarehouseLocation::normalizeCode($c))->unique()->all())
                 ->get(['id', 'warehouse_id', 'code']);
 
-            $queue->setCollection($rows->map(function ($row) use ($existing, $byCode) {
+            // Kapasitas rak: saran yang sudah penuh diganti rak lain yang muat.
+            $limited = WarehouseLocation::query()
+                ->whereKey($existing->pluck('id')->merge($byCode->pluck('id'))->unique()->all())
+                ->where(fn ($q) => $q->where('max_cbm', '>', 0)->orWhere('max_weight_kg', '>', 0))
+                ->get()
+                ->keyBy('id');
+            $queueProducts = $limited->isEmpty() ? collect() : Product::query()->whereKey($rows->pluck('product_id')->unique()->all())->get()->keyBy('id');
+
+            $queue->setCollection($rows->map(function ($row) use ($existing, $byCode, $limited, $queueProducts, $ledger) {
                 $suggestion = $existing->first(fn ($e) => (int) $e->product_id === (int) $row->product_id && (int) $e->warehouse_id === (int) $row->warehouse_id)
                     ?? $byCode->first(fn ($l) => (int) $l->warehouse_id === (int) $row->warehouse_id && $l->code === WarehouseLocation::normalizeCode($row->product_location));
+
+                if ($suggestion && $limited->has((int) $suggestion->id) && ($product = $queueProducts->get((int) $row->product_id))) {
+                    $suggestion = $ledger->roomFor($limited->get((int) $suggestion->id), $product, (int) $row->warehouse_id, max(1, (int) $row->unplaced));
+                }
 
                 return [
                     'key' => $row->warehouse_id.'-'.$row->product_id,
@@ -151,7 +163,7 @@ class LocationMoveController extends Controller implements HasMiddleware
                 $lines[] = [
                     'product_id' => $product->id,
                     'from_location_id' => null,
-                    'to_location_id' => $ledger->putawaySuggestion($product, $warehouseId)?->id,
+                    'to_location_id' => $ledger->putawaySuggestion($product, $warehouseId, $quantity)?->id,
                     'bucket' => StockMovement::BUCKET_GOOD,
                     'quantity' => $quantity,
                 ];
@@ -195,7 +207,7 @@ class LocationMoveController extends Controller implements HasMiddleware
                 'stock' => (int) $row->stock,
                 'damaged_stock' => (int) $row->damaged_stock,
             ])->values(),
-            'suggested_location_id' => $ledger->putawaySuggestion($product, $warehouseId)?->id,
+            'suggested_location_id' => $ledger->putawaySuggestion($product, $warehouseId, max(1, (int) $balance['stock'] - (int) $rows->sum('stock')))?->id,
         ]);
     }
 
@@ -238,6 +250,16 @@ class LocationMoveController extends Controller implements HasMiddleware
         $warehouseId = (int) ($data['warehouse_id'] ?? 0) ?: Warehouse::defaultId();
         $putaway = collect($data['items'])->every(fn ($line) => empty($line['from_location_id']));
 
+        // Kapasitas rak (docs/BERAT-DIMENSI.md): tolak atau beri peringatan.
+        $capacity = app(\App\Locations\LocationCapacity::class);
+        $overflows = $capacity->overflows($data['items']);
+
+        if ($overflows !== [] && $capacity->mode() === 'block') {
+            throw ValidationException::withMessages(collect($overflows)->mapWithKeys(fn ($o) => [
+                "items.{$o['index']}.to_location_id" => "Rak {$o['code']} akan terisi {$o['percent']}% dari kapasitasnya. Pilih rak lain atau kurangi jumlahnya.",
+            ])->all());
+        }
+
         $move = DB::transaction(function () use ($data, $warehouseId, $putaway, $ledger) {
             $move = LocationMove::create([
                 'code' => LocationMove::nextCode(),
@@ -262,6 +284,11 @@ class LocationMoveController extends Controller implements HasMiddleware
         });
 
         $message = ($putaway ? 'Putaway ' : 'Pindah lokasi ')."{$move->code} selesai, ".count($data['items']).' baris.';
+
+        if ($overflows !== []) {
+            $codes = collect($overflows)->map(fn ($o) => "{$o['code']} ({$o['percent']}%)")->unique()->implode(', ');
+            $message .= " Perhatian: rak {$codes} melebihi kapasitas.";
+        }
 
         // Putaway cepat dari antrean tetap di halaman antrean.
         if ($request->boolean('stay')) {

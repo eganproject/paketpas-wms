@@ -14,6 +14,15 @@ export interface ProductRow {
   unit: string;
   /** Isi satu koli (satuan dasar); null bila tidak diterima per koli. */
   units_per_carton?: number | null;
+  /** Berat (gram) & ukuran (cm) per satuan dan per koli (docs/BERAT-DIMENSI.md). */
+  weight_grams?: number | null;
+  length_cm?: number | null;
+  width_cm?: number | null;
+  height_cm?: number | null;
+  carton_weight_grams?: number | null;
+  carton_length_cm?: number | null;
+  carton_width_cm?: number | null;
+  carton_height_cm?: number | null;
   location: string | null;
   stock: number;
   damaged_stock?: number;

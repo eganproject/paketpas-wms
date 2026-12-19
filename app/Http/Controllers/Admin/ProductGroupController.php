@@ -103,6 +103,7 @@ class ProductGroupController extends Controller implements HasMiddleware
                 'location' => $variant->location,
                 'min_stock' => $variant->min_stock,
                 'units_per_carton' => $variant->units_per_carton,
+                ...$variant->only(\App\Http\Requests\Admin\Concerns\MeasurementRules::FIELDS),
                 'cost' => $canCost ? $variant->cost : null,
                 'stock' => $variant->stock,
                 'is_active' => $variant->is_active,
@@ -274,6 +275,7 @@ class ProductGroupController extends Controller implements HasMiddleware
             'location' => filled($row['location'] ?? null) ? trim($row['location']) : null,
             'min_stock' => (int) ($row['min_stock'] ?? 0),
             'units_per_carton' => filled($row['units_per_carton'] ?? null) ? (int) $row['units_per_carton'] : null,
+            ...array_intersect_key($row, array_flip(\App\Http\Requests\Admin\Concerns\MeasurementRules::FIELDS)),
             // HPP opsional, hanya dari yang boleh membuka Ringkasan Bisnis.
             'cost' => auth()->user()?->can('fields.cost') && isset($row['cost']) ? $row['cost'] : null,
             'is_active' => $group->is_active && ($row['enabled'] ?? true),
@@ -334,6 +336,8 @@ class ProductGroupController extends Controller implements HasMiddleware
                 'location' => filled($row['location'] ?? null) ? trim($row['location']) : null,
                 'min_stock' => (int) ($row['min_stock'] ?? 0),
                 'units_per_carton' => filled($row['units_per_carton'] ?? null) ? (int) $row['units_per_carton'] : null,
+                // Kolom berat/ukuran yang tidak dikirim tidak diubah.
+                ...array_intersect_key($row, array_flip(\App\Http\Requests\Admin\Concerns\MeasurementRules::FIELDS)),
                 'option1' => trim($row['option1']),
                 'option2' => $group->hasSecondOption() ? trim((string) ($row['option2'] ?? '')) : null,
                 'is_active' => (bool) ($row['enabled'] ?? true),

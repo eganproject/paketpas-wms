@@ -47,6 +47,15 @@ class ProductExportService
         ['HPP', 'cost', 'number'],
         // Judul sama dengan template import, supaya berkas bisa diimport ulang.
         ['Isi per Koli', 'units_per_carton', 'number'],
+        // Berat & ukuran, judul sama dengan template import.
+        ['Berat (gram)', 'weight_grams', 'number'],
+        ['Panjang (cm)', 'length_cm', 'number'],
+        ['Lebar (cm)', 'width_cm', 'number'],
+        ['Tinggi (cm)', 'height_cm', 'number'],
+        ['Berat Koli (gram)', 'carton_weight_grams', 'number'],
+        ['Panjang Koli (cm)', 'carton_length_cm', 'number'],
+        ['Lebar Koli (cm)', 'carton_width_cm', 'number'],
+        ['Tinggi Koli (cm)', 'carton_height_cm', 'number'],
     ];
 
     public function download(Builder $query, string $filename): StreamedResponse
@@ -113,6 +122,8 @@ class ProductExportService
             'stock' => $product->availableStock(),
             'min_stock' => (int) $product->{$field},
             'units_per_carton' => $product->units_per_carton ?: '',
+            'weight_grams', 'length_cm', 'width_cm', 'height_cm',
+            'carton_weight_grams', 'carton_length_cm', 'carton_width_cm', 'carton_height_cm' => $product->{$field} ?: '',
             'cost' => $product->cost !== null ? (int) round((float) $product->cost) : '',
             default => (string) ($product->{$field} ?? '-'),
         };

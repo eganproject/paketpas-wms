@@ -1,5 +1,6 @@
 "use client";
 
+import { CapacityDetail } from "@/components/locations/capacity";
 import Link from "next/link";
 import { useState } from "react";
 import { ProductThumb, Sku } from "@/components/domain/product";
@@ -129,6 +130,13 @@ export default function LocationDetailPage() {
         <StatCard label="Unit layak jual" value={data ? formatNumber(data.totals.units) : "…"} icon={<Icons.boxes />} />
         <StatCard label="Unit karantina" tone={data && data.totals.damaged > 0 ? "danger" : "neutral"} value={data ? formatNumber(data.totals.damaged) : "…"} icon={<Icons.warning />} />
       </StatGrid>
+
+      {data?.capacity && data.capacity.percent !== null ? (
+        <Card className="p-4">
+          <p className="mb-2 text-[13px] font-semibold text-ink">Kapasitas rak</p>
+          <CapacityDetail capacity={data.capacity} />
+        </Card>
+      ) : null}
 
       <Card className="overflow-hidden">
         <div className="border-b border-line p-3 sm:p-4">

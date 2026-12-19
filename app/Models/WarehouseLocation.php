@@ -33,7 +33,7 @@ class WarehouseLocation extends Model
         self::TYPE_QUARANTINE => 'Area karantina',
     ];
 
-    protected $fillable = ['warehouse_id', 'code', 'zone', 'name', 'type', 'pick_sequence', 'is_active'];
+    protected $fillable = ['warehouse_id', 'code', 'zone', 'name', 'type', 'pick_sequence', 'is_active', 'max_cbm', 'max_weight_kg'];
 
     protected $attributes = [
         'type' => self::TYPE_STORAGE,
@@ -46,6 +46,8 @@ class WarehouseLocation extends Model
         return [
             'is_active' => 'boolean',
             'pick_sequence' => 'integer',
+            'max_cbm' => 'float',
+            'max_weight_kg' => 'float',
         ];
     }
 
@@ -117,7 +119,11 @@ class WarehouseLocation extends Model
 
     public function typeLabel(): string
     {
-        return self::TYPES[$this->type] ?? $this->type;
+        // Relasi yang dimuat sebagian (mis. items.location:id,code di Barang
+        // Masuk) tidak membawa kolom type.
+        $type = (string) ($this->attributes['type'] ?? '');
+
+        return self::TYPES[$type] ?? $type;
     }
 
     /** @return array<string, mixed> */

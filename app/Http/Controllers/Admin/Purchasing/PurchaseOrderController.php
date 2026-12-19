@@ -105,6 +105,10 @@ class PurchaseOrderController extends Controller implements HasMiddleware
         return view('admin.purchase-orders.show', [
             'order' => $purchaseOrder,
             'share' => PurchaseOrderShare::forPage($purchaseOrder),
+            // Total berat & CBM barang jadi di PO; bahan baku tidak punya ukuran.
+            'measure' => ($productLines = $purchaseOrder->items->whereNotNull('product_id'))->isEmpty()
+                ? null
+                : \App\Support\Measure::totalForIds($productLines->map(fn ($item) => [$item->product_id, $item->quantity])),
         ]);
     }
 

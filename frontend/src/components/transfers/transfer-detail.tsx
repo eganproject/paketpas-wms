@@ -1,5 +1,6 @@
 "use client";
 
+import { MeasureSummary } from "@/components/domain/measure";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Sku } from "@/components/domain/product";
@@ -175,6 +176,8 @@ export function TransferDetail({ id, variant = "sheet", onDeleted }: { id: strin
           })}
         </ul>
       </Card>
+
+      <MeasureSummary total={data.measure} hint="Jumlah yang pas satu koli dihitung dengan berat & ukuran koli, sisanya per satuan." />
 
       {t.carton_links?.length ? (
         <Card className="overflow-hidden">

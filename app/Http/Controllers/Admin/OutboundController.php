@@ -269,7 +269,12 @@ class OutboundController extends Controller implements HasMiddleware
                 ->map(fn ($suggestion) => $suggestion + ['label' => \App\Lots\LotLedger::describe($suggestion)]);
         }
 
-        return view('admin.outbounds.show', compact('outbound') + ['pick_locations' => $pickLocations, 'pick_lots' => $pickLots]);
+        return view('admin.outbounds.show', compact('outbound') + [
+            'pick_locations' => $pickLocations,
+            'pick_lots' => $pickLots,
+            // Perkiraan berat & CBM kiriman (docs/BERAT-DIMENSI.md).
+            'measure' => \App\Support\Measure::totalForIds($outbound->items->map(fn ($item) => [$item->product_id, $item->quantity]), packCartons: false),
+        ]);
     }
 
     public function edit(Outbound $outbound): View|RedirectResponse

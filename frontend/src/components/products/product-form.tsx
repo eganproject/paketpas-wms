@@ -6,6 +6,7 @@ import { useSession } from "@/components/session";
 import { Icons } from "@/components/icons";
 import { BundleEditor, recipeRow, recipeStats, type CatalogItem, type RecipeRow } from "@/components/products/bundle-editor";
 import { ImagePicker } from "@/components/products/image-picker";
+import { initMeasures, MEASURE_FIELDS, MeasurementFields, type MeasureField } from "@/components/products/measurements";
 import { initVariation, LocationCodeList, VariationEditor, variationPayload, variationProblems } from "@/components/products/variation-editor";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -31,6 +32,14 @@ export interface EditableProduct {
   category: string | null;
   unit: string;
   units_per_carton?: number | null;
+  weight_grams?: number | null;
+  length_cm?: number | null;
+  width_cm?: number | null;
+  height_cm?: number | null;
+  carton_weight_grams?: number | null;
+  carton_length_cm?: number | null;
+  carton_width_cm?: number | null;
+  carton_height_cm?: number | null;
   location: string | null;
   stock: number;
   min_stock: number;
@@ -108,6 +117,7 @@ export function ProductForm({
     option1: product?.option1 ?? "",
     option2: product?.option2 ?? "",
   });
+  const [measures, setMeasures] = useState(() => initMeasures(product));
   const [image, setImage] = useState<{ file: File | null; remove: boolean }>({ file: null, remove: false });
   const [components, setComponents] = useState<RecipeRow[]>(() => (product?.bundle_components?.length ? product.bundle_components.map((c) => recipeRow({ component_id: String(c.component_id), quantity: c.quantity })) : [recipeRow()]));
   const [variation, setVariation] = useState(() => initVariation());
@@ -125,6 +135,15 @@ export function ProductForm({
       if (!current[key]) return current;
       const next = { ...current };
       delete next[key];
+      return next;
+    });
+  };
+  const setMeasure = (field: MeasureField, value: string) => {
+    setMeasures((current) => ({ ...current, [field]: value }));
+    setErrors((current) => {
+      if (!current[field]) return current;
+      const next = { ...current };
+      delete next[field];
       return next;
     });
   };
@@ -163,6 +182,7 @@ export function ProductForm({
         unit: values.unit,
         min_stock: isBundle ? 0 : values.min_stock,
         ...(isBundle ? {} : { units_per_carton: values.units_per_carton }),
+        ...Object.fromEntries(MEASURE_FIELDS.filter((field) => !isBundle || !field.startsWith("carton_")).map((field) => [field, measures[field]])),
         ...(showCost ? { cost: values.cost } : {}),
         is_active: values.is_active,
         remove_image: image.remove ? 1 : 0,
@@ -321,6 +341,15 @@ export function ProductForm({
             ))}
           </datalist>
         </FormCard>
+
+        {!isVariant ? (
+          <FormCard
+            title="Berat & Ukuran"
+            description="Untuk total berat dan volume di Barang Masuk, PO, Pindah Stok, perkiraan berat paket pesanan, kapasitas rak, dan Salin Produk ke marketplace."
+          >
+            <MeasurementFields values={measures} onChange={setMeasure} error={error} unit={values.unit} unitsPerCarton={values.units_per_carton} isBundle={isBundle} />
+          </FormCard>
+        ) : null}
       </div>
 
       <div className="space-y-5">
