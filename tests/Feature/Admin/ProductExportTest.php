@@ -71,6 +71,19 @@ class ProductExportTest extends TestCase
         $this->assertEmpty($values['BSI-IRIDIUM']);
     }
 
+    public function test_the_export_carries_weight_and_dimensions(): void
+    {
+        Product::where('sku', 'FLT-OLI-STD')->update(['weight_grams' => 350, 'length_cm' => 9, 'carton_weight_grams' => 8400]);
+
+        $rows = $this->readExport(route('admin.products.export'));
+        $values = collect($rows)->slice(4)->keyBy(0);
+
+        $this->assertEquals(350, $values['FLT-OLI-STD'][array_search('Berat (gram)', $rows[3], true)]);
+        $this->assertEquals(9, $values['FLT-OLI-STD'][array_search('Panjang (cm)', $rows[3], true)]);
+        $this->assertEquals(8400, $values['FLT-OLI-STD'][array_search('Berat Koli (gram)', $rows[3], true)]);
+        $this->assertEmpty($values['BSI-IRIDIUM'][array_search('Berat (gram)', $rows[3], true)]);
+    }
+
     public function test_the_export_follows_the_active_filter(): void
     {
         $rows = $this->readExport(route('admin.products.export', ['search' => 'Busi']));

@@ -45,6 +45,8 @@ interface OrdersIndex {
   unmatched: number;
   unknownSkus: UnknownSku[];
   twins: Record<string, string[]> | unknown[];
+  /** Perkiraan berat paket per pesanan di halaman ini (docs/BERAT-DIMENSI.md). */
+  parcels?: Record<string, import("@/lib/measure").MeasureTotal> | unknown[];
   marketplaces: string[];
   stores: string[];
   couriers: string[];
@@ -361,7 +363,7 @@ export default function OrdersPage() {
           </>
         }
       >
-        {openRow ? <OrderDetail order={openRow} twins={twinsOf(data?.twins, openRow)} filters={filters} /> : <p className="text-sm text-stone-500">Pesanan tidak ada di halaman ini.</p>}
+        {openRow ? <OrderDetail order={openRow} twins={twinsOf(data?.twins, openRow)} filters={filters} parcel={data?.parcels && !Array.isArray(data.parcels) ? data.parcels[String(openRow.id)] : undefined} /> : <p className="text-sm text-stone-500">Pesanan tidak ada di halaman ini.</p>}
       </Sheet>
     </div>
   );

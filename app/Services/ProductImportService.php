@@ -36,6 +36,16 @@ class ProductImportService
         'location' => ['lokasirak', 'lokasi', 'rak', 'location', 'binlocation', 'shelf'],
         'min_stock' => ['stokminimum', 'stokmin', 'minstock', 'minimumstock', 'batasminimum', 'minimal'],
         'units_per_carton' => ['isiperkoli', 'isikoli', 'pcsperkoli', 'isiperkarton', 'isikarton', 'isiperdus', 'isidus', 'unitspercarton', 'qtypercarton', 'cartonqty'],
+        // Berat & ukuran (docs/BERAT-DIMENSI.md). Ukuran koli dicek lebih dulu
+        // daripada ukuran satuan karena judulnya lebih panjang.
+        'carton_weight_grams' => ['beratkoligram', 'beratkoli', 'beratkardus', 'beratdus', 'cartonweight'],
+        'carton_length_cm' => ['panjangkolicm', 'panjangkoli', 'panjangkardus', 'cartonlength'],
+        'carton_width_cm' => ['lebarkolicm', 'lebarkoli', 'lebarkardus', 'cartonwidth'],
+        'carton_height_cm' => ['tinggikolicm', 'tinggikoli', 'tinggikardus', 'cartonheight'],
+        'weight_grams' => ['beratgram', 'berat', 'beratg', 'weight', 'weightgram', 'weightgrams'],
+        'length_cm' => ['panjangcm', 'panjang', 'length', 'lengthcm'],
+        'width_cm' => ['lebarcm', 'lebar', 'width', 'widthcm'],
+        'height_cm' => ['tinggicm', 'tinggi', 'height', 'heightcm'],
         'cost' => ['hpp', 'hargapokok', 'hargapokokpenjualan', 'hargamodal', 'modal', 'cost', 'costprice'],
         'stock' => ['stok', 'stock', 'stokawal', 'jumlahstok', 'qty', 'quantity', 'saldostok', 'stokakhir'],
         'is_active' => ['status', 'statusbarang', 'aktif', 'isactive'],
@@ -94,6 +104,14 @@ class ProductImportService
         'option2' => 'Varian 2',
         'cost' => 'HPP',
         'units_per_carton' => 'Isi per Koli',
+        'weight_grams' => 'Berat (gram)',
+        'length_cm' => 'Panjang (cm)',
+        'width_cm' => 'Lebar (cm)',
+        'height_cm' => 'Tinggi (cm)',
+        'carton_weight_grams' => 'Berat Koli (gram)',
+        'carton_length_cm' => 'Panjang Koli (cm)',
+        'carton_width_cm' => 'Lebar Koli (cm)',
+        'carton_height_cm' => 'Tinggi Koli (cm)',
     ];
 
     public function __construct(protected StockService $stock)
@@ -411,6 +429,10 @@ class ProductImportService
                 'min_stock' => $this->number($this->value($row, $header, 'min_stock')) ?? 0,
                 // Kosong (atau 0) berarti barang ini tidak diterima per koli.
                 'units_per_carton' => ($this->number($this->value($row, $header, 'units_per_carton')) ?: null),
+                // Berat & ukuran: kosong/0 berarti dihapus (kolomnya ada di berkas).
+                ...collect(\App\Http\Requests\Admin\Concerns\MeasurementRules::FIELDS)
+                    ->mapWithKeys(fn (string $field) => [$field => $this->measurement($this->value($row, $header, $field), $field)])
+                    ->all(),
                 // HPP kosong berarti tidak diubah, bukan dihapus.
                 'cost' => \App\Support\Money::parse($this->value($row, $header, 'cost')),
                 'stock' => isset($header['stock'])
@@ -438,6 +460,15 @@ class ProductImportService
         $number = \App\Support\Money::parse($value);
 
         return $number === null ? null : (int) round($number);
+    }
+
+    /** Berat (gram) / ukuran (cm): angka bulat positif, di luar batas kolom dibuang. */
+    protected function measurement(?string $value, string $field): ?int
+    {
+        $number = $this->number($value);
+        $max = str_contains($field, 'weight') ? 1_000_000 : 65_000;
+
+        return $number && $number > 0 && $number <= $max ? $number : null;
     }
 
     protected function boolean(?string $value): bool
@@ -505,7 +536,7 @@ class ProductImportService
                         pemeriksaannya cukup di jalur pembaruan.
                     */
                     $product->fill($product->isBundle()
-                        ? collect($entry)->except(['barcode', 'location', 'min_stock', 'units_per_carton'])->all()
+                        ? collect($entry)->except(['barcode', 'location', 'min_stock', 'units_per_carton', 'carton_weight_grams', 'carton_length_cm', 'carton_width_cm', 'carton_height_cm'])->all()
                         : $entry);
                     $product->unsetRelation('group');
                     $product->fillFromGroup()->save();

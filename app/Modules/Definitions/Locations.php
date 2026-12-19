@@ -52,6 +52,12 @@ class Locations extends ModuleDefinition
             ])
                 ->default('fewest')
                 ->help('Dipakai untuk saran lokasi di packing list dan untuk memotong stok lokasi saat barang keluar tanpa memilih lokasi.'),
+            Setting::select('locations.capacity_mode', 'Bila rak melebihi kapasitas', [
+                'warn' => 'Tetap simpan, beri peringatan',
+                'block' => 'Tolak putaway/pindah rak',
+            ])
+                ->default('warn')
+                ->help('Berlaku untuk rak yang diberi batas CBM atau kg. Isi rak dihitung dari stok × berat & ukuran barang di master barang. Saran putaway selalu melewati rak yang sudah penuh.'),
         ];
     }
 }

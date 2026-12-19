@@ -1,5 +1,7 @@
 "use client";
 
+import { useMeasureUnits } from "@/components/domain/measure";
+import { cbmOf, volumetricKg } from "@/lib/measure";
 import { LotBadge } from "@/components/lots/lot-badge";
 import Link from "next/link";
 import { useState } from "react";
@@ -77,6 +79,18 @@ export function ProductDetail({ id, variant = "sheet" }: { id: string | number; 
   const [page, setPage] = useState(1);
   const { data, isLoading, error, refetch } = useAdminPage<ProductShow>(`/admin/products/${id}`, page > 1 ? { page } : undefined);
   const { can } = useSession();
+  const units = useMeasureUnits();
+  /** "250 g · 10 × 10 × 15 cm · 0,0015 m³" atau "Belum diisi". */
+  const measureText = (grams?: number | null, l?: number | null, w?: number | null, h?: number | null) => {
+    const cbm = cbmOf(l, w, h);
+    const parts = [
+      grams ? units.w(grams / 1000) : null,
+      cbm !== null ? `${l} × ${w} × ${h} cm` : null,
+      cbm !== null ? units.v(cbm) : null,
+      cbm !== null ? `volumetrik ${units.w(volumetricKg(cbm, units.divisor))}` : null,
+    ].filter(Boolean);
+    return parts.length ? parts.join(" · ") : <span className="text-stone-400">Belum diisi</span>;
+  };
 
   if (error) return <ErrorState error={error} onRetry={() => refetch()} />;
   if (isLoading || !data) {
@@ -185,6 +199,12 @@ export function ProductDetail({ id, variant = "sheet" }: { id: string | number; 
             { label: "Lokasi rak", value: product.location || "—", hidden: isBundle },
             { label: "Barcode", value: product.barcode || "—", hidden: isBundle },
             { label: "Isi paket", value: `${product.bundle_components.length} barang`, hidden: !isBundle },
+            { label: `Berat & ukuran per ${isBundle ? "paket" : product.unit}`, value: measureText(product.weight_grams, product.length_cm, product.width_cm, product.height_cm) },
+            {
+              label: `Per koli (isi ${product.units_per_carton ?? 0} ${product.unit})`,
+              value: measureText(product.carton_weight_grams, product.carton_length_cm, product.carton_width_cm, product.carton_height_cm) ,
+              hidden: isBundle || !product.units_per_carton,
+            },
             { label: "Harga pokok", value: formatRupiah(product.cost), hidden: product.cost === undefined || product.cost === null },
             {
               label: "Status",

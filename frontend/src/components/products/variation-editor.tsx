@@ -5,6 +5,7 @@ import { Icons } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, MoneyInput, Select } from "@/components/ui/input";
+import { initMeasures, MEASURE_FIELDS } from "@/components/products/measurements";
 import { formatNumber } from "@/lib/format";
 import type { ValidationErrors } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -49,6 +50,15 @@ export interface RowValues {
   cost: string;
   enabled: boolean;
   stock: number | null;
+  /** Berat (gram) & ukuran (cm) per satuan dan per koli. */
+  weight_grams: string;
+  length_cm: string;
+  width_cm: string;
+  height_cm: string;
+  carton_weight_grams: string;
+  carton_length_cm: string;
+  carton_width_cm: string;
+  carton_height_cm: string;
 }
 
 export interface ExistingVariant {
@@ -63,6 +73,14 @@ export interface ExistingVariant {
   cost: number | string | null;
   stock: number;
   is_active: boolean;
+  weight_grams?: number | null;
+  length_cm?: number | null;
+  width_cm?: number | null;
+  height_cm?: number | null;
+  carton_weight_grams?: number | null;
+  carton_length_cm?: number | null;
+  carton_width_cm?: number | null;
+  carton_height_cm?: number | null;
 }
 
 export interface VariationOptions {
@@ -135,7 +153,7 @@ export function splitValues(text: string): string[] {
 }
 
 function blankRow(): RowValues {
-  return { id: null, sku: "", barcode: "", location: "", min_stock: "0", units_per_carton: "", cost: "", enabled: true, stock: null };
+  return { id: null, sku: "", barcode: "", location: "", min_stock: "0", units_per_carton: "", cost: "", enabled: true, stock: null, ...initMeasures() };
 }
 
 function rowFromVariant(variant: ExistingVariant, enabled: boolean): RowValues {
@@ -149,6 +167,7 @@ function rowFromVariant(variant: ExistingVariant, enabled: boolean): RowValues {
     cost: variant.cost !== null && variant.cost !== undefined && variant.cost !== "" ? String(Math.round(Number(variant.cost))) : "",
     enabled,
     stock: variant.stock,
+    ...initMeasures(variant),
   };
 }
 
@@ -277,6 +296,7 @@ export function variationPayload(state: VariationState, showCost: boolean) {
       location: row.location,
       min_stock: row.min_stock,
       units_per_carton: row.units_per_carton,
+      ...Object.fromEntries(MEASURE_FIELDS.map((field) => [field, row[field]])),
       ...(showCost ? { cost: row.cost } : {}),
       enabled: row.enabled ? 1 : 0,
     })),
@@ -471,11 +491,12 @@ function TierCard({
   );
 }
 
-type BulkField = "min_stock" | "units_per_carton" | "location" | "cost";
+type BulkField = "min_stock" | "units_per_carton" | "location" | "cost" | "weight_grams" | "length_cm" | "width_cm" | "height_cm";
+const EMPTY_BULK: Record<BulkField, string> = { min_stock: "", units_per_carton: "", location: "", cost: "", weight_grams: "", length_cm: "", width_cm: "", height_cm: "" };
 
 function BulkBar({ state, showCost, withCodes, onApply }: { state: VariationState; showCost: boolean; withCodes: boolean; onApply: (target: string, values: Partial<Record<BulkField, string>>) => void }) {
   const [target, setTarget] = useState("all");
-  const [values, setValues] = useState<Record<BulkField, string>>({ min_stock: "", units_per_carton: "", location: "", cost: "" });
+  const [values, setValues] = useState<Record<BulkField, string>>(EMPTY_BULK);
   const targets = [
     { value: "all", label: "Semua varian" },
     ...state.tiers.flatMap((tier, index) =>
@@ -519,6 +540,29 @@ function BulkBar({ state, showCost, withCodes, onApply }: { state: VariationStat
           value={values.location}
           onChange={(e) => setValues((v) => ({ ...v, location: e.target.value }))}
         />
+        <Input
+          className="lg:w-24"
+          type="number"
+          min={1}
+          inputMode="numeric"
+          placeholder="Berat g"
+          aria-label="Berat (gram) sekaligus"
+          value={values.weight_grams}
+          onChange={(e) => setValues((v) => ({ ...v, weight_grams: e.target.value }))}
+        />
+        {(["length_cm", "width_cm", "height_cm"] as const).map((field) => (
+          <Input
+            key={field}
+            className="lg:w-20"
+            type="number"
+            min={1}
+            inputMode="numeric"
+            placeholder={field === "length_cm" ? "P cm" : field === "width_cm" ? "L cm" : "T cm"}
+            aria-label={`${field === "length_cm" ? "Panjang" : field === "width_cm" ? "Lebar" : "Tinggi"} (cm) sekaligus`}
+            value={values[field]}
+            onChange={(e) => setValues((v) => ({ ...v, [field]: e.target.value }))}
+          />
+        ))}
         {showCost ? (
           <MoneyInput
             className="lg:w-40"
@@ -534,7 +578,7 @@ function BulkBar({ state, showCost, withCodes, onApply }: { state: VariationStat
           disabled={!filled}
           onClick={() => {
             onApply(target, values);
-            setValues({ min_stock: "", units_per_carton: "", location: "", cost: "" });
+            setValues(EMPTY_BULK);
           }}
         >
           Terapkan
@@ -599,6 +643,9 @@ export function VariationEditor({
   const structureChanged = isEdit && state.initialTiers !== state.tiers.length;
   const groups = state.tiers[0].options.filter((o) => o.value.trim()).map((o1) => ({ o1, items: list.filter((combo) => combo.o1.uid === o1.uid) }));
   const activeCount = list.filter((combo) => combo.row.enabled).length;
+  const hasMeasures = list.some((combo) => MEASURE_FIELDS.some((field) => combo.row[field] !== ""));
+  const [showMeasures, setShowMeasures] = useState(false);
+  const measuresOn = showMeasures || hasMeasures;
 
   return (
     <div className="space-y-4">
@@ -666,6 +713,13 @@ export function VariationEditor({
         {list.length ? <BulkBar state={state} showCost={showCost} withCodes={locationCodes.length > 0} onApply={applyBulk} /> : null}
 
         {list.length ? (
+          <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-stone-600">
+            <input type="checkbox" checked={measuresOn} disabled={hasMeasures} onChange={(e) => setShowMeasures(e.target.checked)} className="size-4 accent-brand-500" />
+            Tampilkan kolom berat &amp; ukuran (per satuan dan per koli)
+          </label>
+        ) : null}
+
+        {list.length ? (
           <div className="-mx-4 overflow-x-auto sm:mx-0 sm:rounded-xl sm:border sm:border-line">
             <table className="w-full min-w-[60rem] text-sm">
               <caption className="sr-only">Daftar variasi</caption>
@@ -694,6 +748,22 @@ export function VariationEditor({
                   <th scope="col" className="w-24 min-w-24 px-2 py-2 font-medium" title="Jumlah satuan dalam satu koli/kardus dari pemasok. Kosongkan bila tidak diterima per koli.">
                     Isi/Koli
                   </th>
+                  {measuresOn ? (
+                    <>
+                      <th scope="col" className="w-24 min-w-24 px-2 py-2 font-medium" title="Berat satu satuan dengan kemasan">
+                        Berat (g)
+                      </th>
+                      <th scope="col" className="min-w-48 px-2 py-2 font-medium" title="Panjang × Lebar × Tinggi satu satuan">
+                        P × L × T (cm)
+                      </th>
+                      <th scope="col" className="w-24 min-w-24 px-2 py-2 font-medium" title="Berat satu koli penuh. Kosong: isi per koli × berat.">
+                        Berat Koli (g)
+                      </th>
+                      <th scope="col" className="min-w-48 px-2 py-2 font-medium" title="Ukuran luar satu koli">
+                        Koli P × L × T (cm)
+                      </th>
+                    </>
+                  ) : null}
                   {showCost ? (
                     <th scope="col" className="w-40 min-w-40 px-2 py-2 font-medium">
                       HPP
@@ -751,6 +821,14 @@ export function VariationEditor({
                         {field("location", { className: "min-w-24 font-mono", placeholder: "A-01-01", list: locationCodes.length ? "location-code-options" : undefined, "aria-label": `Lokasi rak ${label}` })}
                         {field("min_stock", { type: "number", min: 0, inputMode: "numeric", className: "text-right tabular", "aria-label": `Stok minimum ${label}` })}
                         {field("units_per_carton", { type: "number", min: 1, inputMode: "numeric", className: "text-right tabular", placeholder: "-", "aria-label": `Isi per koli ${label}` })}
+                        {measuresOn ? (
+                          <>
+                            {field("weight_grams", { type: "number", min: 1, inputMode: "numeric", className: "text-right tabular", placeholder: "-", "aria-label": `Berat ${label}` })}
+                            <SizeCell combo={combo} prefix="" label={label} setRow={setRow} rowError={rowError} />
+                            {field("carton_weight_grams", { type: "number", min: 1, inputMode: "numeric", className: "text-right tabular", placeholder: "-", "aria-label": `Berat koli ${label}` })}
+                            <SizeCell combo={combo} prefix="carton_" label={label} setRow={setRow} rowError={rowError} />
+                          </>
+                        ) : null}
                         {showCost ? (
                           <td className="px-2 py-1.5 align-top">
                             <MoneyInput
@@ -808,6 +886,33 @@ export function VariationEditor({
         ) : null}
       </div>
     </div>
+  );
+}
+
+/** Tiga isian P × L × T dalam satu sel tabel variasi. */
+function SizeCell({ combo, prefix, label, setRow, rowError }: { combo: Combo; prefix: "" | "carton_"; label: string; setRow: (combo: Combo, patch: Partial<RowValues>) => void; rowError: (combo: Combo, field: string) => string | undefined }) {
+  const sides = [`${prefix}length_cm`, `${prefix}width_cm`, `${prefix}height_cm`] as const;
+  const message = sides.map((side) => rowError(combo, side)).find(Boolean);
+  return (
+    <td className="px-2 py-1.5 align-top">
+      <div className="grid grid-cols-3 gap-1">
+        {sides.map((side, i) => (
+          <Input
+            key={side}
+            type="number"
+            min={1}
+            inputMode="numeric"
+            placeholder={["P", "L", "T"][i]}
+            value={combo.row[side as keyof RowValues] as string}
+            onChange={(e) => setRow(combo, { [side]: e.target.value } as Partial<RowValues>)}
+            aria-invalid={rowError(combo, side) ? true : undefined}
+            aria-label={`${["Panjang", "Lebar", "Tinggi"][i]}${prefix ? " koli" : ""} ${label}`}
+            className="h-9 px-1.5 text-right tabular"
+          />
+        ))}
+      </div>
+      {message ? <p className="mt-1 max-w-48 text-[11px] font-medium text-red-600">{message}</p> : null}
+    </td>
   );
 }
 

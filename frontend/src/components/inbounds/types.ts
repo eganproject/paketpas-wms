@@ -84,6 +84,8 @@ export interface InboundsIndex {
 
 export interface InboundShow {
   inbound: InboundRow & { items: InboundItem[] };
+  /** Total berat & volume (docs/BERAT-DIMENSI.md). */
+  measure?: import("@/lib/measure").MeasureTotal | null;
 }
 
 /** Retur ke pemasok yang belum diganti (InboundController::openSupplierReturns). */

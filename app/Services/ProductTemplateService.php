@@ -21,8 +21,8 @@ class ProductTemplateService
      * @var array<int, array<int, string|int>>
      */
     protected array $examples = [
-        ['FLT-OLI-STD', 'Filter Oli Standar', '8991234500035', 'Filter', 'pcs', 'A-02-01', 15, 40, '', '', '', 45000, 24],
-        ['KAOS-MERAH-L', 'Kaos Polos Merah L', '', 'Atasan', 'pcs', 'C-01-01', 5, 30, 'Kaos Polos', 'Merah', 'L', 32000, ''],
+        ['FLT-OLI-STD', 'Filter Oli Standar', '8991234500035', 'Filter', 'pcs', 'A-02-01', 15, 40, '', '', '', 45000, 24, 250, 10, 10, 15, 6500, 42, 32, 32],
+        ['KAOS-MERAH-L', 'Kaos Polos Merah L', '', 'Atasan', 'pcs', 'C-01-01', 5, 30, 'Kaos Polos', 'Merah', 'L', 32000, '', 200, 30, 25, 3, '', '', '', ''],
     ];
 
     /**
@@ -43,6 +43,11 @@ class ProductTemplateService
         ['Varian 2', 'Tidak', 'Nilai atribut kedua, mis. L. Judul kolom boleh diganti, mis. "Ukuran". Kosongkan bila hanya satu atribut.'],
         ['HPP', 'Tidak', 'Harga pokok per satuan dalam rupiah, mis. 45000. Dipakai Ringkasan Bisnis untuk nilai stok dan laba. Kosong berarti HPP lama tidak diubah.'],
         ['Isi per Koli', 'Tidak', 'Jumlah satuan dalam satu koli/kardus dari pemasok, mis. 24. Diisi bila barang diterima per koli (penerimaan bisa diisi dalam koli dan tiap koli dapat label QR). Kosong berarti tidak per koli.'],
+        ['Berat (gram)', 'Tidak', 'Berat satu satuan dalam gram (sudah dengan kemasan), mis. 250. Dipakai untuk total berat dokumen, perkiraan berat paket, dan Salin Produk ke marketplace.'],
+        ['Panjang (cm) / Lebar (cm) / Tinggi (cm)', 'Tidak', 'Ukuran satu satuan dalam cm, bilangan bulat. Dipakai untuk CBM (m³) dan berat volumetrik.'],
+        ['Berat Koli (gram)', 'Tidak', 'Berat satu koli/kardus penuh dalam gram. Kosong: diperkirakan dari Isi per Koli × Berat.'],
+        ['Panjang/Lebar/Tinggi Koli (cm)', 'Tidak', 'Ukuran luar satu koli/kardus. Kosong: CBM koli diperkirakan dari Isi per Koli × ukuran satuan.'],
+        ['', '', 'Kolom berat dan ukuran yang kosong tidak mengubah data lama; tidak ada di berkas berarti tidak disentuh.'],
         ['', '', ''],
         ['Catatan', '', 'Judul kolom berlatar hitam wajib diisi, yang berlatar abu-abu boleh dikosongkan.'],
         ['', '', 'Hapus dua baris contoh sebelum berkas diimport.'],
