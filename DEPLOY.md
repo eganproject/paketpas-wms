@@ -570,3 +570,17 @@ ln -sf /var/www/paketpas/deploy/update-paketpas.sh /usr/local/bin/update-paketpa
 Jangan jalankan `db:seed --class=RolePermissionSeeder` di server: seeder itu
 mereset password `admin@paketpas.test` dan role tenant #1. Izin baru
 ditambahkan lewat migrasi.
+
+### Membuat akun login dari server
+
+Untuk menambah akun (misalnya akun pribadi pemilik) tanpa seeder:
+
+```bash
+cd /var/www/paketpas
+sudo -u paketpas php artisan user:create email@anda.com --name="Nama Anda" --platform-admin
+```
+
+Bawaannya role `super-admin` di tenant #1 dan sandi acak yang tampil sekali
+(ganti lewat menu Profil). Opsi lain: `--role=admin`, `--tenant=2`,
+`--password=...`. Menjalankan ulang untuk email yang sama hanya memperbarui
+role; tambahkan `--reset-password` untuk sandi baru. Akun lain tidak disentuh.
