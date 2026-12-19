@@ -93,6 +93,7 @@ export interface OutboundShow {
   pick_locations?: Record<string, { label?: string; short?: number }> | unknown[];
   /** Modul Batch & Kedaluwarsa: batch yang akan terpotong saat dikirim. */
   pick_lots?: Record<string, { label?: string }> | unknown[];
+  measure?: import("@/lib/measure").MeasureTotal | null;
 }
 
 /** Produk di katalog form barang keluar (withBundleAvailability + bundleComponents). */

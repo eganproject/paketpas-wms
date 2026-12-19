@@ -97,6 +97,7 @@ class ProductGroupRequest extends FormRequest
             "{$key}.*.location" => ['nullable', 'string', 'max:100'],
             "{$key}.*.min_stock" => ['nullable', 'integer', 'min:0', 'max:1000000'],
             "{$key}.*.units_per_carton" => ['nullable', 'integer', 'min:1', 'max:100000'],
+            ...\App\Http\Requests\Admin\Concerns\MeasurementRules::rules("{$key}.*."),
             "{$key}.*.enabled" => ['nullable', 'boolean'],
             "{$key}.*.cost" => ['nullable', 'numeric', 'min:0', 'max:9999999999'],
             "{$key}.*.image" => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
@@ -135,6 +136,7 @@ class ProductGroupRequest extends FormRequest
             'variants.*.location' => 'lokasi rak',
             'variants.*.min_stock' => 'stok minimum',
             'variants.*.units_per_carton' => 'isi per koli',
+            ...\App\Http\Requests\Admin\Concerns\MeasurementRules::attributes('variants.*.'),
             'options1.*.value' => 'opsi variasi 1',
             'options1.*.image' => 'foto opsi variasi',
             'options2.*.value' => 'opsi variasi 2',
@@ -157,6 +159,7 @@ class ProductGroupRequest extends FormRequest
                     'barcode' => filled($row['barcode'] ?? null) ? trim((string) $row['barcode']) : null,
                     'min_stock' => filled($row['min_stock'] ?? null) ? $row['min_stock'] : 0,
                     'units_per_carton' => filled($row['units_per_carton'] ?? null) ? $row['units_per_carton'] : null,
+                    ...\App\Http\Requests\Admin\Concerns\MeasurementRules::normalize($row),
                     'cost' => filled($row['cost'] ?? null) ? \App\Support\Money::parse($row['cost']) : null,
                     'enabled' => array_key_exists('enabled', $row) ? filter_var($row['enabled'], FILTER_VALIDATE_BOOLEAN) : true,
                 ]) : $row)

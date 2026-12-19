@@ -66,7 +66,8 @@ class ProductImportTest extends TestCase
         $header = $book->getSheetByName('Data Barang')->toArray()[0];
 
         $this->assertSame(
-            ['SKU', 'Nama Barang', 'Barcode', 'Kategori', 'Satuan', 'Lokasi Rak', 'Stok Minimum', 'Stok', 'Nama Induk', 'Varian 1', 'Varian 2', 'HPP', 'Isi per Koli'],
+            ['SKU', 'Nama Barang', 'Barcode', 'Kategori', 'Satuan', 'Lokasi Rak', 'Stok Minimum', 'Stok', 'Nama Induk', 'Varian 1', 'Varian 2', 'HPP', 'Isi per Koli',
+                'Berat (gram)', 'Panjang (cm)', 'Lebar (cm)', 'Tinggi (cm)', 'Berat Koli (gram)', 'Panjang Koli (cm)', 'Lebar Koli (cm)', 'Tinggi Koli (cm)'],
             $header,
         );
     }
@@ -318,6 +319,27 @@ class ProductImportTest extends TestCase
         ])->assertSessionHasNoErrors();
 
         $this->assertNull(Product::where('sku', 'MIE-01')->value('units_per_carton'));
+    }
+
+    public function test_weight_and_dimensions_are_imported_and_missing_columns_are_kept(): void
+    {
+        $this->upload([
+            ['SKU', 'Nama Barang', 'Isi per Koli', 'Berat (gram)', 'Panjang (cm)', 'Lebar (cm)', 'Tinggi (cm)', 'Berat Koli (gram)', 'Panjang Koli (cm)', 'Lebar Koli (cm)', 'Tinggi Koli (cm)'],
+            ['MIE-01', 'Mie Goreng', 40, 85, 12, 10, 3, 3600, 45, 30, 25],
+        ])->assertSessionHasNoErrors();
+
+        $mie = Product::where('sku', 'MIE-01')->firstOrFail();
+        $this->assertSame([85, 12, 10, 3, 3600, 45, 30, 25], array_values($mie->only([
+            'weight_grams', 'length_cm', 'width_cm', 'height_cm', 'carton_weight_grams', 'carton_length_cm', 'carton_width_cm', 'carton_height_cm',
+        ])));
+
+        $this->upload([
+            ['SKU', 'Nama Barang', 'Berat'],
+            ['MIE-01', 'Mie Goreng', ''],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertNull($mie->refresh()->weight_grams);
+        $this->assertSame(12, $mie->length_cm);
     }
 
     public function test_a_file_without_the_column_keeps_units_per_carton(): void

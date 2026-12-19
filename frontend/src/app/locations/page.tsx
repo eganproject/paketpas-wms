@@ -1,5 +1,6 @@
 "use client";
 
+import { CapacityMeter } from "@/components/locations/capacity";
 import Link from "next/link";
 import { useState } from "react";
 import { hasManyWarehouses, warehouseFilterDef } from "@/components/domain/warehouse";
@@ -58,6 +59,7 @@ export default function LocationsPage() {
       ),
     },
     { key: "sequence", header: "Urutan", sortKey: "sequence", align: "right", hideOnMobile: true, cell: (row) => <span className="tabular text-stone-500">{formatNumber(row.pick_sequence)}</span> },
+    { key: "capacity", header: "Terisi", mobileLabel: "Terisi", hideOnMobile: false, cell: (row) => <CapacityMeter capacity={row.capacity} compact /> },
     { key: "skus", header: "SKU", sortKey: "skus", align: "right", mobileLabel: "SKU", cell: (row) => <span className="tabular text-stone-700">{formatNumber(row.sku_count)}</span> },
     {
       key: "units",
@@ -114,7 +116,7 @@ export default function LocationsPage() {
 
       <StatGrid>
         <StatCard label="Lokasi aktif" value={stats ? formatNumber(stats.active) : "…"} hint={stats ? `${formatNumber(stats.locations)} lokasi tercatat` : undefined} icon={<Icons.mapPin />} />
-        <StatCard label="Lokasi terisi" value={stats ? formatNumber(stats.filled) : "…"} hint={stats ? `${formatNumber(Math.max(0, stats.locations - stats.filled))} kosong` : undefined} icon={<Icons.package />} />
+        <StatCard label="Lokasi terisi" value={stats ? formatNumber(stats.filled) : "…"} hint={stats ? `${formatNumber(Math.max(0, stats.locations - stats.filled))} kosong${stats.nearly_full ? ` · ${formatNumber(stats.nearly_full)} hampir penuh` : ""}` : undefined} icon={<Icons.package />} />
         <StatCard
           label="Belum ditempatkan"
           tone={stats && stats.unplaced_units > 0 ? "warning" : "neutral"}

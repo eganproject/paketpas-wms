@@ -54,6 +54,7 @@ export interface TransferShow {
   /** Modul Lokasi Rak: product_id → rak ambil di gudang asal (selama draf). */
   pick_locations?: Record<string, string> | unknown[];
   pick_lots?: Record<string, string> | unknown[];
+  measure?: import("@/lib/measure").MeasureTotal | null;
 }
 
 export interface TransferFormData {

@@ -133,6 +133,8 @@ class OrderController extends Controller implements HasMiddleware
             'unmatched' => $this->filtered($request, withFlags: false)->whereHas('items', fn (Builder $items) => $items->whereNull('product_id'))->count(),
             'unknownSkus' => $this->unknownSkus($request),
             'twins' => ShipmentOrder::twinsFor($orders->items()),
+            // Perkiraan berat paket per pesanan di halaman ini (docs/BERAT-DIMENSI.md).
+            'parcels' => $this->parcels($orders->items()),
             'marketplaces' => $distinct('marketplace'),
             'stores' => $distinct('store_name'),
             'couriers' => $distinct('courier'),
@@ -141,6 +143,31 @@ class OrderController extends Controller implements HasMiddleware
             'warehouses' => $warehouses = \App\Models\Warehouse::options(),
             'multiWarehouse' => $warehouses->count() > 1,
         ]);
+    }
+
+    /**
+     * Perkiraan berat paket tiap pesanan: jumlah berat barangnya, dengan berat
+     * volumetrik dari volume barang. Satu kueri barang untuk satu halaman.
+     *
+     * @param  array<int, ShipmentOrder>  $orders
+     * @return array<int, array<string, mixed>>
+     */
+    protected function parcels(array $orders): array
+    {
+        $products = \App\Support\Measure::products(
+            collect($orders)->flatMap(fn (ShipmentOrder $order) => $order->items->pluck('product_id'))->filter()->unique()->values()->all(),
+        );
+
+        if ($products->isEmpty()) {
+            return [];
+        }
+
+        return collect($orders)->mapWithKeys(fn (ShipmentOrder $order) => [
+            $order->id => \App\Support\Measure::total(
+                $order->items->map(fn ($item) => [$item->product_id ? $products->get($item->product_id) : null, (int) $item->quantity]),
+                packCartons: false,
+            ),
+        ])->all();
     }
 
     /**

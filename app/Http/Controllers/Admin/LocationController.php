@@ -68,10 +68,14 @@ class LocationController extends Controller implements HasMiddleware
             ->paginate(Listing::perPage($request, 50))
             ->withQueryString();
 
-        $locations->getCollection()->each(function (WarehouseLocation $location) {
+        // Kapasitas rak terisi, satu kueri untuk satu halaman.
+        $usage = app(\App\Locations\LocationCapacity::class)->usage($locations->getCollection()->pluck('id')->all());
+
+        $locations->getCollection()->each(function (WarehouseLocation $location) use ($usage) {
             $location->units = (int) $location->units;
             $location->damaged_units = (int) $location->damaged_units;
             $location->sku_count = (int) $location->sku_count;
+            $location->setAttribute('capacity', \App\Locations\LocationCapacity::describe($location, $usage[$location->id] ?? null));
         });
 
         $warehouseId = $request->integer('warehouse') ?: null;
@@ -94,9 +98,31 @@ class LocationController extends Controller implements HasMiddleware
                 'filled' => $filled,
                 'unplaced_units' => (int) $unplaced->sum(fn ($row) => max(0, (int) $row->unplaced)),
                 'unplaced_skus' => $unplaced->filter(fn ($row) => (int) $row->unplaced > 0)->count(),
+                // Rak berbatas kapasitas yang sudah >= 90% terisi.
+                'nearly_full' => $this->nearlyFull(clone $all),
             ],
             'layouts' => collect(CartonLabelLayout::forLocations())->map(fn ($layout, $key) => ['key' => $key, 'label' => $layout['label'], 'hint' => $layout['hint']])->values(),
         ]);
+    }
+
+    /** Jumlah rak berbatas kapasitas yang hampir/sudah penuh. */
+    protected function nearlyFull($query): int
+    {
+        $limited = $query->where(fn ($q) => $q->where('max_cbm', '>', 0)->orWhere('max_weight_kg', '>', 0))
+            ->limit(5000)
+            ->get(['id', 'max_cbm', 'max_weight_kg']);
+
+        if ($limited->isEmpty()) {
+            return 0;
+        }
+
+        $usage = app(\App\Locations\LocationCapacity::class)->usage($limited->pluck('id')->all());
+
+        return $limited->filter(function (WarehouseLocation $location) use ($usage) {
+            $used = $usage[$location->id] ?? null;
+
+            return $used && (\App\Locations\LocationCapacity::percent($location, $used['cbm'], $used['weight_kg']) ?? 0) >= \App\Locations\LocationCapacity::NEARLY_FULL;
+        })->count();
     }
 
     /** Isi satu lokasi dan riwayat keluar-masuknya. */
@@ -125,6 +151,10 @@ class LocationController extends Controller implements HasMiddleware
 
         return view('admin.locations.show', [
             'location' => $location,
+            'capacity' => \App\Locations\LocationCapacity::describe(
+                $location,
+                app(\App\Locations\LocationCapacity::class)->usage([$location->id])[$location->id] ?? null,
+            ),
             'contents' => $contents,
             'movements' => $movements,
             'totals' => [
@@ -421,11 +451,20 @@ class LocationController extends Controller implements HasMiddleware
             'type' => ['nullable', Rule::in(array_keys(WarehouseLocation::TYPES))],
             'pick_sequence' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'is_active' => ['sometimes', 'boolean'],
-        ], [], ['code' => 'kode lokasi', 'zone' => 'zona', 'name' => 'keterangan', 'pick_sequence' => 'urutan jalur']);
+            // Kapasitas rak (docs/BERAT-DIMENSI.md). Kosong = tanpa batas.
+            'max_cbm' => ['nullable', 'numeric', 'min:0', 'max:999999'],
+            'max_weight_kg' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+        ], [], ['code' => 'kode lokasi', 'zone' => 'zona', 'name' => 'keterangan', 'pick_sequence' => 'urutan jalur', 'max_cbm' => 'kapasitas CBM', 'max_weight_kg' => 'kapasitas berat']);
 
         $data['zone'] = filled($data['zone'] ?? null) ? WarehouseLocation::normalizeCode($data['zone']) : null;
         $data['type'] ??= WarehouseLocation::TYPE_STORAGE;
         $data['pick_sequence'] = (int) ($data['pick_sequence'] ?? 0);
+
+        foreach (['max_cbm', 'max_weight_kg'] as $field) {
+            if (array_key_exists($field, $data)) {
+                $data[$field] = (float) $data[$field] > 0 ? (float) $data[$field] : null;
+            }
+        }
 
         return $data;
     }

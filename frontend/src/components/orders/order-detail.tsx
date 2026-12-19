@@ -1,5 +1,7 @@
 "use client";
 
+import { useMeasureUnits } from "@/components/domain/measure";
+import type { MeasureTotal } from "@/lib/measure";
 import Link from "next/link";
 import { Icons } from "@/components/icons";
 import { useSession } from "@/components/session";
@@ -15,8 +17,10 @@ import type { ShipmentOrderRow } from "./types";
 import { STAGE_HINTS, STAGE_LABELS, deadlineSource, dmy, dmyHm, stageTone, toneOf } from "./utils";
 
 /** Isi panel kanan satu pesanan: semua keterangan dari baris daftar, lengkap. */
-export function OrderDetail({ order, twins = [], filters }: { order: ShipmentOrderRow; twins?: string[]; filters: Record<string, string> }) {
+export function OrderDetail({ order, twins = [], filters, parcel }: { order: ShipmentOrderRow; twins?: string[]; filters: Record<string, string>; parcel?: MeasureTotal }) {
   const { can } = useSession();
+  const units = useMeasureUnits();
+  const parcelKnown = Boolean(parcel && (parcel.weight_kg > 0 || parcel.cbm > 0));
   const stage = order.stage ?? "belum-qc";
   const items = order.items ?? [];
 
@@ -61,6 +65,17 @@ export function OrderDetail({ order, twins = [], filters }: { order: ShipmentOrd
           { label: "Status marketplace", value: order.order_status, hidden: !order.order_status },
           { label: "Pembatalan", value: order.cancellation_detail, hidden: !order.cancellation_detail },
           { label: "Stok", value: order.ready_label, hidden: !order.ready_label },
+          {
+            label: "Perkiraan berat paket",
+            value: parcelKnown ? (
+              <span title={`Berat barang ${units.w(parcel!.weight_kg)}, volumetrik ${units.w(parcel!.volumetric_kg)} (P×L×T ÷ ${parcel!.divisor}). Belum termasuk kardus/bubble wrap.`}>
+                {units.w(parcel!.chargeable_kg)}
+                <span className="text-stone-500"> · barang {units.w(parcel!.weight_kg)}</span>
+                {parcel!.incomplete > 0 ? <span className="text-amber-700"> · {parcel!.incomplete} SKU tanpa data</span> : null}
+              </span>
+            ) : null,
+            hidden: !parcelKnown,
+          },
         ]}
       />
 

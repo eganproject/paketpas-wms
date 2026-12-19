@@ -13,8 +13,22 @@ export interface LocationOption {
   type_label?: string;
 }
 
+/** Kapasitas rak terisi (App\Locations\LocationCapacity::describe). */
+export interface LocationCapacityInfo {
+  max_cbm: number | null;
+  max_weight_kg: number | null;
+  cbm: number;
+  weight_kg: number;
+  percent: number | null;
+  incomplete: number;
+  state: "unlimited" | "ok" | "nearly_full" | "over";
+}
+
 export interface LocationRow extends LocationOption {
   pick_sequence: number;
+  max_cbm?: number | null;
+  max_weight_kg?: number | null;
+  capacity?: LocationCapacityInfo;
   is_active: boolean;
   units: number;
   damaged_units: number;
@@ -27,7 +41,7 @@ export interface LocationsIndex {
   warehouses: WarehouseOption[];
   zones: string[];
   types: Record<string, string>;
-  stats: { locations: number; active: number; filled: number; unplaced_units: number; unplaced_skus: number };
+  stats: { locations: number; active: number; filled: number; unplaced_units: number; unplaced_skus: number; nearly_full?: number };
   layouts: Array<{ key: string; label: string }>;
 }
 
@@ -66,6 +80,7 @@ export interface LocationShow {
   contents: Paginated<LocationContent>;
   movements: LocationMovementRow[];
   totals: { units: number; damaged: number; skus: number };
+  capacity?: LocationCapacityInfo;
   types: Record<string, string>;
   warehouses: WarehouseOption[];
 }

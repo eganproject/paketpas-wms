@@ -10,7 +10,11 @@ import { Field } from "@/components/ui/field";
 import { Checkbox, Input, Select } from "@/components/ui/input";
 import { useAdminAction } from "@/hooks/use-admin-action";
 import { useForm } from "@/hooks/use-form";
+import { useMeasureUnits } from "@/components/domain/measure";
+import { cbmToVolume, kgToWeight, volumeToCbm, weightToKg } from "@/lib/measure";
 import type { LocationRow } from "./types";
+
+const trim = (n: number) => String(Math.round(n * 10000) / 10000);
 
 interface FormContext {
   warehouses?: WarehouseOption[];
@@ -24,8 +28,11 @@ export function LocationModal({ location, data, onClose, onDeleted }: { location
   const action = useAdminAction({ followRedirect: false });
   const remove = useAdminAction({ followRedirect: false });
   const confirm = useConfirm();
+  const units = useMeasureUnits();
   const form = useForm({
     warehouse_id: location ? String(location.warehouse_id) : defaultWarehouseId(data?.warehouses),
+    max_volume: location?.max_cbm ? trim(cbmToVolume(Number(location.max_cbm), units.volume)) : "",
+    max_weight: location?.max_weight_kg ? trim(kgToWeight(Number(location.max_weight_kg), units.weight)) : "",
     code: location?.code ?? "",
     zone: location?.zone ?? "",
     name: location?.name ?? "",
@@ -39,7 +46,14 @@ export function LocationModal({ location, data, onClose, onDeleted }: { location
       {
         method: location ? "PUT" : "POST",
         path: location ? `/admin/locations/${location.id}` : "/admin/locations",
-        body: { ...form.values, zone: form.values.zone || null, name: form.values.name || null },
+        body: (({ max_volume, max_weight, ...rest }) => ({
+          ...rest,
+          zone: rest.zone || null,
+          name: rest.name || null,
+          // Disimpan dalam m³ dan kg, ditampilkan dalam satuan Pengaturan Modul.
+          max_cbm: Number(max_volume) > 0 ? volumeToCbm(Number(max_volume), units.volume) : null,
+          max_weight_kg: Number(max_weight) > 0 ? weightToKg(Number(max_weight), units.weight) : null,
+        }))(form.values),
       },
       { onSuccess: onClose, onError: (e) => form.setErrors(e.errors) },
     );
@@ -101,6 +115,14 @@ export function LocationModal({ location, data, onClose, onDeleted }: { location
         <Field label="Keterangan" error={form.error("name")}>
           <Input value={form.values.name} onChange={(e) => form.set("name", e.target.value)} maxLength={100} placeholder="Mis. rak besi depan, barang besar" />
         </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label={`Kapasitas ${units.volumeTitle.toLowerCase()} (${units.volumeLabel})`} error={form.error("max_cbm")} hint="Kosong = tanpa batas.">
+            <Input type="number" inputMode="decimal" min={0} step="any" value={form.values.max_volume} onChange={(e) => form.set("max_volume", e.target.value)} placeholder="mis. 1,2" className="text-right tabular" />
+          </Field>
+          <Field label={`Kapasitas berat (${units.weightLabel})`} error={form.error("max_weight_kg")} hint="Beban maks. rak.">
+            <Input type="number" inputMode="decimal" min={0} step="any" value={form.values.max_weight} onChange={(e) => form.set("max_weight", e.target.value)} placeholder="mis. 300" className="text-right tabular" />
+          </Field>
+        </div>
         {location ? (
           <Checkbox
             label="Lokasi aktif"

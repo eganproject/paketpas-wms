@@ -40,6 +40,8 @@ const COLUMNS: Array<[string, string, boolean]> = [
   ["Varian 1 / Varian 2", 'Nilai atribut, mis. Merah dan L. Judul boleh "Warna" dan "Ukuran".', false],
   ["HPP", "Harga pokok per satuan, mis. 45000. Kosong berarti HPP lama tidak diubah.", false],
   ["Isi per Koli", "Jumlah satuan dalam satu koli, mis. 24. Kosong berarti tidak diterima per koli.", false],
+  ["Berat (gram), Panjang/Lebar/Tinggi (cm)", "Berat & ukuran satu satuan, untuk total berat, volume, dan berat volumetrik.", false],
+  ["Berat Koli (gram), Panjang/Lebar/Tinggi Koli (cm)", "Berat & ukuran luar satu koli. Kosong: diperkirakan dari isi per koli.", false],
 ];
 
 const STEPS = [

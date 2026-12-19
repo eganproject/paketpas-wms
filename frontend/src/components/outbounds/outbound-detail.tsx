@@ -1,5 +1,6 @@
 "use client";
 
+import { MeasureSummary } from "@/components/domain/measure";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Can, useSession } from "@/components/session";
@@ -296,6 +297,7 @@ export function OutboundDetail({ id, variant = "sheet", onDeleted }: { id: strin
 
   const extraCards = (
     <>
+      <MeasureSummary total={data.measure} title="Perkiraan berat kiriman" />
       {outbound.sale_amount !== null && outbound.sale_amount !== undefined ? (
         <Card>
           <CardHeader title="Total Harga Jual" />

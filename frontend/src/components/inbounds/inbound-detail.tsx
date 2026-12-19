@@ -1,5 +1,6 @@
 "use client";
 
+import { MeasureSummary } from "@/components/domain/measure";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Can, useSession } from "@/components/session";
@@ -207,6 +208,8 @@ export function InboundDetail({ id, variant = "sheet", onDeleted }: { id: string
       </Card>
     ) : null;
 
+  const measureCard = <MeasureSummary total={data.measure} hint="Koli utuh memakai berat & ukuran koli, sisanya per satuan." />;
+
   const noteCard = inbound.note ? (
     <Card>
       <CardHeader title="Catatan" />
@@ -245,6 +248,7 @@ export function InboundDetail({ id, variant = "sheet", onDeleted }: { id: string
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
           {itemsCard}
+          {measureCard}
           {noteCard}
         </div>
         <div className="space-y-5">
@@ -265,6 +269,7 @@ export function InboundDetail({ id, variant = "sheet", onDeleted }: { id: string
         <InboundActions inbound={inbound} onDeleted={onDeleted} />
       </div>
       {itemsCard}
+      {measureCard}
       {cartonCard}
       {noteCard}
       {statusCard}
