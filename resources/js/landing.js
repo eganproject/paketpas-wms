@@ -74,7 +74,63 @@ function chapterNav() {
     document.querySelectorAll('[data-chapter]').forEach((el) => observer.observe(el));
 }
 
+/**
+ * Paralaks: [data-parallax="0.2"] bergeser vertikal sebanding jaraknya dari
+ * tengah layar (angka negatif = berlawanan arah), [data-parallax-x] bergeser
+ * mendatar, dan [data-tilt-in] tegak dari posisi miring saat mendekati tengah.
+ * Posisi dihitung dari elemen induk supaya geseran tidak memengaruhi ukurannya
+ * sendiri. Layar sempit memakai geseran setengahnya.
+ */
+function parallax() {
+    if (reduceMotion) return;
+
+    const ys = [...document.querySelectorAll('[data-parallax]')];
+    const xs = [...document.querySelectorAll('[data-parallax-x]')];
+    const tilts = [...document.querySelectorAll('[data-tilt-in]')];
+    if (!ys.length && !xs.length && !tilts.length) return;
+
+    let queued = false;
+
+    const update = () => {
+        queued = false;
+        const vh = window.innerHeight;
+        const scale = window.innerWidth < 640 ? 0.5 : 1;
+
+        ys.forEach((el) => {
+            const rect = el.parentElement.getBoundingClientRect();
+            if (rect.bottom < -vh || rect.top > vh * 2) return;
+            const offset = (rect.top + rect.height / 2 - vh / 2) * parseFloat(el.dataset.parallax) * scale;
+            el.style.transform = `translate3d(0, ${offset.toFixed(1)}px, 0)`;
+        });
+
+        xs.forEach((el) => {
+            const rect = el.parentElement.getBoundingClientRect();
+            if (rect.bottom < -vh || rect.top > vh * 2) return;
+            const offset = (rect.top - vh / 2) * parseFloat(el.dataset.parallaxX);
+            el.style.transform = `translate3d(${offset.toFixed(1)}px, 0, 0)`;
+        });
+
+        tilts.forEach((el) => {
+            const rect = el.parentElement.getBoundingClientRect();
+            const progress = Math.min(1, Math.max(0, 1 - (rect.top - vh * 0.15) / (vh * 0.6)));
+            const angle = (1 - progress) * 16;
+            el.style.transform = `rotateX(${angle.toFixed(2)}deg) scale(${(0.94 + progress * 0.06).toFixed(3)})`;
+        });
+    };
+
+    const queue = () => {
+        if (queued) return;
+        queued = true;
+        requestAnimationFrame(update);
+    };
+
+    update();
+    window.addEventListener('scroll', queue, { passive: true });
+    window.addEventListener('resize', queue);
+}
+
 revealOnScroll();
+parallax();
 headerShadow();
 countLoops();
 readingProgress();
