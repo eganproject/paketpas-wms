@@ -59,47 +59,24 @@
     "file": "assets/sora-latin-ext-700-normal-DM0oy5s8.woff2",
     "src": "node_modules/@fontsource/sora/files/sora-latin-ext-700-normal.woff2"
   },
-  "node_modules/barcode-detector/dist/es/ponyfill.js": {
-    "file": "assets/ponyfill-CH0O-aif.js",
-    "name": "ponyfill",
-    "src": "node_modules/barcode-detector/dist/es/ponyfill.js",
-    "isDynamicEntry": true
-  },
-  "node_modules/zxing-wasm/dist/reader/zxing_reader.wasm": {
-    "file": "assets/zxing_reader-DHMvH2D8.wasm",
-    "src": "node_modules/zxing-wasm/dist/reader/zxing_reader.wasm"
-  },
-  "node_modules/zxing-wasm/dist/reader/zxing_reader.wasm?url": {
-    "file": "assets/zxing_reader-4uam-JMz.js",
-    "name": "zxing_reader",
-    "src": "node_modules/zxing-wasm/dist/reader/zxing_reader.wasm?url",
-    "isDynamicEntry": true,
-    "assets": [
-      "assets/zxing_reader-DHMvH2D8.wasm"
-    ]
-  },
   "resources/css/app.css": {
-    "file": "assets/app-wG6-um8d.css",
+    "file": "assets/app-CQPqLUms.css",
     "src": "resources/css/app.css",
     "isEntry": true
   },
   "resources/css/landing.css": {
-    "file": "assets/landing-BfHtl-g8.css",
+    "file": "assets/landing-CZ7zXGCx.css",
     "src": "resources/css/landing.css",
     "isEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-7oK-ZNpU.js",
+    "file": "assets/app-BYYs4pN4.js",
     "name": "app",
     "src": "resources/js/app.js",
-    "isEntry": true,
-    "dynamicImports": [
-      "node_modules/barcode-detector/dist/es/ponyfill.js",
-      "node_modules/zxing-wasm/dist/reader/zxing_reader.wasm?url"
-    ]
+    "isEntry": true
   },
   "resources/js/landing.js": {
-    "file": "assets/landing-IUzitLRg.js",
+    "file": "assets/landing-CmBaVGBv.js",
     "name": "landing",
     "src": "resources/js/landing.js",
     "isEntry": true
